@@ -1,0 +1,78 @@
+import "server-only";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { cache } from "react";
+import { translator, type Locale } from "./i18n";
+import { supabaseServer } from "./supabase/server";
+
+export type Role = "owner" | "storekeeper" | "sales_clerk" | "accountant";
+export type Permission = "reports" | "invoices" | "payments" | "expenses" | "customer_balances" | "orders" | "stock";
+export type Branch = { id: string; code: string; name: string; kind: string; currency: string; whatsapp_number: string | null; is_active: boolean };
+
+export type Me = {
+  id: string;
+  full_name: string;
+  role: Role;
+  staff_id: string | null;
+  branch_id: string | null;
+  locale: Locale;
+  permissions: Permission[];
+  branches: Branch[];
+  branch: Branch; // the branch the screens work on
+};
+
+export const getLocale = cache(async (): Promise<Locale> => {
+  const c = (await cookies()).get("locale")?.value;
+  if (c === "en" || c === "so") return c;
+  const me = await getMe();
+  return me?.locale ?? "so";
+});
+
+export const getT = cache(async () => translator(await getLocale()));
+
+export const getMe = cache(async (): Promise<Me | null> => {
+  const sb = await supabaseServer();
+  const { data: auth } = await sb.auth.getUser();
+  if (!auth.user) return null;
+  const { data: p } = await sb.from("profiles").select("*").eq("id", auth.user.id).maybeSingle();
+  if (!p || !p.is_active) return null;
+  const [{ data: perms }, { data: branches }] = await Promise.all([
+    sb.from("profile_permissions").select("permission").eq("profile_id", p.id),
+    sb.from("branches").select("*").order("code"),
+  ]);
+  const all = (branches ?? []) as Branch[];
+  const sales = all.filter((b) => b.kind === "sales" && b.is_active);
+  let branch: Branch | undefined;
+  if (p.branch_id) branch = all.find((b) => b.id === p.branch_id);
+  else {
+    const chosen = (await cookies()).get("branch")?.value;
+    branch = sales.find((b) => b.id === chosen) ?? sales[0] ?? all[0];
+  }
+  if (!branch) return null;
+  return {
+    id: p.id, full_name: p.full_name, role: p.role, staff_id: p.staff_id, branch_id: p.branch_id,
+    locale: p.locale, permissions: (perms ?? []).map((x) => x.permission as Permission),
+    branches: p.branch_id ? all.filter((b) => b.id === p.branch_id) : sales, branch,
+  };
+});
+
+/** Page guard: logged in, active, and (optionally) one of the roles / an accountant tick. */
+export async function requireMe(opts?: { roles?: Role[]; perm?: Permission }): Promise<Me> {
+  const me = await getMe();
+  if (!me) redirect("/login");
+  if (opts?.roles || opts?.perm) {
+    const roleOk = opts.roles?.includes(me.role) ?? false;
+    const permOk = !!opts.perm && me.role === "accountant" && me.permissions.includes(opts.perm);
+    if (!roleOk && !permOk) redirect("/");
+  }
+  return me;
+}
+
+export const canWrite = (me: Me, roles: Role[]) => roles.includes(me.role);
+
+/** Everything a staff page needs: who, translator, language. */
+export async function ctx(opts?: { roles?: Role[]; perm?: Permission }) {
+  const me = await requireMe(opts);
+  return { me, t: await getT(), locale: await getLocale() };
+}
+export type Ctx = Awaited<ReturnType<typeof ctx>>;

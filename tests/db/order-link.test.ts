@@ -89,3 +89,23 @@ describe("order link (phase 3)", () => {
       expect(results).toEqual([true, true, true, false]);
     }));
 });
+
+describe("status link for phone and counter orders", () => {
+  it("returns one link per order, readable by the customer", () =>
+    inTx(async (c) => {
+      const w = await makeWorld(c);
+      await receive(c, w, [{ product: w.dairy, bags: 10 }]);
+      await as(c, w.clerk.id);
+      const cust = (await one<{ id: string }>(c, "select create_customer($1, 'Farm A') id", [w.mog])).id;
+      const ord = (await one<{ id: string }>(c, "select create_order($1, $2, 'whatsapp', $3::jsonb) id", [w.mog, cust, lines([w.dairy, 2])])).id;
+      const t1 = (await one<{ t: string }>(c, "select order_status_link($1) t", [ord])).t;
+      const t2 = (await one<{ t: string }>(c, "select order_status_link($1) t", [ord])).t;
+      expect(t1).toBe(t2);
+      await asService(c);
+      const j = (await one<{ j: { state: string; order: { customer_name: string } } }>(c, "select public_order_link($1) j", [t1])).j;
+      expect(j.state).toBe("ordered");
+      expect(j.order.customer_name).toBe("Farm A");
+      await as(c, w.thrClerk.id);
+      expect(await errorOf(c, "select order_status_link($1)", [ord])).toMatch(/not allowed/);
+    }));
+});

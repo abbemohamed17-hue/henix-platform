@@ -1,0 +1,72 @@
+"use client";
+import { useMemo, useState } from "react";
+
+type P = { id: string; name: string; price_minor: number; currency: string; available: number; stockWord: string; low: boolean };
+type L = Record<string, string>;
+
+const fmt = (minor: number, cur: string) =>
+  `${cur === "USD" ? "$" : cur + " "}${Math.floor(minor / 100).toLocaleString("en-US")}.${String(minor % 100).padStart(2, "0")}`;
+
+/** Product tiles + basket. Only bags are kept here; prices are set again by the database. */
+export function Basket({ products, customers, labels, action }: {
+  products: P[]; customers: { id: string; name: string }[]; labels: L; action: (f: FormData) => void;
+}) {
+  const [bags, setBags] = useState<Record<string, number>>({});
+  const [method, setMethod] = useState("cash");
+  const [customer, setCustomer] = useState("");
+  const lines = products.filter((p) => (bags[p.id] ?? 0) > 0);
+  const total = useMemo(() => lines.reduce((a, p) => a + p.price_minor * bags[p.id], 0), [lines, bags]);
+  const cur = products[0]?.currency ?? "USD";
+  const set = (id: string, n: number) => setBags((b) => ({ ...b, [id]: Math.max(0, Math.floor(n || 0)) }));
+
+  return (
+    <form action={action}>
+      <div className="tiles">
+        {products.map((p) => (
+          <button key={p.id} type="button" className="tile" style={{ textAlign: "left", cursor: "pointer", opacity: p.available > 0 ? 1 : 0.5 }}
+            onClick={() => set(p.id, (bags[p.id] ?? 0) + 1)} disabled={p.available <= 0}>
+            <span>{p.name}</span>
+            <span className="small muted">{fmt(p.price_minor, p.currency)} · <span className={p.low ? "badge warn" : ""}>{p.stockWord}</span></span>
+            {(bags[p.id] ?? 0) > 0 && <span className="big">× {bags[p.id]}</span>}
+          </button>
+        ))}
+      </div>
+
+      <div className="card" style={{ marginTop: 14 }}>
+        <h2>{labels.basket}</h2>
+        {lines.length === 0 && <p className="muted">{labels.empty}</p>}
+        {lines.map((p) => (
+          <div key={p.id} className="row between" style={{ marginBottom: 8 }}>
+            <div>{p.name}<div className="small muted">{fmt(p.price_minor * bags[p.id], cur)}</div></div>
+            <div className="qty">
+              <button type="button" onClick={() => set(p.id, bags[p.id] - 1)} aria-label="-">−</button>
+              <input inputMode="numeric" value={bags[p.id]} onChange={(e) => set(p.id, Number(e.target.value))} aria-label={labels.bags} />
+              <button type="button" onClick={() => set(p.id, bags[p.id] + 1)} aria-label="+">+</button>
+            </div>
+          </div>
+        ))}
+        <div className="row between" style={{ fontSize: "1.2rem", margin: "10px 0" }}><b>{labels.total}</b><b>{fmt(total, cur)}</b></div>
+
+        <input type="hidden" name="lines" value={JSON.stringify(lines.map((p) => ({ product_id: p.id, bags: bags[p.id] })))} />
+        <div className="form-grid">
+          <div className="field"><label>{labels.customer}</label>
+            <select name="customer_id" value={customer} onChange={(e) => { setCustomer(e.target.value); if (!e.target.value && method === "credit") setMethod("cash"); }}>
+              <option value="">{labels.walk_in}</option>
+              {customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select></div>
+          <div className="field"><label>{labels.method}</label>
+            <select name="method" value={method} onChange={(e) => setMethod(e.target.value)}>
+              <option value="cash">{labels.cash}</option>
+              <option value="mobile_money">{labels.mobile_money}</option>
+              <option value="bank">{labels.bank}</option>
+              {customer && <option value="credit">{labels.credit}</option>}
+            </select></div>
+          {(method === "mobile_money" || method === "bank") && (
+            <div className="field"><label>{labels.reference}</label><input name="reference" /></div>
+          )}
+        </div>
+        <button className="btn accent block" type="submit" disabled={lines.length === 0}>{labels.post} · {fmt(total, cur)}</button>
+      </div>
+    </form>
+  );
+}

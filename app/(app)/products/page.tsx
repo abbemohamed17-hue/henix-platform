@@ -1,0 +1,72 @@
+import { Flash, Money, Shell } from "@/components/Shell";
+import type { SP } from "@/lib/flash";
+import { formatMinor } from "@/lib/money";
+import { ctx } from "@/lib/session";
+import { supabaseServer } from "@/lib/supabase/server";
+import { addProduct, setPrice, setProductActive, setReorder } from "./actions";
+
+export default async function ProductsPage({ searchParams }: { searchParams: SP }) {
+  const c = await ctx({ roles: ["owner"] });
+  const { t, me } = c;
+  const sb = await supabaseServer();
+  const [{ data: products }, { data: prices }, { data: settings }] = await Promise.all([
+    sb.from("products").select("*").order("name"),
+    sb.from("current_prices").select("*").eq("branch_id", me.branch.id),
+    sb.from("product_branch_settings").select("*").eq("branch_id", me.branch.id),
+  ]);
+  return (
+    <Shell ctx={c} title={t("menu.products")} back="/">
+      <Flash sp={await searchParams} />
+      {(products ?? []).map((p) => {
+        const price = prices?.find((x) => x.product_id === p.id);
+        const st = settings?.find((x) => x.product_id === p.id);
+        return (
+          <div className="card" key={p.id}>
+            <div className="row between">
+              <div>
+                <h3 style={{ margin: 0 }}>{c.locale === "so" && p.name_so ? p.name_so : p.name}</h3>
+                <div className="muted small">{p.bag_size_kg} kg · {t("products.import_name")}: <b>{p.import_name}</b></div>
+              </div>
+              <div className="right">
+                {price ? <b><Money minor={price.price_minor} currency={price.currency} /></b> : <span className="badge warn">{t("products.no_price")}</span>}
+                {!p.is_active && <div><span className="badge warn">{t("common.inactive")}</span></div>}
+              </div>
+            </div>
+            <div className="row" style={{ marginTop: 10, alignItems: "flex-end" }}>
+              <form action={setPrice} className="row" style={{ alignItems: "flex-end" }}>
+                <input type="hidden" name="product_id" value={p.id} />
+                <div style={{ width: 140 }}><label>{t("products.new_price")} ({me.branch.currency})</label>
+                  <input name="price" inputMode="decimal" placeholder={price ? formatMinor(price.price_minor, "").trim() : "0.00"} required /></div>
+                <button className="btn small" type="submit">{t("common.save")}</button>
+              </form>
+              <form action={setReorder} className="row" style={{ alignItems: "flex-end" }}>
+                <input type="hidden" name="product_id" value={p.id} />
+                <div style={{ width: 170 }}><label>{t("products.reorder")}</label>
+                  <input name="reorder" inputMode="numeric" defaultValue={st?.reorder_level_bags ?? 0} /></div>
+                <label className="check"><input type="checkbox" name="is_sold_here" defaultChecked={st?.is_sold_here ?? true} /> {me.branch.code}</label>
+                <button className="btn small secondary" type="submit">{t("common.save")}</button>
+              </form>
+              <form action={setProductActive}>
+                <input type="hidden" name="product_id" value={p.id} />
+                <input type="hidden" name="active" value={p.is_active ? "0" : "1"} />
+                <button className="btn small secondary" type="submit">{p.is_active ? t("common.inactive") : t("common.active")}</button>
+              </form>
+            </div>
+          </div>
+        );
+      })}
+      <div className="card">
+        <h2>{t("products.add")}</h2>
+        <form action={addProduct}>
+          <div className="form-grid">
+            <div className="field"><label>{t("products.name_en")}</label><input name="name" required /></div>
+            <div className="field"><label>{t("products.name_so")}</label><input name="name_so" /></div>
+            <div className="field"><label>{t("products.bag_size")}</label><input name="bag_size_kg" inputMode="decimal" required /></div>
+            <div className="field"><label>{t("products.import_name")}</label><input name="import_name" required /></div>
+          </div>
+          <button className="btn" type="submit">{t("common.add")}</button>
+        </form>
+      </div>
+    </Shell>
+  );
+}

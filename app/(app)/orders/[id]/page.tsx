@@ -1,0 +1,100 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { PaymentForm } from "@/components/PaymentForm";
+import { Flash, Money, Shell, StatusSteps } from "@/components/Shell";
+import type { SP } from "@/lib/flash";
+import { fmtDateTime, pname } from "@/lib/format";
+import { confirmationText, invoiceText, statusLinkUrl, total } from "@/lib/orders";
+import { waLink } from "@/lib/phone";
+import { ctx } from "@/lib/session";
+import { supabaseServer } from "@/lib/supabase/server";
+import { cancelOrder, confirmOrder, markDelivered } from "../actions";
+
+export default async function OrderPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SP }) {
+  const c = await ctx({ roles: ["owner", "sales_clerk", "storekeeper"], perm: "orders" });
+  const { t, me } = c;
+  const { id } = await params;
+  const sb = await supabaseServer();
+  const [{ data: o }, { data: lines }, { data: dispatch }, { data: inv }] = await Promise.all([
+    sb.from("orders").select("*, customers(id, name, phone), branches(name)").eq("id", id).maybeSingle(),
+    sb.from("order_lines").select("*, products(name, name_so)").eq("order_id", id).order("created_at"),
+    sb.from("dispatches").select("*").eq("order_id", id).maybeSingle(),
+    sb.from("invoice_status").select("*").eq("order_id", id).maybeSingle(),
+  ]);
+  if (!o) notFound();
+  const sell = ["owner", "sales_clerk"].includes(me.role);
+  const { data: seller } = await sb.from("staff_names").select("staff_no, full_name").eq("id", o.sold_by_staff_id).maybeSingle();
+  const { data: avail } = await sb.from("stock_available").select("product_id, available_bags").eq("branch_id", o.branch_id);
+  const short = o.status === "new" && (lines ?? []).some((l) => (avail?.find((a) => a.product_id === l.product_id)?.available_bags ?? 0) < l.bags);
+  const branchName = o.branches?.name ?? me.branch.name;
+  const showConfirmWa = sell && ["confirmed", "loaded", "delivered"].includes(o.status);
+  const url = showConfirmWa ? await statusLinkUrl(o.id) : null;
+  return (
+    <Shell ctx={c} title={`${t("orders.number")} ${o.number}`} back="/orders">
+      <Flash sp={await searchParams} />
+      {o.status !== "cancelled" ? <StatusSteps status={o.status} t={t} /> : <div className="notice warn">{t("status.cancelled")}</div>}
+      <div className="card">
+        <div className="row between">
+          <div>
+            <div><b><Link href={`/customers/${o.customers?.id}`}>{o.customers?.name}</Link></b> <span className="muted small">{o.customers?.phone}</span></div>
+            <div className="small muted">{t(`channel.${o.channel}` as never)} · {fmtDateTime(o.ordered_at)} · {t("orders.sold_by")}: {seller?.staff_no} {seller?.full_name}</div>
+            {o.note && <div className="small">{o.note}</div>}
+          </div>
+        </div>
+        <table style={{ marginTop: 10 }}>
+          <thead><tr><th>{t("common.product")}</th><th className="right">{t("common.bags")}</th><th className="right">{t("common.price")}</th><th className="right">{t("common.total")}</th></tr></thead>
+          <tbody>
+            {(lines ?? []).map((l) => (
+              <tr key={l.id}><td>{pname(l.products, c.locale)}</td><td className="right">{l.bags}</td>
+                <td className="right"><Money minor={l.unit_price_minor} currency={l.currency} /></td>
+                <td className="right"><Money minor={l.bags * Number(l.unit_price_minor)} currency={l.currency} /></td></tr>
+            ))}
+            <tr><td colSpan={3}><b>{t("common.total")}</b></td><td className="right"><b><Money minor={total(lines ?? [])} currency={o.currency} /></b></td></tr>
+          </tbody>
+        </table>
+      </div>
+      {short && <div className="notice warn">⚠ {t("orders.stock_warning")}</div>}
+
+      {sell && (
+        <div className="row" style={{ marginBottom: 14 }}>
+          {o.status === "new" && (
+            <form action={confirmOrder}><input type="hidden" name="order_id" value={o.id} /><button className="btn accent" type="submit">{t("orders.confirm")}</button></form>
+          )}
+          {o.status === "confirmed" && <Link className="btn accent" href={`/orders/${o.id}/dispatch`}>{t("orders.dispatch")}</Link>}
+          {o.status === "loaded" && (
+            <form action={markDelivered}><input type="hidden" name="order_id" value={o.id} /><button className="btn" type="submit">{t("orders.delivered")}</button></form>
+          )}
+          {showConfirmWa && url && (
+            <a className="btn wa" target="_blank" href={waLink(o.customers?.phone, confirmationText(t, c.locale, o, branchName, lines ?? [], url))}>{t("orders.send_confirmation")}</a>
+          )}
+          {["new", "confirmed"].includes(o.status) && (
+            <form action={cancelOrder}><input type="hidden" name="order_id" value={o.id} /><button className="btn secondary" type="submit">{t("orders.cancel")}</button></form>
+          )}
+        </div>
+      )}
+
+      {dispatch && (
+        <div className="card">
+          <h2>{t("dispatch.title")} {dispatch.number}</h2>
+          <div className="small muted">{fmtDateTime(dispatch.dispatched_at)} · {t("dispatch.vehicle")}: {dispatch.vehicle_plate ?? "-"} · {t("dispatch.driver")}: {dispatch.driver_name ?? "-"} {dispatch.driver_phone ?? ""}</div>
+          <div className="row" style={{ marginTop: 10 }}>
+            <a className="btn small secondary" target="_blank" href={`/api/pdf/delivery-note/${dispatch.id}`}>{t("dispatch.note")} PDF</a>
+            {inv && <a className="btn small secondary" target="_blank" href={`/api/pdf/invoice/${inv.invoice_id}`}>{t("invoice.title")} {inv.number} PDF</a>}
+            {inv && sell && (
+              <a className="btn small wa" target="_blank" href={waLink(o.customers?.phone, invoiceText(t, branchName, { id: inv.invoice_id, number: inv.number, total_minor: inv.total_minor, currency: inv.currency }, o.number))}>
+                {t("common.send_whatsapp")}
+              </a>
+            )}
+          </div>
+        </div>
+      )}
+      {inv && sell && Number(inv.open_minor) > 0 && (
+        <div className="card">
+          <h2>{t("money.add_payment")}</h2>
+          <PaymentForm t={t} customerId={o.customer_id} backTo={`/orders/${o.id}`} currency={o.currency} preset={inv.invoice_id}
+            invoices={[{ invoice_id: inv.invoice_id, number: inv.number, open_minor: inv.open_minor, currency: inv.currency }]} />
+        </div>
+      )}
+    </Shell>
+  );
+}

@@ -1,0 +1,114 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { back } from "@/lib/flash";
+import { dbError } from "@/lib/i18n";
+import { toBags, toMinor } from "@/lib/money";
+import { ctx } from "@/lib/session";
+import { supabaseServer } from "@/lib/supabase/server";
+
+const s = (f: FormData, k: string) => String(f.get(k) ?? "").trim() || null;
+const SELL = ["owner", "sales_clerk"] as const;
+
+export async function createCustomer(f: FormData) {
+  const { me, t } = await ctx({ roles: [...SELL] });
+  const sb = await supabaseServer();
+  const limit = s(f, "credit_limit");
+  const { data, error } = await sb.rpc("create_customer", {
+    p_branch: me.branch.id, p_name: s(f, "name"), p_phone: s(f, "phone"), p_location: s(f, "location"),
+    p_credit_limit_minor: limit ? toMinor(limit) : null, p_note: s(f, "note"),
+  });
+  if (error) back(String(f.get("back") ?? "/customers"), "err", dbError(t, error.message));
+  revalidatePath("/customers");
+  redirect(f.get("then") === "order" ? `/orders/new?customer=${data}` : `/customers/${data}`);
+}
+
+export async function updateCustomer(f: FormData) {
+  const { t } = await ctx({ roles: [...SELL] });
+  const id = String(f.get("id"));
+  const sb = await supabaseServer();
+  const limit = s(f, "credit_limit");
+  const { error } = await sb.from("customers").update({
+    name: s(f, "name"), phone: s(f, "phone"), location: s(f, "location"),
+    credit_limit_minor: limit ? toMinor(limit) : null, note: s(f, "note"),
+  }).eq("id", id);
+  if (error) back(`/customers/${id}`, "err", dbError(t, error.message));
+  back(`/customers/${id}`, "ok", t("common.saved"));
+}
+
+export async function createOrder(f: FormData) {
+  const { me, t } = await ctx({ roles: [...SELL] });
+  const lines = f.getAll("product_id").map(String)
+    .map((p) => ({ product_id: p, bags: toBags(f.get(`bags_${p}`)) ?? 0 })).filter((l) => l.bags > 0);
+  if (!lines.length) back("/orders/new", "err", t("public.nothing"));
+  const sb = await supabaseServer();
+  const { data, error } = await sb.rpc("create_order", {
+    p_branch: me.branch.id, p_customer: s(f, "customer_id"), p_channel: "whatsapp", p_lines: lines, p_note: s(f, "note"),
+  });
+  if (error) back("/orders/new", "err", dbError(t, error.message));
+  revalidatePath("/orders");
+  redirect(`/orders/${data}`);
+}
+
+async function orderRpc(f: FormData, fn: string, okKey: Parameters<Awaited<ReturnType<typeof ctx>>["t"]>[0]) {
+  const { t } = await ctx({ roles: [...SELL] });
+  const id = String(f.get("order_id"));
+  const sb = await supabaseServer();
+  const { error } = await sb.rpc(fn, { p_order: id });
+  if (error) back(`/orders/${id}`, "err", dbError(t, error.message));
+  revalidatePath(`/orders/${id}`);
+  back(`/orders/${id}`, "ok", t(okKey));
+}
+
+export async function confirmOrder(f: FormData) { await orderRpc(f, "confirm_order", "status.confirmed"); }
+export async function cancelOrder(f: FormData) { await orderRpc(f, "cancel_order", "status.cancelled"); }
+export async function markDelivered(f: FormData) { await orderRpc(f, "mark_delivered", "status.delivered"); }
+
+export async function postDispatch(f: FormData) {
+  const { t } = await ctx({ roles: [...SELL] });
+  const id = String(f.get("order_id"));
+  const lines = f.getAll("pick").map(String).map((k) => {
+    const [order_line_id, lot_id] = k.split("|");
+    return { order_line_id, lot_id, bags: toBags(f.get(`take_${k}`)) ?? 0 };
+  }).filter((l) => l.bags > 0);
+  const sb = await supabaseServer();
+  const { error } = await sb.rpc("post_dispatch", {
+    p_order: id, p_vehicle: s(f, "vehicle"), p_driver: s(f, "driver"), p_driver_phone: s(f, "driver_phone"), p_lines: lines,
+  });
+  if (error) back(`/orders/${id}/dispatch`, "err", dbError(t, error.message));
+  revalidatePath(`/orders/${id}`);
+  revalidatePath("/stock");
+  back(`/orders/${id}`, "ok", t("status.loaded"));
+}
+
+export async function recordPayment(f: FormData) {
+  const { t } = await ctx({ roles: [...SELL] });
+  const backTo = String(f.get("back") ?? "/money");
+  const amount = toMinor(String(f.get("amount") ?? ""));
+  if (!amount) back(backTo, "err", t("err.generic", { what: t("common.amount") }));
+  const sb = await supabaseServer();
+  const { error } = await sb.rpc("record_payment", {
+    p_customer: String(f.get("customer_id")), p_amount_minor: amount, p_method: String(f.get("method")),
+    p_invoice: s(f, "invoice_id"), p_reference: s(f, "reference"), p_paid_on: s(f, "paid_on"),
+  });
+  if (error) back(backTo, "err", dbError(t, error.message));
+  revalidatePath(backTo);
+  back(backTo, "ok", t("common.saved"));
+}
+
+export async function counterSale(f: FormData) {
+  const { me, t } = await ctx({ roles: [...SELL] });
+  let lines: { product_id: string; bags: number }[] = [];
+  try { lines = JSON.parse(String(f.get("lines") ?? "[]")); } catch { /* empty basket */ }
+  lines = lines.filter((l) => Number.isInteger(l.bags) && l.bags > 0);
+  if (!lines.length) back("/counter", "err", t("public.nothing"));
+  const method = String(f.get("method"));
+  const sb = await supabaseServer();
+  const { data, error } = await sb.rpc("post_counter_sale", {
+    p_branch: me.branch.id, p_lines: lines, p_customer: s(f, "customer_id"),
+    p_method: method === "credit" ? null : method, p_reference: s(f, "reference"),
+  });
+  if (error) back("/counter", "err", dbError(t, error.message));
+  revalidatePath("/stock");
+  redirect(`/counter?done=${data.order_id}`);
+}

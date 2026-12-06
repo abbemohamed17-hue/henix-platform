@@ -1,0 +1,19 @@
+import "server-only";
+import { createHmac, timingSafeEqual } from "node:crypto";
+
+// Signed, expiring links so a customer can open an invoice / receipt PDF from WhatsApp
+// without a login. The link names one document only.
+const secret = () => process.env.PDF_LINK_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+
+export function signDoc(kind: string, id: string, days = 60) {
+  const exp = Math.floor(Date.now() / 1000) + days * 86400;
+  const sig = createHmac("sha256", secret()).update(`${kind}:${id}:${exp}`).digest("hex").slice(0, 32);
+  return `${process.env.NEXT_PUBLIC_APP_URL ?? ""}/api/pdf/${kind}/${id}?exp=${exp}&sig=${sig}`;
+}
+
+export function verifyDoc(kind: string, id: string, exp: string | null, sig: string | null) {
+  if (!exp || !sig || !secret()) return false;
+  if (Number(exp) < Date.now() / 1000) return false;
+  const want = createHmac("sha256", secret()).update(`${kind}:${id}:${exp}`).digest("hex").slice(0, 32);
+  return want.length === sig.length && timingSafeEqual(Buffer.from(want), Buffer.from(sig));
+}

@@ -157,3 +157,17 @@ describe("accountant (phase 4)", () => {
       expect(await all(c, "select * from stock_moves")).toHaveLength(1);
     }));
 });
+
+describe("staff names", () => {
+  it("clerks and the accountant see who sold, never addresses or phones", () =>
+    inTx(async (c) => {
+      const w = await makeWorld(c);
+      for (const u of [w.clerk.id, w.acct.id]) {
+        await as(c, u);
+        const rows = await all<Record<string, unknown>>(c, "select * from staff_names");
+        expect(rows.length).toBeGreaterThanOrEqual(4);
+        expect(Object.keys(rows[0]).sort()).toEqual(["branch_id", "full_name", "id", "staff_no"]);
+        expect(rows.every((r) => r.branch_id === w.mog)).toBe(true);
+      }
+    }));
+});

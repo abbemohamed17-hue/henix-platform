@@ -1,0 +1,62 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { fmtDate, fmtDateTime } from "@/lib/format";
+import { formatMinor } from "@/lib/money";
+import { pdfResponse, renderDoc, type DocSpec } from "@/lib/pdf/doc";
+import { getMe } from "@/lib/session";
+import { verifyDoc } from "@/lib/sign";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+import { supabaseServer } from "@/lib/supabase/server";
+
+export const dynamic = "force-dynamic";
+
+// Invoice, till receipt and delivery note PDFs. A logged-in user reads through RLS; a
+// customer opening a signed WhatsApp link gets exactly the one document named in the link.
+export async function GET(req: Request, { params }: { params: Promise<{ kind: string; id: string }> }) {
+  const { kind, id } = await params;
+  if (!["invoice", "receipt", "delivery-note"].includes(kind)) return new Response("Not found", { status: 404 });
+  const u = new URL(req.url);
+  const signed = verifyDoc(kind, id, u.searchParams.get("exp"), u.searchParams.get("sig"));
+  if (!signed && !(await getMe())) return new Response("Unauthorized", { status: 401 });
+  const sb = signed ? supabaseAdmin() : await supabaseServer();
+
+  if (kind === "delivery-note") {
+    const { data: d } = await sb.from("dispatches").select("*, orders(number, customers(name, phone, location)), branches(name)").eq("id", id).maybeSingle();
+    if (!d) return new Response("Not found", { status: 404 });
+    const { data: lines } = await sb.from("dispatch_lines").select("bags, finished_lots(lot_no, batch_no, products(name, bag_size_kg))").eq("dispatch_id", id);
+    const spec: DocSpec = {
+      title: "Delivery note", number: d.number, branch: d.branches?.name ?? "",
+      meta: [["Date", fmtDateTime(d.dispatched_at)], ["Order", d.orders?.number ?? ""], ["Customer", d.orders?.customers?.name ?? ""],
+        ["Location", d.orders?.customers?.location ?? ""], ["Vehicle", d.vehicle_plate ?? ""], ["Driver", `${d.driver_name ?? ""} ${d.driver_phone ?? ""}`]],
+      columns: [{ label: "Product", width: 220 }, { label: "Lot", width: 120 }, { label: "Batch", width: 80 }, { label: "Bags", width: 95, align: "right" }],
+      rows: ((lines ?? []) as any[]).map((l) => [l.finished_lots?.products?.name ?? "", l.finished_lots?.lot_no ?? "", l.finished_lots?.batch_no ?? "", String(l.bags)]),
+      totals: [["Total bags", String(((lines ?? []) as any[]).reduce((a, l) => a + l.bags, 0))]],
+      footer: "Received in good order: ______________________   Henix Feeds",
+    };
+    return pdfResponse(await renderDoc(spec), d.number);
+  }
+
+  const { data: inv } = await sb.from("invoices").select("*, orders(number, channel, sold_by_staff_id), customers(name, phone, location), branches(name)").eq("id", id).maybeSingle();
+  if (!inv) return new Response("Not found", { status: 404 });
+  const [{ data: lines }, { data: pays }, { data: seller }] = await Promise.all([
+    sb.from("order_lines").select("bags, unit_price_minor, currency, products(name)").eq("order_id", inv.order_id).order("created_at"),
+    sb.from("customer_payments").select("number, amount_minor, method, reference, paid_on").eq("invoice_id", id).order("created_at"),
+    signed ? sb.from("staff").select("staff_no").eq("id", inv.orders?.sold_by_staff_id).maybeSingle()
+      : sb.from("staff_names").select("staff_no").eq("id", inv.orders?.sold_by_staff_id).maybeSingle(),
+  ]);
+  const paid = (pays ?? []).reduce((a, p) => a + Number(p.amount_minor), 0);
+  const isReceipt = kind === "receipt";
+  const spec: DocSpec = {
+    title: isReceipt ? "Receipt" : "Invoice", number: inv.number, branch: inv.branches?.name ?? "",
+    meta: [["Date", fmtDate(inv.issued_on)], ["Order", inv.orders?.number ?? ""], ["Customer", inv.customers?.name ?? ""],
+      ["Phone", inv.customers?.phone ?? ""], ["Sold by", seller?.staff_no ?? ""]],
+    columns: [{ label: "Product", width: 235 }, { label: "Bags", width: 60, align: "right" }, { label: "Price", width: 110, align: "right" }, { label: "Amount", width: 110, align: "right" }],
+    rows: ((lines ?? []) as any[]).map((l) => [l.products?.name ?? "", String(l.bags), formatMinor(l.unit_price_minor, l.currency), formatMinor(l.bags * Number(l.unit_price_minor), l.currency)]),
+    totals: [
+      ["Total", formatMinor(inv.total_minor, inv.currency)],
+      ...(pays ?? []).map((p) => [`Paid ${fmtDate(p.paid_on)} ${p.method}${p.reference ? " " + p.reference : ""}`, formatMinor(p.amount_minor, inv.currency)] as [string, string]),
+      ["Open", formatMinor(Number(inv.total_minor) - paid, inv.currency)],
+    ],
+    footer: "Henix Feeds · internal document, not a tax invoice",
+  };
+  return pdfResponse(await renderDoc(spec), inv.number);
+}

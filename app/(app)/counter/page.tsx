@@ -1,0 +1,66 @@
+import Link from "next/link";
+import { Flash, Money, Shell } from "@/components/Shell";
+import { one, type SP } from "@/lib/flash";
+import { pname } from "@/lib/format";
+import { formatMinor } from "@/lib/money";
+import { waLink } from "@/lib/phone";
+import { ctx } from "@/lib/session";
+import { signDoc } from "@/lib/sign";
+import { supabaseServer } from "@/lib/supabase/server";
+import { counterSale } from "../orders/actions";
+import { Basket } from "./Basket";
+
+export default async function CounterPage({ searchParams }: { searchParams: SP }) {
+  const c = await ctx({ roles: ["owner", "sales_clerk"] });
+  const { t, me } = c;
+  const sp = await searchParams;
+  const sb = await supabaseServer();
+  const done = one(sp.done);
+  if (done) {
+    const { data: o } = await sb.from("orders").select("number, customers(name, phone, is_walk_in)").eq("id", done).maybeSingle();
+    const { data: inv } = await sb.from("invoice_status").select("*").eq("order_id", done).maybeSingle();
+    const cust = o?.customers as { name: string; phone: string | null; is_walk_in: boolean } | undefined;
+    return (
+      <Shell ctx={c} title={t("counter.title")} back="/">
+        {inv && (
+          <div className="card">
+            <div className="notice ok">{t("counter.done", { number: inv.number })}</div>
+            <p style={{ fontSize: "1.4rem" }}><b><Money minor={inv.total_minor} currency={inv.currency} /></b> {Number(inv.open_minor) > 0 && <span className="badge warn">{t("counter.credit")}</span>}</p>
+            <div className="row">
+              <a className="btn secondary" target="_blank" href={`/api/pdf/receipt/${inv.invoice_id}`}>PDF</a>
+              <a className="btn wa" target="_blank" href={waLink(cust?.is_walk_in ? null : cust?.phone,
+                t("receiptpdf.message", { branch: me.branch.name, number: inv.number, total: formatMinor(inv.total_minor, inv.currency), url: signDoc("receipt", inv.invoice_id) }))}>
+                {t("common.send_whatsapp")}
+              </a>
+              <Link className="btn accent" href="/counter">{t("counter.new_sale")}</Link>
+            </div>
+          </div>
+        )}
+      </Shell>
+    );
+  }
+  const [{ data: stock }, { data: prices }, { data: customers }] = await Promise.all([
+    sb.from("stock_available").select("*").eq("branch_id", me.branch.id).order("name"),
+    sb.from("current_prices").select("*").eq("branch_id", me.branch.id),
+    sb.from("customers").select("id, name").eq("branch_id", me.branch.id).eq("is_walk_in", false).eq("is_active", true).order("name"),
+  ]);
+  const products = (stock ?? []).flatMap((s) => {
+    const p = prices?.find((x) => x.product_id === s.product_id);
+    if (!p) return [];
+    const word = s.available_bags <= 0 ? t("stock.out") : s.available_bags <= s.reorder_level_bags ? t("stock.low_word") : t("stock.in");
+    return [{ id: s.product_id, name: pname(s, c.locale), price_minor: Number(p.price_minor), currency: p.currency,
+      available: s.available_bags, stockWord: `${word} (${s.available_bags})`, low: s.available_bags <= s.reorder_level_bags }];
+  });
+  const labels = {
+    basket: t("counter.basket"), empty: t("counter.empty"), total: t("common.total"), bags: t("common.bags"),
+    customer: t("counter.customer"), walk_in: t("customers.walk_in"), method: t("counter.method"),
+    cash: t("method.cash"), mobile_money: t("method.mobile_money"), bank: t("method.bank"), credit: t("counter.credit"),
+    reference: t("counter.reference"), post: t("counter.post"),
+  };
+  return (
+    <Shell ctx={c} title={t("counter.title")} back="/">
+      <Flash sp={sp} />
+      <Basket products={products} customers={customers ?? []} labels={labels} action={counterSale} />
+    </Shell>
+  );
+}
