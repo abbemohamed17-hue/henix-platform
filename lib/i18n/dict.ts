@@ -49,6 +49,8 @@ export const en = {
   "login.submit": "Log in",
   "login.failed": "Phone number or password is wrong.",
   "login.inactive": "Your access has been turned off. Speak to the owner.",
+  "login.demo_title": "Try the demo",
+  "login.demo_hint": "One tap logs you in with demo data.",
 
   "invite.title": "Accept invite",
   "invite.hello": "Welcome",
@@ -358,6 +360,8 @@ export const so: Record<DictKey, string> = {
   "login.phone_or_email": "Lambarka taleefanka (ama iimaylka xisaabiyaha)",
   "login.password": "Furaha sirta",
   "login.submit": "Gal",
+  "login.demo_title": "Tijaabi demo-ga",
+  "login.demo_hint": "Hal taabasho ayaa ku gelinaysa xog tijaabo ah.",
   "login.failed": "Lambarka taleefanka ama furaha sirta waa khalad.",
   "login.inactive": "Galitaankaaga waa la xiray. La hadal milkiilaha.",
 

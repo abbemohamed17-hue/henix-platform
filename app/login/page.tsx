@@ -2,7 +2,8 @@ import { redirect } from "next/navigation";
 import { LangSwitch, Logo } from "@/components/Shell";
 import { getLocale, getMe, getT } from "@/lib/session";
 import { one, type SP } from "@/lib/flash";
-import { login } from "./actions";
+import { demoLogin, login } from "./actions";
+import { DEMO_ACCOUNTS, demoEnabled } from "@/lib/demo";
 
 export default async function LoginPage({ searchParams }: { searchParams: SP }) {
   if (await getMe()) redirect("/");
@@ -28,6 +29,18 @@ export default async function LoginPage({ searchParams }: { searchParams: SP }) 
             <button className="btn block" type="submit">{t("login.submit")}</button>
           </form>
         </div>
+        {demoEnabled() && (
+          <div className="card">
+            <h2>{t("login.demo_title")}</h2>
+            <p className="muted small">{t("login.demo_hint")}</p>
+            {DEMO_ACCOUNTS.map((a) => (
+              <form key={a.key} action={demoLogin} style={{ marginTop: 8 }}>
+                <input type="hidden" name="who" value={a.key} />
+                <button className="btn block secondary" type="submit">{t(`role.${a.role}` as never)}</button>
+              </form>
+            ))}
+          </div>
+        )}
       </main>
     </>
   );
