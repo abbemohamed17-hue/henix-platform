@@ -8,3 +8,7 @@ out/
 next-env.d.ts
 .vercel
 coverage/
+
+# Local tool config written by editor plugins (not project files)
+.claude/
+.claudeignore
