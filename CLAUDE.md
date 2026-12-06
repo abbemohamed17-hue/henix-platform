@@ -92,3 +92,4 @@ public website and automatic WhatsApp messages are phase 7. Do not connect scale
 - An order link stays readable for 30 days after the customer orders (status page).
 - Invoice/receipt PDFs sent on WhatsApp use signed, expiring links (`PDF_LINK_SECRET`).
 - Tests: `npm test` rebuilds a local Postgres DB (`scripts/local-db.sh`, auth stub in `supabase/local/`).
+- The app runs in English only (user request 2026-12-06); Somali texts kept in dict.ts behind `SOMALI_ENABLED` in lib/i18n.
