@@ -1,6 +1,10 @@
 import { en, so, type DictKey } from "./dict";
 
 export type Locale = "so" | "en";
+
+/** Somali is switched off: the app runs in English only. The Somali texts stay in dict.ts;
+ *  set this to true to bring back the language switch. */
+export const SOMALI_ENABLED = false;
 export type T = (key: DictKey, vars?: Record<string, string | number>) => string;
 
 export function translator(locale: Locale): T {

@@ -1,5 +1,6 @@
 import { LangSwitch, Logo } from "@/components/Shell";
 import { getLocale, getT } from "@/lib/session";
+import { SOMALI_ENABLED } from "@/lib/i18n";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { one, type SP } from "@/lib/flash";
 import { acceptInvite } from "./actions";
@@ -43,13 +44,13 @@ export default async function InvitePage({ params, searchParams }: { params: Pro
                   <label htmlFor="pw2">{t("invite.password_again")}</label>
                   <input id="pw2" name="password2" type="password" minLength={8} autoComplete="new-password" required />
                 </div>
-                <div className="field">
+                {SOMALI_ENABLED && <div className="field">
                   <label htmlFor="lang">{t("invite.language")}</label>
                   <select id="lang" name="locale" defaultValue={locale}>
                     <option value="so">{t("lang.so")}</option>
                     <option value="en">{t("lang.en")}</option>
                   </select>
-                </div>
+                </div>}
                 <button className="btn block" type="submit">{t("invite.submit")}</button>
               </form>
             </>

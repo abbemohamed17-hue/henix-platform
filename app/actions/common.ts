@@ -3,9 +3,10 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { supabaseServer } from "@/lib/supabase/server";
+import { SOMALI_ENABLED } from "@/lib/i18n";
 
 export async function setLocale(formData: FormData) {
-  const locale = formData.get("locale") === "en" ? "en" : "so";
+  const locale = SOMALI_ENABLED && formData.get("locale") === "so" ? "so" : "en";
   (await cookies()).set("locale", locale, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
   const sb = await supabaseServer();
   const { data } = await sb.auth.getUser();

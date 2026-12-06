@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { logout, setBranch, setLocale } from "@/app/actions/common";
 import type { Me } from "@/lib/session";
-import type { Locale, T } from "@/lib/i18n";
+import { SOMALI_ENABLED, type Locale, type T } from "@/lib/i18n";
 import { formatMinor } from "@/lib/money";
 
 export function Logo() {
@@ -15,6 +15,7 @@ export function Logo() {
 }
 
 export function LangSwitch({ locale, t }: { locale: "so" | "en"; t: T }) {
+  if (!SOMALI_ENABLED) return null;
   const other = locale === "so" ? "en" : "so";
   return (
     <form action={setLocale}>

@@ -1,5 +1,6 @@
 "use server";
 import { cookies } from "next/headers";
+import { SOMALI_ENABLED } from "@/lib/i18n";
 import { redirect } from "next/navigation";
 import { back } from "@/lib/flash";
 import { normalizePhone, phoneToEmail } from "@/lib/phone";
@@ -12,7 +13,7 @@ export async function acceptInvite(formData: FormData) {
   const token = String(formData.get("token") ?? "");
   const path = `/invite/${token}`;
   const password = String(formData.get("password") ?? "");
-  const locale = formData.get("locale") === "en" ? "en" : "so";
+  const locale = SOMALI_ENABLED && formData.get("locale") === "so" ? "so" : "en";
   if (password.length < 8) back(path, "err", t("invite.password_short"));
   if (password !== formData.get("password2")) back(path, "err", t("invite.password_mismatch"));
 

@@ -2,7 +2,7 @@ import "server-only";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
-import { translator, type Locale } from "./i18n";
+import { SOMALI_ENABLED, translator, type Locale } from "./i18n";
 import { supabaseServer } from "./supabase/server";
 
 export type Role = "owner" | "storekeeper" | "sales_clerk" | "accountant";
@@ -22,6 +22,7 @@ export type Me = {
 };
 
 export const getLocale = cache(async (): Promise<Locale> => {
+  if (!SOMALI_ENABLED) return "en";
   const c = (await cookies()).get("locale")?.value;
   if (c === "en" || c === "so") return c;
   const me = await getMe();
