@@ -59,6 +59,21 @@ describe("access policies (phase 0)", () => {
       }
     }));
 
+  it("anonymous visitors cannot call any function", () =>
+    inTx(async (c) => {
+      await makeWorld(c);
+      await asAdmin(c);
+      const fns = await c.query(`select p.oid::regprocedure::text as f from pg_proc p
+        join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public'
+        and has_function_privilege('anon', p.oid, 'execute')`);
+      expect(fns.rows.map((r: { f: string }) => r.f)).toEqual([]);
+      await as(c, null);
+      expect(await errorOf(c, "select confirm_order(gen_random_uuid())")).toMatch(/permission denied/);
+      for (const v of ["current_prices", "stock_available", "stock_by_lot", "stock_by_product"]) {
+        expect(await errorOf(c, `select * from ${v}`), v).toMatch(/permission denied/);
+      }
+    }));
+
   it("an invite link works once and creates the login with the staff row's branch", () =>
     inTx(async (c) => {
       const w = await makeWorld(c);
