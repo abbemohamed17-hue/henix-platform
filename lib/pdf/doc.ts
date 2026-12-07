@@ -107,11 +107,11 @@ export async function renderDoc(spec: DocSpec): Promise<Uint8Array> {
   return pdf.save();
 }
 
-export function pdfResponse(bytes: Uint8Array, filename: string) {
+export function pdfResponse(bytes: Uint8Array, filename: string, download = false) {
   return new Response(Buffer.from(bytes), {
     headers: {
       "content-type": "application/pdf",
-      "content-disposition": `inline; filename="${filename}.pdf"`,
+      "content-disposition": `${download ? "attachment" : "inline"}; filename="${filename}.pdf"`,
       "cache-control": "private, no-store",
     },
   });

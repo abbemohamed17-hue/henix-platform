@@ -5,7 +5,7 @@ import type { Me } from "@/lib/session";
 import { SOMALI_ENABLED, type Locale, type T } from "@/lib/i18n";
 import { formatMinor } from "@/lib/money";
 
-const HENIX_LOGO = "https://henixgroup.co.ke/wp-content/uploads/2024/01/henix-green.png";
+export const HENIX_LOGO = "https://henixgroup.co.ke/wp-content/uploads/2024/01/henix-green.png";
 
 export function Logo() {
   return (

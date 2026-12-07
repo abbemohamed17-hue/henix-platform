@@ -80,7 +80,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
           <div className="small muted">{fmtDateTime(dispatch.dispatched_at)} · {t("dispatch.vehicle")}: {dispatch.vehicle_plate ?? "-"} · {t("dispatch.driver")}: {dispatch.driver_name ?? "-"} {dispatch.driver_phone ?? ""}</div>
           <div className="row" style={{ marginTop: 10 }}>
             <a className="btn small secondary" target="_blank" href={`/api/pdf/delivery-note/${dispatch.id}`}>{t("dispatch.note")} PDF</a>
-            {inv && <a className="btn small secondary" target="_blank" href={`/api/pdf/invoice/${inv.invoice_id}`}>{t("invoice.title")} {inv.number} PDF</a>}
+            {inv && <Link className="btn small" href={`/invoices/${inv.invoice_id}`}>{t("invoice.title")} {inv.number}</Link>}
           </div>
           {inv && sell && (
             <div style={{ marginTop: 12 }}>

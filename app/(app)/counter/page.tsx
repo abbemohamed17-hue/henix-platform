@@ -27,8 +27,8 @@ export default async function CounterPage({ searchParams }: { searchParams: SP }
             <div className="notice ok">{t("counter.done", { number: inv.number })}</div>
             <p style={{ fontSize: "1.4rem" }}><b><Money minor={inv.total_minor} currency={inv.currency} /></b> {Number(inv.open_minor) > 0 && <span className="badge warn">{t("counter.credit")}</span>}</p>
             <div className="row">
-              <a className="btn secondary" target="_blank" href={`/api/pdf/receipt/${inv.invoice_id}`}>Print receipt</a>
-              <a className="btn secondary" target="_blank" href={`/api/pdf/invoice/${inv.invoice_id}`}>Print invoice</a>
+              <Link className="btn secondary" href={`/invoices/${inv.invoice_id}?kind=receipt`}>Open receipt</Link>
+              <Link className="btn secondary" href={`/invoices/${inv.invoice_id}`}>Open invoice</Link>
               <Link className="btn accent" href="/counter">{t("counter.new_sale")}</Link>
             </div>
             <h2 style={{ marginTop: 16 }}>Send receipt to the customer</h2>

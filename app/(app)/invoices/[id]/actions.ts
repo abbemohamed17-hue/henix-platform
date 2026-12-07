@@ -1,0 +1,31 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { back } from "@/lib/flash";
+import { toMinor } from "@/lib/money";
+import { ctx } from "@/lib/session";
+import { supabaseServer } from "@/lib/supabase/server";
+
+export async function correctInvoice(f: FormData) {
+  await ctx({ roles: ["owner", "sales_clerk"] });
+  const id = String(f.get("invoice_id"));
+  const path = `/invoices/${id}`;
+  const total = toMinor(String(f.get("new_total") ?? ""));
+  if (total === null) back(path, "err", "Write the new total, for example 95.00");
+  const sb = await supabaseServer();
+  const { data, error } = await sb.rpc("correct_invoice", { p_invoice: id, p_new_total_minor: total, p_reason: String(f.get("reason") ?? "") });
+  if (error) back(path, "err", error.message);
+  revalidatePath(path);
+  back(path, "ok", `Correction ${data} saved. The invoice now shows the new total.`);
+}
+
+export async function voidInvoice(f: FormData) {
+  await ctx({ roles: ["owner", "sales_clerk"] });
+  const id = String(f.get("invoice_id"));
+  const path = `/invoices/${id}`;
+  if (f.get("confirm") !== "yes") back(path, "err", "Tick the box to confirm that you want to cancel this invoice.");
+  const sb = await supabaseServer();
+  const { data, error } = await sb.rpc("void_invoice", { p_invoice: id, p_reason: String(f.get("reason") ?? ""), p_return_stock: f.get("return_stock") === "yes" });
+  if (error) back(path, "err", error.message);
+  revalidatePath(path);
+  back(path, "ok", `Invoice cancelled (${data}).`);
+}

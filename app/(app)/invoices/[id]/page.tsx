@@ -1,0 +1,118 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { PrintButton } from "@/components/PrintButton";
+import { Flash, HENIX_LOGO, Shell } from "@/components/Shell";
+import { WaSend } from "@/components/WaSend";
+import { one, type SP } from "@/lib/flash";
+import { fmtDate } from "@/lib/format";
+import { formatMinor } from "@/lib/money";
+import { invoiceText } from "@/lib/orders";
+import { ctx } from "@/lib/session";
+import { supabaseServer } from "@/lib/supabase/server";
+import { correctInvoice, voidInvoice } from "./actions";
+
+/** One invoice, shown as the paper document, with print, PDF, WhatsApp, correct and cancel. */
+export default async function InvoicePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SP }) {
+  const c = await ctx({ roles: ["owner", "sales_clerk"], perm: "invoices" });
+  const { id } = await params;
+  const sp = await searchParams;
+  const sb = await supabaseServer();
+  const { data: st } = await sb.from("invoice_status").select("*").eq("invoice_id", id).maybeSingle();
+  if (!st) notFound();
+  const [{ data: inv }, { data: lines }, { data: pays }, { data: adjs }] = await Promise.all([
+    sb.from("invoices").select("*, orders(number, channel), customers(name, phone, location), branches(name)").eq("id", id).maybeSingle(),
+    sb.from("order_lines").select("bags, unit_price_minor, currency, products(name)").eq("order_id", st.order_id).order("created_at"),
+    sb.from("customer_payments").select("number, amount_minor, method, reference, paid_on").eq("invoice_id", id).order("created_at"),
+    sb.from("invoice_adjustments").select("*").eq("invoice_id", id).order("created_at"),
+  ]);
+  const i = inv as any;
+  const cur = st.currency;
+  const m = (v: number | string) => formatMinor(v, cur);
+  const write = ["owner", "sales_clerk"].includes(c.me.role);
+  const isVoid = !!st.is_void;
+  const isReceipt = one(sp.kind) === "receipt";
+  const pdfKind = isReceipt ? "receipt" : "invoice";
+
+  return (
+    <Shell ctx={c} title={`${isReceipt ? "Receipt" : "Invoice"} ${st.number}`} back="/money?tab=invoices">
+      <Flash sp={sp} />
+      <div className="row no-print" style={{ marginBottom: 12 }}>
+        <PrintButton />
+        <a className="btn secondary" target="_blank" href={`/api/pdf/${pdfKind}/${id}`}>Open PDF</a>
+        <a className="btn secondary" href={`/api/pdf/${pdfKind}/${id}?download=1`}>Download PDF</a>
+        <Link className="btn secondary" href={`/invoices/${id}${isReceipt ? "" : "?kind=receipt"}`}>{isReceipt ? "Show as invoice" : "Show as receipt"}</Link>
+      </div>
+
+      <article className="paper">
+        {isVoid && <div className="stamp">CANCELLED</div>}
+        <header className="paper-head">
+          <img src={HENIX_LOGO} alt="Henix" />
+          <div><b>HENIX FEEDS</b><div>{i?.branches?.name}</div></div>
+        </header>
+        <div className="paper-title">
+          <h1>{isReceipt ? "Receipt" : "Invoice"}</h1>
+          <b>{st.number}</b>
+        </div>
+        <dl className="paper-meta">
+          <dt>Date</dt><dd>{fmtDate(st.issued_on)}</dd>
+          <dt>Order</dt><dd>{i?.orders?.number}</dd>
+          <dt>Customer</dt><dd>{i?.customers?.name}</dd>
+          {i?.customers?.phone && <><dt>Phone</dt><dd>{i.customers.phone}</dd></>}
+          {i?.customers?.location && <><dt>Location</dt><dd>{i.customers.location}</dd></>}
+        </dl>
+        <table className="paper-lines">
+          <thead><tr><th>Product</th><th className="right">Bags</th><th className="right">Price</th><th className="right">Amount</th></tr></thead>
+          <tbody>{((lines ?? []) as any[]).map((l, k) => (
+            <tr key={k}><td>{l.products?.name}</td><td className="right">{l.bags}</td><td className="right">{m(l.unit_price_minor)}</td>
+              <td className="right">{m(l.bags * Number(l.unit_price_minor))}</td></tr>))}</tbody>
+        </table>
+        <div className="paper-totals">
+          {(adjs ?? []).length > 0 && <div><span>Original total</span><b>{m(st.original_minor)}</b></div>}
+          {(adjs ?? []).map((a: any) => (
+            <div key={a.id}><span>{a.kind === "void" ? "Cancelled" : "Correction"} {a.number}: {a.reason}</span><b>{m(a.amount_minor)}</b></div>))}
+          <div className="grand"><span>Total</span><b>{m(st.total_minor)}</b></div>
+          {(pays ?? []).map((p: any) => (
+            <div key={p.number}><span>Paid {fmtDate(p.paid_on)} {p.method}{p.reference ? ` ${p.reference}` : ""}</span><b>{m(p.amount_minor)}</b></div>))}
+          <div><span>Open</span><b>{m(st.open_minor)}</b></div>
+        </div>
+        <footer className="paper-foot">Henix Feeds · internal document, not a tax invoice</footer>
+      </article>
+
+      {write && !isVoid && (
+        <div className="card no-print">
+          <h2>Send to the customer</h2>
+          <WaSend phone={i?.customers?.phone}
+            text={invoiceText(c.t, i?.branches?.name ?? "", { id, number: st.number, total_minor: st.total_minor, currency: cur }, i?.orders?.number ?? "")} />
+        </div>
+      )}
+
+      {write && !isVoid && (
+        <div className="card no-print">
+          <h2>Correct the invoice</h2>
+          <p className="small muted">Wrong price or a discount? Write the new total. The invoice keeps its number and shows the correction, so the history stays clear.</p>
+          <form action={correctInvoice}>
+            <input type="hidden" name="invoice_id" value={id} />
+            <div className="field"><label>New total ({cur})</label><input name="new_total" inputMode="decimal" placeholder={(Number(st.total_minor) / 100).toFixed(2)} required /></div>
+            <div className="field"><label>Reason</label><input name="reason" placeholder="For example: price was wrong" required /></div>
+            <button className="btn accent" type="submit">Save correction</button>
+          </form>
+        </div>
+      )}
+
+      {write && !isVoid && (
+        <div className="card no-print">
+          <h2>Cancel the invoice</h2>
+          <p className="small muted">Use this when the sale should not have happened. The invoice is marked CANCELLED, the money comes off the customer's balance and out of the sales reports. It stays in the history. An invoice with payments cannot be cancelled: correct it instead.</p>
+          <form action={voidInvoice}>
+            <input type="hidden" name="invoice_id" value={id} />
+            <div className="field"><label>Reason</label><input name="reason" placeholder="For example: wrong customer" required /></div>
+            <label className="row" style={{ gap: 8 }}><input type="checkbox" name="return_stock" value="yes" defaultChecked /> Put the bags back in stock</label>
+            <label className="row" style={{ gap: 8, marginTop: 6 }}><input type="checkbox" name="confirm" value="yes" /> Yes, cancel invoice {st.number}</label>
+            <button className="btn danger" type="submit" style={{ marginTop: 10 }}>Cancel invoice</button>
+          </form>
+        </div>
+      )}
+    </Shell>
+  );
+}
