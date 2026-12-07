@@ -4,6 +4,7 @@ import { back } from "@/lib/flash";
 import { dbError } from "@/lib/i18n";
 import { toKg } from "@/lib/mill";
 import { toMinor } from "@/lib/money";
+import { recordHandler, requireStaffNo } from "@/lib/handler";
 import { ctx } from "@/lib/session";
 import { supabaseServer } from "@/lib/supabase/server";
 
@@ -171,15 +172,17 @@ export async function saveBatchInputs(f: FormData) {
 }
 
 export async function postBatch(f: FormData) {
-  const { t } = await ctx({ roles: ["owner", "production_operator"] });
+  const { me, t } = await ctx({ roles: ["owner", "production_operator"] });
   const batch = String(f.get("batch_id"));
   const path = `/mill/production/${batch}`;
+  const staffNo = await requireStaffNo(me.branch.id, s(f, "staff_no"), path);
   const sb = await supabaseServer();
   const { error } = await sb.rpc("post_batch", { p_batch: batch });
   if (error) {
     const m = /not enough (.*)/.exec(error.message);
     back(path, "err", m ? `Not enough ${m[1]}` : dbError(t, error.message));
   }
+  await recordHandler("batches", batch, staffNo);
   revalidatePath("/mill/production");
   done(path, "Batch posted: raw kg left the store and the bags are in the finished goods store.");
 }
@@ -192,6 +195,7 @@ export async function shipTruck(f: FormData) {
   if (!lines.length) back("/mill/cargo", "err", "Type the bags loaded for at least one product.");
   const rate = s(f, "rate");
   if (rate && !/^\d+(\.\d{1,4})?$/.test(rate)) back("/mill/cargo", "err", "The exchange rate is a number, like 129.50.");
+  const staffNo = await requireStaffNo(me.branch.id, s(f, "staff_no"), "/mill/cargo");
   const sb = await supabaseServer();
   const { data: id, error } = await sb.rpc("ship_to_branch", {
     p_from: me.branch.id, p_to: s(f, "to_branch_id"), p_truck: s(f, "truck_plate") ?? "", p_driver: s(f, "driver"),
@@ -201,12 +205,13 @@ export async function shipTruck(f: FormData) {
     const m = /not enough stock: (.*)/.exec(error.message);
     back("/mill/cargo", "err", m ? `Not enough in store: ${m[1]}` : /exchange rate|truck plate/.test(error.message) ? `Please ${error.message}.` : dbError(t, error.message));
   }
+  await recordHandler("shipments", id, staffNo);
   revalidatePath("/mill/cargo");
   back(`/mill/cargo/${id}`, "ok", "Truck loaded. The bags left the Ngong store and Mogadishu sees the shipment to receive.");
 }
 
 // ---- maintenance
-const MAINT = ["owner", "storekeeper", "production_operator"] as const;
+const MAINT = ["owner", "storekeeper", "production_operator", "mechanic"] as const;
 
 export async function addMachine(f: FormData) {
   const { me, t } = await ctx({ roles: [...MAINT] });

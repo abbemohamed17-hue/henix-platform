@@ -1,3 +1,4 @@
+import { StaffNoField } from "@/components/StaffNoField";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Flash, Money, Shell } from "@/components/Shell";
@@ -71,6 +72,7 @@ export default async function BatchPage({ params, searchParams }: { params: Prom
             <form action={postBatch} style={{ marginTop: 12 }}>
               <input type="hidden" name="batch_id" value={id} />
               {short.length > 0 && <div className="notice warn">Not enough in store: {short.map((s) => s.materials?.name).join(", ")}.</div>}
+              <StaffNoField label="Staff number of who ran the batch" />
               <button className="btn" type="submit" disabled={!ins.length}>Post batch: {b.bags_out} bags into store</button>
             </form>
           )}

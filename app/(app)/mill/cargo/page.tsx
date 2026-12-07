@@ -1,3 +1,4 @@
+import { StaffNoField } from "@/components/StaffNoField";
 import Link from "next/link";
 import { Flash, Shell } from "@/components/Shell";
 import type { SP } from "@/lib/flash";
@@ -48,6 +49,7 @@ export default async function CargoPage({ searchParams }: { searchParams: SP }) 
                   ))}
                 </tbody>
               </table>
+              <StaffNoField label="Staff number of who loaded the truck" />
               <button className="btn" type="submit" style={{ marginTop: 10 }}>Load truck</button>
             </form>
           )}

@@ -11,7 +11,7 @@ const s = (f: FormData, k: string) => String(f.get(k) ?? "").trim() || null;
 const path = (f: FormData, def: string) => s(f, "back") ?? def;
 const done = (p: string, msg: string): never => { revalidatePath(p); back(p, "ok", msg); };
 const HR = ["owner", "hr"] as const;
-const STAFF = ["owner", "storekeeper", "sales_clerk", "gate_clerk", "production_operator", "hr"] as const;
+const STAFF = ["owner", "storekeeper", "sales_clerk", "gate_clerk", "production_operator", "hr", "mechanic"] as const;
 
 // ---- every staff member (own record) and HR (anyone in the branch)
 export async function requestLeave(f: FormData) {

@@ -4,6 +4,7 @@ import { ProductShowcase } from "@/components/ProductShowcase";
 import { greeting, Modules, NeedsAttention, type Attention } from "@/components/Modules";
 import { Money, Shell } from "@/components/Shell";
 import { formatMinor } from "@/lib/money";
+import { opsAttention } from "@/lib/ops-attention";
 import { ctx, type Ctx } from "@/lib/session";
 import { supabaseServer } from "@/lib/supabase/server";
 
@@ -39,6 +40,7 @@ async function ControlCentre({ c }: { c: Ctx }) {
     attn.push({ tag: `Overdue ${days} days`, title: `${i.number} · ${formatMinor(i.open_minor, cur)}`, note: "Not paid yet", href: `/invoices/${i.invoice_id}`, action: "Send reminder", tone: "bad" });
   }
   for (const r of (onWay ?? []).slice(0, 2)) attn.push({ tag: r.source === "transfer" ? "On the way" : "Draft", title: `Truck ${r.truck_plate ?? r.number ?? ""} to check and post`, note: "Stock counts only after Post", href: `/receipts/${r.id}`, action: "Check" });
+  attn.push(...(await opsAttention(c)));
   if (low.length) attn.push({ tag: `${low.length} low`, title: `Low stock: ${low.slice(0, 3).map((s) => s.name).join(", ")}${low.length > 3 ? "…" : ""}`, href: "/stock", action: "View stock" });
 
   return (
@@ -73,11 +75,14 @@ export default async function Home() {
   return (
     <Shell ctx={c} title={staff ? c.t("home.ops", { branch: c.me.branch.name }) : c.t("common.home")} hideTitle>
       {c.me.role === "accountant" && <div className="notice info">{c.t("common.read_only")}</div>}
-      {staff ? <ControlCentre c={c} /> : (
+      {c.me.role === "mechanic" ? (
+        <><section className="hello"><p className="eyebrow">{c.me.branch.name}</p><h1>{greeting(c.me.full_name)}</h1></section>
+          <NeedsAttention items={await opsAttention(c)} /></>
+      ) : staff ? <ControlCentre c={c} /> : (
         <section className="hello"><p className="eyebrow">{c.me.branch.name}</p><h1>{greeting(c.me.full_name)}</h1></section>
       )}
       <Modules c={c} />
-      {staff && <ProductShowcase c={c} />}
+      {staff && c.me.role !== "mechanic" && <ProductShowcase c={c} />}
     </Shell>
   );
 }

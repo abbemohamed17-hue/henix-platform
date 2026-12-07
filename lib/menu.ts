@@ -21,7 +21,11 @@ export const MENU: Item[] = [
   { href: "/money?tab=expenses", key: "money.expenses", roles: ["owner", "sales_clerk"], perm: "expenses" },
   { href: "/reports", key: "menu.reports", roles: ["owner"], perm: "reports" },
   { href: "/products", key: "menu.products", roles: ["owner"] },
-  { href: "/me", key: "menu.me", roles: ["owner", "storekeeper", "sales_clerk", "gate_clerk", "production_operator", "hr"] },
+  { href: "/service", key: "menu.service", roles: ["owner", "storekeeper", "sales_clerk", "gate_clerk", "production_operator", "hr", "mechanic"] },
+  { href: "/jobs", key: "menu.jobs", roles: ["owner", "storekeeper", "production_operator", "mechanic"] },
+  { href: "/waste", key: "menu.waste", roles: ["owner", "storekeeper", "production_operator"], perm: "stock" },
+  { href: "/log", key: "menu.log", roles: ["owner", "storekeeper", "sales_clerk", "gate_clerk", "production_operator", "hr", "mechanic"] },
+  { href: "/me", key: "menu.me", roles: ["owner", "storekeeper", "sales_clerk", "gate_clerk", "production_operator", "hr", "mechanic"] },
   { href: "/hr", key: "menu.hr", roles: ["owner", "hr"] },
   { href: "/hr/pay", key: "menu.hr_pay", roles: ["owner", "hr"], perm: "payroll" },
   { href: "/staff", key: "menu.staff", roles: ["owner", "hr"] },
@@ -50,7 +54,11 @@ export const MILL_MENU: Item[] = [
   { href: "/money?tab=expenses", key: "money.expenses", roles: ["owner", "sales_clerk"], perm: "expenses" },
   { href: "/reports", key: "menu.reports", roles: ["owner"], perm: "reports" },
   { href: "/products", key: "menu.products", roles: ["owner"] },
-  { href: "/me", key: "menu.me", roles: ["owner", "storekeeper", "sales_clerk", "gate_clerk", "production_operator", "hr"] },
+  { href: "/service", key: "menu.service", roles: ["owner", "storekeeper", "sales_clerk", "gate_clerk", "production_operator", "hr", "mechanic"] },
+  { href: "/jobs", key: "menu.jobs", roles: ["owner", "storekeeper", "production_operator", "mechanic"] },
+  { href: "/waste", key: "menu.waste", roles: ["owner", "storekeeper", "production_operator"], perm: "stock" },
+  { href: "/log", key: "menu.log", roles: ["owner", "storekeeper", "sales_clerk", "gate_clerk", "production_operator", "hr", "mechanic"] },
+  { href: "/me", key: "menu.me", roles: ["owner", "storekeeper", "sales_clerk", "gate_clerk", "production_operator", "hr", "mechanic"] },
   { href: "/hr", key: "menu.hr", roles: ["owner", "hr"] },
   { href: "/hr/pay", key: "menu.hr_pay", roles: ["owner", "hr"], perm: "payroll" },
   { href: "/staff", key: "menu.staff", roles: ["owner", "hr"] },
@@ -59,7 +67,7 @@ export const MILL_MENU: Item[] = [
 ];
 
 /** How each module is shown on the home screen: group, icon and one line on what it does. */
-export const GROUPS = ["Sell", "Stock", "Mill", "Money", "People", "Admin"] as const;
+export const GROUPS = ["Sell", "Stock", "Mill", "Ops", "Money", "People", "Admin"] as const;
 type Meta = { group: (typeof GROUPS)[number]; icon: string; desc: string };
 export const META: Record<string, Meta> = {
   "/overview": { group: "Money", icon: "📊", desc: "Sales, money in and best sellers on one screen" },
@@ -84,6 +92,10 @@ export const META: Record<string, Meta> = {
   "/staff": { group: "People", icon: "🪪", desc: "Staff register with staff numbers" },
   "/users": { group: "Admin", icon: "🔐", desc: "Logins, invites, accountant ticks, WhatsApp numbers" },
   "/changes": { group: "Admin", icon: "🕘", desc: "Who changed what and when" },
+  "/service": { group: "Ops", icon: "🚨", desc: "Something broken? Machine, vehicle, building, power or spilled material" },
+  "/jobs": { group: "Ops", icon: "🛠️", desc: "Mechanics and electricians: my jobs and open faults" },
+  "/waste": { group: "Ops", icon: "🗑️", desc: "Bags or material lost: cause, quality class, value lost" },
+  "/log": { group: "Ops", icon: "📓", desc: "What happened today, read by managers every morning" },
   "/mill/intake": { group: "Mill", icon: "⚖️", desc: "Gate: weigh and accept raw material deliveries" },
   "/mill/suppliers": { group: "Mill", icon: "🤝", desc: "Suppliers, prices, what we owe and statements" },
   "/mill/raw-store": { group: "Mill", icon: "🌾", desc: "Raw material in kg, oldest delivery first" },

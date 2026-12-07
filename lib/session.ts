@@ -5,7 +5,7 @@ import { cache } from "react";
 import { SOMALI_ENABLED, translator, type Locale } from "./i18n";
 import { supabaseServer } from "./supabase/server";
 
-export type Role = "owner" | "storekeeper" | "sales_clerk" | "accountant" | "gate_clerk" | "production_operator" | "hr";
+export type Role = "owner" | "storekeeper" | "sales_clerk" | "accountant" | "gate_clerk" | "production_operator" | "hr" | "mechanic";
 export type Permission = "reports" | "invoices" | "payments" | "expenses" | "customer_balances" | "orders" | "stock" | "mill" | "payroll";
 export type Branch = { id: string; code: string; name: string; kind: string; currency: string; whatsapp_number: string | null; is_active: boolean };
 

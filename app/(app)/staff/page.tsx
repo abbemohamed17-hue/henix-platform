@@ -44,7 +44,7 @@ export default async function StaffPage({ searchParams }: { searchParams: SP }) 
       <div className="card">
         <h2>{t("staff.add")}</h2>
         <form action={saveStaff}>
-          <StaffFields t={t} branches={branches ?? []} />
+          <StaffFields t={t} branches={branches ?? []} titles={(staff ?? []).map((x) => x.title)} />
           <button className="btn" type="submit">{t("common.save")}</button>
         </form>
       </div>

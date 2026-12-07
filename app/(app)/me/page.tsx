@@ -9,7 +9,7 @@ const time = (ts: string | null) => (ts ? new Date(ts).toLocaleTimeString("en-GB
 
 // "My page": every staff member's own leave, attendance, shifts and payslips.
 export default async function MyPage({ searchParams }: { searchParams: SP }) {
-  const c = await ctx({ roles: ["owner", "storekeeper", "sales_clerk", "gate_clerk", "production_operator", "hr"] });
+  const c = await ctx({ roles: ["owner", "storekeeper", "sales_clerk", "gate_clerk", "production_operator", "hr", "mechanic"] });
   const { me } = c;
   const sp = await searchParams;
   if (!me.staff_id) {

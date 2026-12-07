@@ -4,6 +4,7 @@ import { demoEnabled } from "@/lib/demo";
 import { SECTIONS } from "@/lib/demo-mill";
 import { greeting, Modules, NeedsAttention, type Attention } from "@/components/Modules";
 import { kg, tonnes } from "@/lib/mill";
+import { opsAttention } from "@/lib/ops-attention";
 import type { Ctx } from "@/lib/session";
 import { supabaseServer } from "@/lib/supabase/server";
 
@@ -32,6 +33,7 @@ export async function MillLiveHome({ c }: { c: Ctx }) {
   for (const m of (mach ?? []).filter((x) => x.status === "down")) attn.push({ tag: "Stopped", title: `${m.code} ${m.name} is not running`, href: `/mill/machines/${m.id}`, action: "Open", tone: "bad" });
   for (const m of (mach ?? []).filter((x) => x.status !== "down" && x.next_service_on && x.next_service_on <= today)) attn.push({ tag: "Service due", title: `${m.code} ${m.name}, due ${m.next_service_on}`, href: `/mill/machines/${m.id}`, action: "Plan work" });
   for (const r of low) attn.push({ tag: "Low", title: `${r.name}: ${kg(r.kg)} left`, href: "/mill/raw-store", action: "View store" });
+  attn.push(...(await opsAttention(c)));
   const demo = demoEnabled() ? SECTIONS.filter((s) => !REAL.has(s.key)) : [];
   return (
     <>

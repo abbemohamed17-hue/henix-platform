@@ -18,6 +18,7 @@ export default async function StaffDetail({ params, searchParams }: { params: Pr
     sb.from("branches").select("id, code, name").order("code"),
     sb.from("profiles").select("id, role, is_active").eq("staff_id", id).maybeSingle(),
   ]);
+  const { data: others } = await sb.from("staff").select("title");
   if (!s) notFound();
   const token = one(sp.invite);
   const inviteUrl = token ? `${process.env.NEXT_PUBLIC_APP_URL ?? ""}/invite/${token}` : "";
@@ -35,7 +36,7 @@ export default async function StaffDetail({ params, searchParams }: { params: Pr
       <div className="card">
         <form action={saveStaff}>
           <input type="hidden" name="id" value={s.id} />
-          <StaffFields t={t} branches={branches ?? []} s={s} />
+          <StaffFields t={t} branches={branches ?? []} s={s} titles={(others ?? []).map((x) => x.title)} />
           <label className="check"><input type="checkbox" name="is_active" defaultChecked={s.is_active} /> {t("common.active")}</label>
           <button className="btn" type="submit">{t("common.save")}</button>
         </form>
@@ -62,6 +63,7 @@ export default async function StaffDetail({ params, searchParams }: { params: Pr
                 <option value="gate_clerk">{t("role.gate_clerk")}</option>
                 <option value="production_operator">{t("role.production_operator")}</option>
                 <option value="hr">{t("role.hr")}</option>
+                <option value="mechanic">{t("role.mechanic")}</option>
                 <option value="owner">{t("role.owner")}</option>
               </select>
             </div>

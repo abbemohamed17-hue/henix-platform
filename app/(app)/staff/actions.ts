@@ -18,10 +18,11 @@ export async function saveStaff(f: FormData) {
     full_name: s(f, "full_name"), title: s(f, "title"), address: s(f, "address"), phone: s(f, "phone"),
     email: s(f, "email"), branch_id: s(f, "branch_id"), started_on: s(f, "started_on"),
     is_active: id ? f.get("is_active") === "on" : true,
+    ...(s(f, "staff_no") ? { staff_no: s(f, "staff_no")!.toUpperCase() } : {}),
   };
   const { data, error } = id
     ? await sb.from("staff").update(row).eq("id", id).select("id").single()
-    : await sb.from("staff").insert({ ...row, staff_no: "" }).select("id").single();
+    : await sb.from("staff").insert({ staff_no: "", ...row }).select("id").single();
   if (error) back(id ? `/staff/${id}` : "/staff", "err", dbError(t, error.message));
   revalidatePath("/staff");
   back(`/staff/${data.id}`, "ok", t("common.saved"));

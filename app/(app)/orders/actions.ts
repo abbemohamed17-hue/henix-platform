@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { back } from "@/lib/flash";
 import { dbError } from "@/lib/i18n";
 import { toBags, toMinor } from "@/lib/money";
+import { recordHandler, requireStaffNo } from "@/lib/handler";
 import { ctx } from "@/lib/session";
 import { supabaseServer } from "@/lib/supabase/server";
 
@@ -78,17 +79,19 @@ export async function cancelOrder(f: FormData) { await orderRpc(f, "cancel_order
 export async function markDelivered(f: FormData) { await orderRpc(f, "mark_delivered", "status.delivered"); }
 
 export async function postDispatch(f: FormData) {
-  const { t } = await ctx({ roles: [...SELL] });
+  const { me, t } = await ctx({ roles: [...SELL] });
   const id = String(f.get("order_id"));
+  const staffNo = await requireStaffNo(me.branch.id, s(f, "staff_no"), `/orders/${id}/dispatch`);
   const lines = f.getAll("pick").map(String).map((k) => {
     const [order_line_id, lot_id] = k.split("|");
     return { order_line_id, lot_id, bags: toBags(f.get(`take_${k}`)) ?? 0 };
   }).filter((l) => l.bags > 0);
   const sb = await supabaseServer();
-  const { error } = await sb.rpc("post_dispatch", {
+  const { data: dispatchId, error } = await sb.rpc("post_dispatch", {
     p_order: id, p_vehicle: s(f, "vehicle"), p_driver: s(f, "driver"), p_driver_phone: s(f, "driver_phone"), p_lines: lines,
   });
   if (error) back(`/orders/${id}/dispatch`, "err", dbError(t, error.message));
+  await recordHandler("dispatches", dispatchId, staffNo);
   revalidatePath(`/orders/${id}`);
   revalidatePath("/stock");
   back(`/orders/${id}`, "ok", t("status.loaded"));

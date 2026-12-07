@@ -1,12 +1,27 @@
 import type { T } from "@/lib/i18n";
 
-type Staff = { full_name?: string; title?: string | null; address?: string | null; phone?: string | null; email?: string | null; branch_id?: string; started_on?: string | null };
+// Suggested job titles. Free text: the owner can type any other title.
+export const TITLE_SUGGESTIONS = [
+  "Operator", "Machine operator", "Production supervisor", "Mill manager", "Storekeeper", "Gate clerk",
+  "Sales clerk", "Cashier", "Accountant", "Auditor", "HR officer", "Driver", "Loader", "Mechanic",
+  "Electrician", "Cleaner", "Security guard", "Quality controller", "Office assistant",
+];
 
-export function StaffFields({ t, branches, s = {} }: { t: T; branches: { id: string; code: string; name: string }[]; s?: Staff }) {
+type Staff = { staff_no?: string; full_name?: string; title?: string | null; address?: string | null; phone?: string | null; email?: string | null; branch_id?: string; started_on?: string | null };
+
+export function StaffFields({ t, branches, s = {}, titles = [] }: {
+  t: T; branches: { id: string; code: string; name: string }[]; s?: Staff; titles?: string[];
+}) {
+  const options = [...new Set([...TITLE_SUGGESTIONS, ...titles.filter(Boolean)])].sort();
   return (
     <div className="form-grid">
+      <div className="field"><label>Staff number</label>
+        <input name="staff_no" defaultValue={s.staff_no ?? ""} placeholder="Empty = next number (EMP-0001)" autoCapitalize="characters" />
+        <small className="muted">Used on sales, stock taken out and production.</small></div>
       <div className="field"><label>{t("common.name")}</label><input name="full_name" defaultValue={s.full_name} required /></div>
-      <div className="field"><label>{t("common.title")}</label><input name="title" defaultValue={s.title ?? ""} /></div>
+      <div className="field"><label>Job title (optional)</label>
+        <input name="title" list="title-suggestions" defaultValue={s.title ?? ""} placeholder="Pick or type any title" />
+        <datalist id="title-suggestions">{options.map((o) => <option key={o} value={o} />)}</datalist></div>
       <div className="field"><label>{t("common.phone")}</label><input name="phone" inputMode="tel" defaultValue={s.phone ?? ""} /></div>
       <div className="field"><label>{t("common.email")}</label><input name="email" type="email" defaultValue={s.email ?? ""} /></div>
       <div className="field"><label>{t("common.address")}</label><input name="address" defaultValue={s.address ?? ""} /></div>

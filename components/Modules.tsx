@@ -3,7 +3,7 @@ import { GROUPS, META, menuFor } from "@/lib/menu";
 import type { Ctx } from "@/lib/session";
 
 const TITLES: Record<(typeof GROUPS)[number], string> = {
-  Sell: "Selling", Stock: "Stock", Mill: "Mill", Money: "Money", People: "People", Admin: "Settings",
+  Sell: "Selling", Stock: "Stock", Mill: "Mill", Ops: "Daily operations", Money: "Money", People: "People", Admin: "Settings",
 };
 
 /** The home screen modules: grouped cards with an icon and one line on what each does. */
