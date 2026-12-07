@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ProductArt } from "@/components/ProductArt";
 import { LangSwitch, Logo, StatusSteps } from "@/components/Shell";
 import { one, type SP } from "@/lib/flash";
 import { pname } from "@/lib/format";
@@ -71,6 +72,7 @@ export default async function PublicOrder({ params, searchParams }: { params: Pr
       <p className="muted">{t("public.pick")}</p>
       {(v.products ?? []).map((p) => (
         <div key={p.id} className="row between" style={{ padding: "10px 0", borderBottom: "1px solid #ebe7dc" }}>
+          <ProductArt name={p.name} kg={p.bag_size_kg} size={52} />
           <div style={{ flex: 1 }}>
             <b>{pname(p, locale)}</b>
             <div className="small">{formatMinor(p.price_minor, p.currency)} ·{" "}
