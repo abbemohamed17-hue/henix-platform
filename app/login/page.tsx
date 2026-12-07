@@ -13,7 +13,19 @@ export default async function LoginPage({ searchParams }: { searchParams: SP }) 
       <header className="header">
         <div className="header-row"><Logo /><LangSwitch locale={locale} t={t} /></div>
       </header>
-      <main style={{ maxWidth: 420 }}>
+      <div className="auth">
+      <section className="auth-hero">
+        <p className="eyebrow">Henix business system</p>
+        <h1>Every bag counted. Every sale paid.</h1>
+        <p>Stock, orders, the counter, invoices and money for every Henix branch, in one system on your phone.</p>
+        <ul className="auth-points">
+          <li>Trucks from Ngong posted into stock from the loading sheet</li>
+          <li>Customers order and follow their order on a private WhatsApp link</li>
+          <li>Invoices, payments and what each customer owes, always up to date</li>
+          <li>Each person sees only what their job needs</li>
+        </ul>
+      </section>
+      <main className="auth-form">
         <div className="card">
           <h1>{t("login.title")}</h1>
           {one(sp.err) && <div className="notice warn">{one(sp.err)}</div>}
@@ -48,6 +60,7 @@ export default async function LoginPage({ searchParams }: { searchParams: SP }) 
           </div>
         )}
       </main>
+      </div>
     </>
   );
 }

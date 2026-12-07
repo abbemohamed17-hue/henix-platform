@@ -28,21 +28,19 @@ export function LangSwitch({ locale, t }: { locale: "so" | "en"; t: T }) {
   );
 }
 
-/** Green header with the branch and the screen title, Somali/English switch. */
-export function Shell({ ctx, title, children, back }: {
-  ctx: { me: Me; t: T; locale: Locale }; title: string; children: ReactNode; back?: string;
+/** White top bar (logo, branch, switcher, user); the screen title opens the page. */
+export function Shell({ ctx, title, children, back, hideTitle }: {
+  ctx: { me: Me; t: T; locale: Locale }; title: string; children: ReactNode; back?: string; hideTitle?: boolean;
 }) {
   const { me, t, locale } = ctx;
   return (
     <>
       <header className="header">
         <div className="header-row">
-          <div>
-            <Link href="/" className="branch">
-              <Logo /> · {me.branch.name}
-            </Link>
-            <div className="title">{title}</div>
-          </div>
+          <Link href="/" className="brand">
+            <Logo />
+            <span className="branch-pill">{me.branch.name}</span>
+          </Link>
           <div className="row" style={{ justifyContent: "flex-end" }}>
             {me.branches.length > 1 && (
               <form action={setBranch} className="row">
@@ -53,16 +51,22 @@ export function Shell({ ctx, title, children, back }: {
               </form>
             )}
             <LangSwitch locale={locale} t={t} />
+            <form action={logout}>
+              <button className="lang" type="submit" title={me.full_name}>{t("common.logout")}</button>
+            </form>
           </div>
         </div>
       </header>
       <main>
         {back && <Link className="nav-back no-print" href={back}>← {t("common.back")}</Link>}
+        {!hideTitle && (
+          <div className="page-head">
+            <p className="eyebrow">{me.branch.name}</p>
+            <h1>{title}</h1>
+          </div>
+        )}
         {children}
-        <form action={logout} className="no-print" style={{ marginTop: 24 }}>
-          <span className="muted small">{me.full_name} · {t(`role.${me.role}` as never)} </span>
-          <button className="btn small secondary" type="submit">{t("common.logout")}</button>
-        </form>
+        <p className="muted small no-print foot">{me.full_name} · {t(`role.${me.role}` as never)} · {me.branch.name}</p>
       </main>
     </>
   );

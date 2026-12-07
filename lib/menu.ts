@@ -58,6 +58,42 @@ export const MILL_MENU: Item[] = [
   { href: "/changes", key: "menu.changes", roles: ["owner"] },
 ];
 
+/** How each module is shown on the home screen: group, icon and one line on what it does. */
+export const GROUPS = ["Sell", "Stock", "Mill", "Money", "People", "Admin"] as const;
+type Meta = { group: (typeof GROUPS)[number]; icon: string; desc: string };
+export const META: Record<string, Meta> = {
+  "/overview": { group: "Money", icon: "📊", desc: "Sales, money in and best sellers on one screen" },
+  "/counter": { group: "Sell", icon: "🧾", desc: "Sell at the counter, print the receipt at once" },
+  "/orders": { group: "Sell", icon: "📦", desc: "Every order from link, WhatsApp, web shop and counter" },
+  "/webshop": { group: "Sell", icon: "🛒", desc: "Your shop link, QR code and A4 poster" },
+  "/links": { group: "Sell", icon: "🔗", desc: "Private order links customers open on WhatsApp" },
+  "/customers": { group: "Sell", icon: "👥", desc: "Customers, credit limits and what they owe" },
+  "/import": { group: "Stock", icon: "📥", desc: "Upload the truck's loading sheet, check, then post" },
+  "/receipts": { group: "Stock", icon: "🚚", desc: "Trucks received and trucks on the way" },
+  "/stock": { group: "Stock", icon: "🏬", desc: "Bags in store per product and lot, low-stock warnings" },
+  "/stock/count": { group: "Stock", icon: "✅", desc: "Count the store and post the difference" },
+  "/mill/trace": { group: "Stock", icon: "🔎", desc: "Follow a lot back to batch, raw material and supplier" },
+  "/money?tab=invoices": { group: "Money", icon: "📄", desc: "Invoices, corrections and what is still open" },
+  "/money?tab=payments": { group: "Money", icon: "💵", desc: "Cash, bank and mobile money received" },
+  "/money?tab=expenses": { group: "Money", icon: "🧮", desc: "Fuel, rent, wages and other costs with receipts" },
+  "/reports": { group: "Money", icon: "📈", desc: "Monthly sales, stock and profit, to Excel or PDF" },
+  "/products": { group: "Admin", icon: "🏷️", desc: "Products, bag sizes and prices per branch" },
+  "/me": { group: "People", icon: "🙋", desc: "My leave, shifts, check-in and payslips" },
+  "/hr": { group: "People", icon: "🗓️", desc: "Leave to decide, today's attendance, shifts" },
+  "/hr/pay": { group: "People", icon: "💳", desc: "Agreed pay, monthly payslips, export" },
+  "/staff": { group: "People", icon: "🪪", desc: "Staff register with staff numbers" },
+  "/users": { group: "Admin", icon: "🔐", desc: "Logins, invites, accountant ticks, WhatsApp numbers" },
+  "/changes": { group: "Admin", icon: "🕘", desc: "Who changed what and when" },
+  "/mill/intake": { group: "Mill", icon: "⚖️", desc: "Gate: weigh and accept raw material deliveries" },
+  "/mill/suppliers": { group: "Mill", icon: "🤝", desc: "Suppliers, prices, what we owe and statements" },
+  "/mill/raw-store": { group: "Mill", icon: "🌾", desc: "Raw material in kg, oldest delivery first" },
+  "/mill/recipes": { group: "Mill", icon: "📋", desc: "Formulas in kg per tonne, versioned" },
+  "/mill/production": { group: "Mill", icon: "🏭", desc: "Batches: raw material in, bags out" },
+  "/mill/machines": { group: "Mill", icon: "🔧", desc: "Faults, work orders, service and downtime" },
+  "/mill/stock": { group: "Mill", icon: "🏬", desc: "Finished bags at the mill, per lot" },
+  "/mill/cargo": { group: "Mill", icon: "🚛", desc: "Load a truck to Mogadishu, loading sheet made for you" },
+};
+
 export function menuFor(me: Me): Item[] {
   const list = me.branch.kind === "mill" ? MILL_MENU : MENU;
   return list.filter((m) => m.roles.includes(me.role) || (me.role === "accountant" && m.perm && me.permissions.includes(m.perm)));
