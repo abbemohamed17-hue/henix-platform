@@ -56,7 +56,8 @@ export async function recordWaste(f: FormData) {
 export async function addLog(f: FormData) {
   const { me, t } = await ctx({ roles: [...STAFF] });
   const { error } = await (await supabaseServer()).rpc("add_log", {
-    p_branch: me.branch.id, p_category: s(f, "category") ?? "other", p_body: s(f, "body"), p_shift: s(f, "shift"),
+    p_branch: me.branches.some((x) => x.id === s(f, "branch_id")) ? s(f, "branch_id") : me.branch.id,
+    p_category: s(f, "category") ?? "other", p_body: s(f, "body"), p_shift: s(f, "shift"),
   });
   if (error) back("/log", "err", dbError(t, error.message));
   done("/log", "Written in the logbook.");

@@ -43,4 +43,16 @@ describe("supplier delivery notices and delivery faults", () => {
         "select report_issue($1,'delivery',null,'Receipt REC-1 truck KDA 1','sent 250, counted 248','Counted by EMP-1','medium',false) id", [w.mog])).id;
       expect((await one<{ category: string }>(c, "select category from fault_reports where id = $1", [id])).category).toBe("delivery");
     }));
+
+  it("the logbook takes the new departments and the owner reads every branch", () =>
+    inTx(async (c) => {
+      const w = await makeWorld(c);
+      await as(c, w.owner.id);
+      await c.query("select add_log($1,'service','Generator serviced',null)", [w.mog]);
+      await c.query("select add_log($1,'machines','Pellet mill 2 die changed','night')", [w.ngo]);
+      expect(await errorOf(c, "select add_log($1,'nonsense','x',null)", [w.mog])).toMatch(/check/);
+      expect((await one<{ n: number }>(c, "select count(*)::int n from log_entries where body in ('Generator serviced','Pellet mill 2 die changed')")).n).toBe(2);
+      await as(c, w.clerk.id);
+      expect((await one<{ n: number }>(c, "select count(*)::int n from log_entries where body = 'Pellet mill 2 die changed'")).n).toBe(0);
+    }));
 });
