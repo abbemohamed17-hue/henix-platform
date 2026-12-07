@@ -60,6 +60,7 @@ th { font-size: .8rem; color: var(--muted); font-weight: 600; text-transform: up
 .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: .8rem; font-weight: 600; border: 1px solid var(--border); background: #fff; color: var(--text); white-space: nowrap; }
 .badge.warn { background: var(--warn-bg); color: var(--warn-text); border-color: #ecd59b; }
 .badge.ok { background: var(--ok-bg); color: var(--ok-text); border-color: #b9dcc4; }
+.badge.bad { background: #fbe3e1; color: #8a1f17; border-color: #f0b8b2; }
 .notice { border-radius: 12px; padding: 12px 14px; margin-bottom: 14px; border: 1px solid; }
 .notice.warn { background: var(--warn-bg); color: var(--warn-text); border-color: #ecd59b; }
 .notice.ok { background: var(--ok-bg); color: var(--ok-text); border-color: #b9dcc4; }

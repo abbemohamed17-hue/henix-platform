@@ -8,7 +8,7 @@ import type { Ctx } from "@/lib/session";
 import { supabaseServer } from "@/lib/supabase/server";
 
 // Screens that are now real; the rest of the demo sections stay as sample data.
-const REAL = new Set(["suppliers", "intake", "raw-store", "recipes", "production", "stock", "cargo"]);
+const REAL = new Set(["suppliers", "intake", "raw-store", "recipes", "production", "machines", "stock", "cargo"]);
 
 export async function MillLiveHome({ c }: { c: Ctx }) {
   const { me, t } = c;

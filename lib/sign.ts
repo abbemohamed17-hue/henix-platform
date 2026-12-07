@@ -17,3 +17,10 @@ export function verifyDoc(kind: string, id: string, exp: string | null, sig: str
   const want = createHmac("sha256", secret()).update(`${kind}:${id}:${exp}`).digest("hex").slice(0, 32);
   return want.length === sig.length && timingSafeEqual(Buffer.from(want), Buffer.from(sig));
 }
+
+/** A signed, expiring link to any public page that shows one record, e.g. a supplier statement. */
+export function signLink(kind: string, id: string, path: string, days = 30) {
+  const exp = Math.floor(Date.now() / 1000) + days * 86400;
+  const sig = createHmac("sha256", secret()).update(`${kind}:${id}:${exp}`).digest("hex").slice(0, 32);
+  return `${process.env.NEXT_PUBLIC_APP_URL ?? ""}${path}?exp=${exp}&sig=${sig}`;
+}

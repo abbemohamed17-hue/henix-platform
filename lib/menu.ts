@@ -36,6 +36,7 @@ export const MILL_MENU: Item[] = [
   { href: "/mill/raw-store", key: "menu.mill_raw", roles: ["owner", "storekeeper", "production_operator", "gate_clerk"], perm: "mill" },
   { href: "/mill/recipes", key: "menu.mill_recipes", roles: ["owner", "storekeeper", "production_operator"] },
   { href: "/mill/production", key: "menu.mill_production", roles: ["owner", "storekeeper", "production_operator"], perm: "mill" },
+  { href: "/mill/machines", key: "menu.mill_machines", roles: ["owner", "storekeeper", "production_operator", "gate_clerk", "hr"], perm: "mill" },
   { href: "/mill/stock", key: "menu.mill_stock", roles: ["owner", "storekeeper", "production_operator"], perm: "mill" },
   { href: "/mill/cargo", key: "menu.mill_cargo", roles: ["owner", "storekeeper"], perm: "mill" },
   { href: "/mill/trace", key: "menu.mill_trace", roles: ["owner", "storekeeper", "production_operator"], perm: "mill" },

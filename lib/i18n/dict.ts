@@ -84,6 +84,7 @@ export const en = {
   "menu.mill_stock": "Finished goods store",
   "menu.mill_cargo": "Trucks to Mogadishu",
   "menu.mill_trace": "Trace a bag",
+  "menu.mill_machines": "Machines and faults",
 
   "perm.reports": "Reports",
   "perm.invoices": "Invoices",
@@ -430,6 +431,7 @@ export const so: Record<DictKey, string> = {
   "menu.mill_stock": "Bakhaarka alaabta dhammaatay",
   "menu.mill_cargo": "Gaadiidka Muqdisho",
   "menu.mill_trace": "Raadi kiish",
+  "menu.mill_machines": "Mashiinada",
 
   "perm.reports": "Warbixinno",
   "perm.invoices": "Qaansheegyo",

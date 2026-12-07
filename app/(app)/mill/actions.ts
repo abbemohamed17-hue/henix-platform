@@ -204,3 +204,64 @@ export async function shipTruck(f: FormData) {
   revalidatePath("/mill/cargo");
   back(`/mill/cargo/${id}`, "ok", "Truck loaded. The bags left the Ngong store and Mogadishu sees the shipment to receive.");
 }
+
+// ---- maintenance
+const MAINT = ["owner", "storekeeper", "production_operator"] as const;
+
+export async function addMachine(f: FormData) {
+  const { me, t } = await ctx({ roles: [...MAINT] });
+  const code = s(f, "code"), name = s(f, "name");
+  if (!code || !name) back("/mill/machines", "err", "Type a code and a name.");
+  const every = Number(s(f, "service_every_days") ?? "") || null;
+  const next = every ? new Date(Date.now() + every * 864e5).toISOString().slice(0, 10) : null;
+  const { error } = await (await supabaseServer()).from("machines").insert({
+    branch_id: me.branch.id, code, name, area: s(f, "area"), service_every_days: every, next_service_on: s(f, "next_service_on") ?? next,
+  });
+  if (error) back("/mill/machines", "err", dbError(t, error.message));
+  done("/mill/machines", `${name} added.`);
+}
+
+export async function reportFault(f: FormData) {
+  const { t } = await ctx({ roles: ["owner", "storekeeper", "production_operator", "gate_clerk", "hr"] });
+  const p = s(f, "back") ?? "/mill/machines";
+  const { error } = await (await supabaseServer()).rpc("report_fault", {
+    p_machine: s(f, "machine_id"), p_description: s(f, "description"), p_severity: s(f, "severity") ?? "medium",
+    p_stops: f.get("stops") === "on",
+  });
+  if (error) back(p, "err", dbError(t, error.message));
+  done(p, "Fault reported.");
+}
+
+export async function createWorkOrder(f: FormData) {
+  const { t } = await ctx({ roles: [...MAINT] });
+  const machine = s(f, "machine_id");
+  const p = `/mill/machines/${machine}`;
+  const { error } = await (await supabaseServer()).rpc("create_work_order", {
+    p_machine: machine, p_kind: s(f, "kind") ?? "repair", p_description: s(f, "description"),
+    p_fault: s(f, "fault_id"), p_assigned: s(f, "assigned_to"), p_due: s(f, "due_on"),
+  });
+  if (error) back(p, "err", dbError(t, error.message));
+  done(p, "Work order created.");
+}
+
+export async function closeWorkOrder(f: FormData) {
+  const { t } = await ctx({ roles: [...MAINT] });
+  const p = s(f, "back") ?? "/mill/machines";
+  const hours = s(f, "hours");
+  const { error } = await (await supabaseServer()).rpc("close_work_order", {
+    p_order: s(f, "id"), p_hours: hours ? Number(hours) : null, p_parts: toMinor(String(f.get("parts") ?? "")),
+    p_note: s(f, "note"),
+  });
+  if (error) back(p, "err", dbError(t, error.message));
+  done(p, "Work order closed.");
+}
+
+export async function setMachineDown(f: FormData) {
+  const { t } = await ctx({ roles: [...MAINT] });
+  const machine = s(f, "machine_id");
+  const p = `/mill/machines/${machine}`;
+  const down = f.get("down") === "1";
+  const { error } = await (await supabaseServer()).rpc("set_machine_down", { p_machine: machine, p_down: down, p_reason: s(f, "reason") });
+  if (error) back(p, "err", dbError(t, error.message));
+  done(p, down ? "Machine marked as stopped." : "Machine running again.");
+}
