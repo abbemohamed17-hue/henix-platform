@@ -3,7 +3,7 @@ import { LangSwitch, Logo } from "@/components/Shell";
 import { getLocale, getMe, getT } from "@/lib/session";
 import { one, type SP } from "@/lib/flash";
 import { demoLogin, login } from "./actions";
-import { DEMO_ACCOUNTS, demoEnabled } from "@/lib/demo";
+import { DEMO_ACCOUNTS, DEMO_DEPTS, demoEnabled } from "@/lib/demo";
 
 export default async function LoginPage({ searchParams }: { searchParams: SP }) {
   if (await getMe()) redirect("/");
@@ -33,11 +33,17 @@ export default async function LoginPage({ searchParams }: { searchParams: SP }) 
           <div className="card">
             <h2>{t("login.demo_title")}</h2>
             <p className="muted small">{t("login.demo_hint")}</p>
-            {DEMO_ACCOUNTS.map((a) => (
-              <form key={a.key} action={demoLogin} style={{ marginTop: 8 }}>
-                <input type="hidden" name="who" value={a.key} />
-                <button className="btn block secondary" type="submit">{t(`role.${a.role}` as never)}</button>
-              </form>
+            {DEMO_DEPTS.map((d) => (
+              <div key={d.code} style={{ marginTop: 14 }}>
+                <h3 style={{ margin: "0 0 2px" }}>{d.title}</h3>
+                <p className="muted small" style={{ margin: 0 }}>{d.hint}</p>
+                {DEMO_ACCOUNTS.filter((a) => a.dept === d.code).map((a) => (
+                  <form key={a.key} action={demoLogin} style={{ marginTop: 8 }}>
+                    <input type="hidden" name="who" value={a.key} />
+                    <button className="btn block secondary" type="submit">{a.label}</button>
+                  </form>
+                ))}
+              </div>
             ))}
           </div>
         )}

@@ -141,13 +141,22 @@ export async function parseLoadingSheet(
 }
 
 /** The empty template to send to Ngong, with one example row and a product list sheet. */
-export async function buildTemplate(products: { import_name: string; bag_size_kg: number | string }[]): Promise<Buffer> {
+export async function buildTemplate(products: { import_name: string; bag_size_kg: number | string }[], sample = false): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
   wb.creator = "Henix Platform";
   const ws = wb.addWorksheet("Loading sheet");
   ws.columns = TEMPLATE_COLUMNS.map((c) => ({ header: c, key: c, width: c === "product" ? 26 : 15 }));
   ws.getRow(1).font = { bold: true };
   ws.views = [{ state: "frozen", ySplit: 1 }];
+  if (sample) {
+    // a filled-in truck for demos: upload it on the import screen
+    const today = new Date().toISOString().slice(0, 10);
+    products.slice(0, 6).forEach((p, i) => ws.addRow({
+      date_loaded: today, truck_plate: "KDC 882L", driver: "Samuel Mutua", waybill_ref: "WB-DEMO-31",
+      product: p.import_name, bag_size_kg: Number(p.bag_size_kg), bags: [200, 150, 200, 100, 300, 150][i],
+      batch_no: `B-DEMO-${i + 1}`, cost_per_bag: [19, 18.5, 18, 17.5, 16.5, 15][i], currency: "USD",
+    }));
+  }
   const list = wb.addWorksheet("Products");
   list.columns = [{ header: "product", key: "p", width: 30 }, { header: "bag_size_kg", key: "k", width: 12 }];
   list.getRow(1).font = { bold: true };

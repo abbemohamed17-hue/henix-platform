@@ -1,3 +1,4 @@
+import { demoEnabled } from "@/lib/demo";
 import Link from "next/link";
 import { Flash, Shell } from "@/components/Shell";
 import type { SP } from "@/lib/flash";
@@ -23,7 +24,8 @@ export default async function ImportPage({ searchParams }: { searchParams: SP })
           </div>
           <button className="btn" type="submit">{t("import.upload")}</button>
         </form>
-        <p><a href="/import/template">{t("import.template")}</a></p>
+        <p><a href="/import/template">{t("import.template")}</a>
+          {demoEnabled() && <> · <a href="/import/template?sample=1">Demo: download a filled-in loading sheet to upload</a></>}</p>
       </div>
       <div className="card table-wrap">
         <h2>{t("import.history")}</h2>

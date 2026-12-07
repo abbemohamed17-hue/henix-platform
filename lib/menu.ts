@@ -14,7 +14,9 @@ export const MENU: Item[] = [
   { href: "/receipts", key: "menu.receipts", roles: ["owner", "storekeeper"], perm: "stock" },
   { href: "/stock", key: "menu.stock", roles: ["owner", "storekeeper", "sales_clerk"], perm: "stock" },
   { href: "/stock/count", key: "menu.count", roles: ["owner", "storekeeper"] },
-  { href: "/money", key: "menu.money", roles: ["owner", "sales_clerk"] },
+  { href: "/money?tab=invoices", key: "money.invoices", roles: ["owner", "sales_clerk"], perm: "invoices" },
+  { href: "/money?tab=payments", key: "money.payments", roles: ["owner", "sales_clerk"], perm: "payments" },
+  { href: "/money?tab=expenses", key: "money.expenses", roles: ["owner", "sales_clerk"], perm: "expenses" },
   { href: "/reports", key: "menu.reports", roles: ["owner"], perm: "reports" },
   { href: "/products", key: "menu.products", roles: ["owner"] },
   { href: "/staff", key: "menu.staff", roles: ["owner"] },
@@ -23,12 +25,7 @@ export const MENU: Item[] = [
 ];
 
 export function menuFor(me: Me): Item[] {
-  return MENU.filter((m) => m.roles.includes(me.role) || (me.role === "accountant" && m.perm && me.permissions.includes(m.perm)))
-    .concat(
-      me.role === "accountant" && me.permissions.some((p) => ["invoices", "payments", "expenses"].includes(p))
-        ? [{ href: "/money", key: "menu.money", roles: [] }]
-        : [],
-    );
+  return MENU.filter((m) => m.roles.includes(me.role) || (me.role === "accountant" && m.perm && me.permissions.includes(m.perm)));
 }
 
 /** Can this user open the money screen tab? */

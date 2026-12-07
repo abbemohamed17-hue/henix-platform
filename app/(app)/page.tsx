@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { MillHome } from "@/components/MillDemo";
 import { ProductShowcase } from "@/components/ProductShowcase";
+import { demoEnabled } from "@/lib/demo";
 import { Money, Shell } from "@/components/Shell";
 import { menuFor } from "@/lib/menu";
 import { ctx, type Ctx } from "@/lib/session";
@@ -35,6 +37,13 @@ export default async function Home() {
   const c = await ctx();
   const items = menuFor(c.me);
   const staff = c.me.role !== "accountant";
+  if (c.me.branch.kind === "mill") {
+    return (
+      <Shell ctx={c} title={c.t("home.ops", { branch: c.me.branch.name })}>
+        {demoEnabled() ? <MillHome /> : <div className="notice info">The Ngong mill portal comes in phase 5.</div>}
+      </Shell>
+    );
+  }
   return (
     <Shell ctx={c} title={staff ? c.t("home.ops", { branch: c.me.branch.name }) : c.t("common.home")}>
       {c.me.role === "accountant" && <div className="notice info">{c.t("common.read_only")}</div>}

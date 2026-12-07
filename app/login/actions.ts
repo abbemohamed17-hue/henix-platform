@@ -1,4 +1,5 @@
 "use server";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { back } from "@/lib/flash";
 import { loginEmail, phoneToEmail } from "@/lib/phone";
@@ -28,7 +29,11 @@ export async function demoLogin(formData: FormData) {
   const acc = DEMO_ACCOUNTS.find((a) => a.key === formData.get("who"));
   if (!demoEnabled() || !acc) back("/login", "err", t("login.failed"));
   const sb = await supabaseServer();
-  const { error } = await sb.auth.signInWithPassword({ email: phoneToEmail(acc!.phone), password: process.env.DEMO_PASSWORD! });
+  const email = acc!.login.includes("@") ? acc!.login : phoneToEmail(acc!.login);
+  const { error } = await sb.auth.signInWithPassword({ email, password: process.env.DEMO_PASSWORD! });
   if (error) back("/login", "err", t("login.failed"));
+  // open the department the button belongs to
+  const { data: br } = await sb.from("branches").select("id").eq("code", acc!.dept).maybeSingle();
+  if (br) (await cookies()).set("branch", br.id, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
   redirect("/");
 }
