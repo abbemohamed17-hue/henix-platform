@@ -1,28 +1,59 @@
-import { notFound } from "next/navigation";
-import { MillBanner } from "@/components/MillDemo";
+import Link from "next/link";
 import { Shell } from "@/components/Shell";
-import { demoEnabled } from "@/lib/demo";
-import { TRACE } from "@/lib/demo-mill";
+import { one, type SP } from "@/lib/flash";
+import { fmtDate } from "@/lib/format";
+import { kg } from "@/lib/mill";
 import { ctx } from "@/lib/session";
+import { supabaseServer } from "@/lib/supabase/server";
 
-export default async function Trace() {
-  const c = await ctx({ roles: ["owner"] });
-  if (!demoEnabled()) notFound();
-  const step = (n: number, title: string, body: string) => (
+type Trace = {
+  lot: { lot_no: string; branch: string; product: string; received_on: string; bags: number };
+  batch: { number: string; produced_on: string; bags: number; recipe_version: number | null } | null;
+  inputs: { material: string; kg: number; delivery: string; received_on: string; supplier: string; location: string | null; moisture: number | null; grade: string | null }[];
+};
+
+export default async function TracePage({ searchParams }: { searchParams: SP }) {
+  const c = await ctx({ roles: ["owner", "storekeeper", "production_operator"], perm: "mill" });
+  const sp = await searchParams;
+  const lot = one(sp.lot).trim();
+  let t: Trace | null = null;
+  let err = "";
+  if (lot) {
+    const sb = await supabaseServer();
+    const { data, error } = await sb.rpc("trace_lot", { p_lot_no: lot });
+    if (error) err = "You may not see this lot.";
+    else if (!data) err = "No lot with that number.";
+    else t = data as Trace;
+  }
+  const step = (n: number, title: string, body: React.ReactNode) => (
     <div className="card"><small className="muted">Step {n}</small><h3 style={{ margin: "2px 0" }}>{title}</h3><div>{body}</div></div>
   );
   return (
     <Shell ctx={c} title="Trace a bag" back="/">
-      <MillBanner />
-      <p className="muted">A customer complains about a bag. In four taps you see where it was made and which farmers delivered what went into it.</p>
-      {step(1, "The bag", TRACE.bag)}
-      {step(2, "The lot in Mogadishu", TRACE.lot)}
-      {step(3, "The production batch", TRACE.batch)}
-      <div className="card table-wrap">
-        <small className="muted">Step 4</small><h3 style={{ margin: "2px 0" }}>Raw materials in this batch</h3>
-        <table><thead><tr><th>Material</th><th>Used</th><th>Delivery</th><th>Supplier</th></tr></thead>
-          <tbody>{TRACE.inputs.map((r) => <tr key={r[2]}>{r.map((x) => <td key={x}>{x}</td>)}</tr>)}</tbody></table>
-      </div>
+      <p className="muted">Type the lot or batch number printed on the bag (for example BAT-NGO-2026-0003, or the Mogadishu lot number). You see where it was made and which farmers delivered what went into it.</p>
+      <form className="row" style={{ marginBottom: 12 }}>
+        <input name="lot" defaultValue={lot} placeholder="Lot or batch number" style={{ flex: 1 }} />
+        <button className="btn" type="submit">Trace</button>
+      </form>
+      {err && <div className="notice warn">{err}</div>}
+      {t && (
+        <>
+          {step(1, "The lot", <>{t.lot.product} · lot <b>{t.lot.lot_no}</b> in {t.lot.branch} · {t.lot.bags} bags · {fmtDate(t.lot.received_on)}</>)}
+          {t.batch ? step(2, "The production batch", <>Batch <b>{t.batch.number}</b> made at Ngong on {fmtDate(t.batch.produced_on)} · {t.batch.bags} bags{t.batch.recipe_version ? ` · recipe v${t.batch.recipe_version}` : ""}</>)
+            : step(2, "The production batch", <span className="muted">This lot came in before Ngong recorded production in the system.</span>)}
+          {t.inputs.length > 0 && (
+            <div className="card table-wrap">
+              <small className="muted">Step 3</small><h3 style={{ margin: "2px 0" }}>Raw materials and who delivered them</h3>
+              <table>
+                <thead><tr><th>Material</th><th className="right">Used</th><th>Delivery</th><th>Received</th><th>Supplier</th><th>Moisture</th></tr></thead>
+                <tbody>{t.inputs.map((i, n) => <tr key={n}><td>{i.material}</td><td className="right">{kg(i.kg)}</td><td>{i.delivery}</td><td>{fmtDate(i.received_on)}</td>
+                  <td>{i.supplier}{i.location ? `, ${i.location}` : ""}</td><td>{i.moisture != null ? `${i.moisture}%` : ""}{i.grade ? ` · ${i.grade}` : ""}</td></tr>)}</tbody>
+              </table>
+            </div>
+          )}
+        </>
+      )}
+      {!lot && <p><Link href="/mill/stock">See the lots in store</Link></p>}
     </Shell>
   );
 }

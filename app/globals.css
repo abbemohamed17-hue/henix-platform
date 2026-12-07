@@ -162,3 +162,5 @@ th { font-size: .8rem; color: var(--muted); font-weight: 600; text-transform: up
 .poster-url { font-size: 14pt; color: #1F5132; margin: 2mm 0; }
 .poster-foot { font-size: 14pt; color: #b5541c; font-weight: 700; margin-top: 8mm; }
 @media print { .poster-wrap { background: #fff; } .poster { margin: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; } @page { size: A4; margin: 0; } }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; margin-bottom: 12px; }
+.grid2 .card { margin: 0; }

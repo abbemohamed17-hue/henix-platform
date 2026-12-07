@@ -172,3 +172,57 @@ describe("mill access", () => {
     });
   });
 });
+
+describe("truck from Ngong to Mogadishu", () => {
+  it("bags leave Ngong oldest lot first, Mogadishu gets a draft receipt to post, and the bag traces back to the farmer", async () => {
+    await inTx(async (c) => {
+      const m = await mill(c);
+      await asAdmin(c);
+      await c.query("update branches set is_active = true where id = $1", [m.ngo]);
+      await deliver(c, m, m.farmer, m.maize, 6000, 1000, 4000);
+      await asAdmin(c);
+      const ngoStore = await user(c, { role: "storekeeper", branch: m.ngo, name: "Store NGO" });
+      const batch = async (bags: number, day: string) => {
+        await as(c, m.op.id);
+        const b = (await one<{ id: string }>(c, "select create_batch($1,$2,$3,null,$4) as id", [m.ngo, m.dairy, bags, day])).id;
+        await c.query("insert into batch_inputs (batch_id, branch_id, material_id, qty_kg) values ($1,$2,$3,$4)", [b, m.ngo, m.maize, bags * 70]);
+        await c.query("select post_batch($1)", [b]);
+        await asAdmin(c);
+        return (await one<{ lot_no: string; cost: string }>(c, "select lot_no, cost_per_bag_minor as cost from finished_lots where batch_id=$1", [b]));
+      };
+      const old = await batch(30, "2026-12-01");
+      const young = await batch(30, "2026-12-03");
+
+      await as(c, m.clerk.id);
+      const lines = JSON.stringify([{ product_id: m.dairy, bags: 40 }]);
+      expect(await errorOf(c, "select ship_to_branch($1,$2,'KDC 1','Sam',null,null,130,$3)", [m.ngo, m.mog, lines])).toMatch(/not allowed/);
+      await as(c, ngoStore.id);
+      expect(await errorOf(c, "select ship_to_branch($1,$2,'KDC 1','Sam',null,null,null,$3)", [m.ngo, m.mog, lines])).toMatch(/exchange rate/);
+      expect(await errorOf(c, "select ship_to_branch($1,$2,'KDC 1','Sam',null,null,130,$3)", [m.ngo, m.mog, JSON.stringify([{ product_id: m.dairy, bags: 61 }])])).toMatch(/not enough stock/);
+      const ship = (await one<{ id: string }>(c, "select ship_to_branch($1,$2,'KDC 1','Sam','+254700','WB-9',130,$3) as id", [m.ngo, m.mog, lines])).id;
+
+      await asAdmin(c);
+      const left = (await c.query("select l.lot_no, s.bags from stock_by_lot s join finished_lots l on l.id=s.lot_id where l.branch_id=$1 order by l.received_on", [m.ngo])).rows;
+      expect(left.map((r) => [r.lot_no, r.bags])).toEqual([[old.lot_no, 0], [young.lot_no, 20]]);
+      const sh = await one<{ number: string; receipt_id: string }>(c, "select number, receipt_id from shipments where id=$1", [ship]);
+      expect(sh.number).toMatch(/^LS-NGO-/);
+      expect(await errorOf(c, "update shipments set truck_plate='x' where id=$1", [ship])).toMatch(/append-only/);
+
+      const rl = (await c.query("select batch_no, bags_expected, cost_per_bag_minor, currency from receipt_lines where receipt_id=$1 order by batch_no", [sh.receipt_id])).rows;
+      expect(rl.map((r) => [r.batch_no, r.bags_expected, r.currency])).toEqual([[old.lot_no, 30, "USD"], [young.lot_no, 10, "USD"]]);
+      expect(Number(rl[0].cost_per_bag_minor)).toBe(Math.round(Number(old.cost) / 130));
+      const rec = await one<{ status: string; source: string; from_branch_id: string }>(c, "select status, source, from_branch_id from receipts where id=$1", [sh.receipt_id]);
+      expect(rec).toEqual({ status: "draft", source: "transfer", from_branch_id: m.ngo });
+
+      await as(c, m.store.id);
+      await c.query("update receipt_lines set bags_received = bags_expected where receipt_id=$1", [sh.receipt_id]);
+      await c.query("select post_receipt($1)", [sh.receipt_id]);
+      const mogLot = await one<{ lot_no: string }>(c, "select lot_no from finished_lots where branch_id=$1 and batch_no=$2", [m.mog, old.lot_no]);
+      await as(c, m.owner.id);
+      const t = await one<{ t: { lot: { branch: string }; batch: { number: string }; inputs: { supplier: string }[] } }>(c, "select trace_lot($1) as t", [mogLot.lot_no]);
+      expect(t.t.lot.branch).toBe("MOG");
+      expect(t.t.batch.number).toBe(old.lot_no);
+      expect(t.t.inputs[0].supplier).toBe("Kiprono Farmers");
+    });
+  });
+});

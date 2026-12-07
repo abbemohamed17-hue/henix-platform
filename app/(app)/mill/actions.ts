@@ -109,3 +109,98 @@ export async function setReorderLevel(f: FormData) {
   if (error) back("/mill/raw-store", "err", dbError(t, error.message));
   done("/mill/raw-store", "Warning level saved.");
 }
+
+export async function createRecipe(f: FormData) {
+  const { me, t } = await ctx({ roles: ["owner"] });
+  const product = s(f, "product_id");
+  const mats = f.getAll("material_id").map(String);
+  const kgs = f.getAll("kg_per_tonne").map((x) => String(x).trim());
+  const lines = mats.map((m, i) => ({ m, kg: kgs[i] })).filter((l) => l.m && l.kg);
+  if (!product || !lines.length) back("/mill/recipes", "err", "Pick the product and at least one material with kg per tonne.");
+  if (lines.some((l) => !/^\d+(\.\d{1,2})?$/.test(l.kg) || Number(l.kg) <= 0)) back("/mill/recipes", "err", "Kg per tonne must be a number above 0.");
+  if (new Set(lines.map((l) => l.m)).size !== lines.length) back("/mill/recipes", "err", "Each material only once per recipe.");
+  const sb = await supabaseServer();
+  const { data: prev } = await sb.from("recipes").select("version").eq("branch_id", me.branch.id).eq("product_id", product)
+    .order("version", { ascending: false }).limit(1);
+  const version = (prev?.[0]?.version ?? 0) + 1;
+  const { data: r, error } = await sb.from("recipes").insert({ branch_id: me.branch.id, product_id: product, version, note: s(f, "note") }).select("id").single();
+  if (error) back("/mill/recipes", "err", dbError(t, error.message));
+  const { error: e2 } = await sb.from("recipe_lines").insert(lines.map((l) => ({ recipe_id: r.id, branch_id: me.branch.id, material_id: l.m, kg_per_tonne: l.kg })));
+  if (e2) back("/mill/recipes", "err", dbError(t, e2.message));
+  await sb.from("recipes").update({ is_active: false }).eq("branch_id", me.branch.id).eq("product_id", product).neq("id", r.id);
+  done("/mill/recipes", `Recipe version ${version} saved and in use.`);
+}
+
+export async function createBatch(f: FormData) {
+  const { me, t } = await ctx({ roles: ["owner", "production_operator"] });
+  const bags = toKg(f.get("bags"));
+  if (!bags) back("/mill/production", "err", "Type the bags produced.");
+  const product = s(f, "product_id");
+  const sb = await supabaseServer();
+  const { data: recipe } = await sb.from("recipes").select("id").eq("branch_id", me.branch.id).eq("product_id", product)
+    .eq("is_active", true).order("version", { ascending: false }).limit(1).maybeSingle();
+  const { data: id, error } = await sb.rpc("create_batch", {
+    p_branch: me.branch.id, p_product: product, p_bags: bags, p_recipe: recipe?.id ?? null,
+    p_produced_on: s(f, "produced_on") ?? undefined, p_note: s(f, "note"),
+  });
+  if (error) back("/mill/production", "err", dbError(t, error.message));
+  revalidatePath("/mill/production");
+  back(`/mill/production/${id}`, "ok", recipe ? "Draft batch made from the recipe. Check the kg really used, then post." : "Draft batch made. No recipe yet: add the raw materials used, then post.");
+}
+
+export async function saveBatchInputs(f: FormData) {
+  const { me, t } = await ctx({ roles: ["owner", "production_operator"] });
+  const batch = String(f.get("batch_id"));
+  const path = `/mill/production/${batch}`;
+  const sb = await supabaseServer();
+  const ids = f.getAll("input_id").map(String);
+  const qty = f.getAll("qty_kg").map((x) => toKg(x));
+  for (let i = 0; i < ids.length; i++) {
+    const q = qty[i];
+    const { error } = q ? await sb.from("batch_inputs").update({ qty_kg: q }).eq("id", ids[i])
+      : await sb.from("batch_inputs").delete().eq("id", ids[i]);
+    if (error) back(path, "err", dbError(t, error.message));
+  }
+  const addMat = s(f, "add_material_id");
+  const addKg = toKg(f.get("add_qty_kg"));
+  if (addMat && addKg) {
+    const { error } = await sb.from("batch_inputs").insert({ batch_id: batch, branch_id: me.branch.id, material_id: addMat, qty_kg: addKg });
+    if (error) back(path, "err", /duplicate/.test(error.message) ? "That material is already on the batch: change its kg." : dbError(t, error.message));
+  }
+  done(path, "Saved.");
+}
+
+export async function postBatch(f: FormData) {
+  const { t } = await ctx({ roles: ["owner", "production_operator"] });
+  const batch = String(f.get("batch_id"));
+  const path = `/mill/production/${batch}`;
+  const sb = await supabaseServer();
+  const { error } = await sb.rpc("post_batch", { p_batch: batch });
+  if (error) {
+    const m = /not enough (.*)/.exec(error.message);
+    back(path, "err", m ? `Not enough ${m[1]}` : dbError(t, error.message));
+  }
+  revalidatePath("/mill/production");
+  done(path, "Batch posted: raw kg left the store and the bags are in the finished goods store.");
+}
+
+export async function shipTruck(f: FormData) {
+  const { me, t } = await ctx({ roles: ["owner", "storekeeper"] });
+  const products = f.getAll("product_id").map(String);
+  const bags = f.getAll("bags").map((x) => toKg(x) ?? 0);
+  const lines = products.map((p, i) => ({ product_id: p, bags: bags[i] })).filter((l) => l.bags > 0);
+  if (!lines.length) back("/mill/cargo", "err", "Type the bags loaded for at least one product.");
+  const rate = s(f, "rate");
+  if (rate && !/^\d+(\.\d{1,4})?$/.test(rate)) back("/mill/cargo", "err", "The exchange rate is a number, like 129.50.");
+  const sb = await supabaseServer();
+  const { data: id, error } = await sb.rpc("ship_to_branch", {
+    p_from: me.branch.id, p_to: s(f, "to_branch_id"), p_truck: s(f, "truck_plate") ?? "", p_driver: s(f, "driver"),
+    p_driver_phone: s(f, "driver_phone"), p_waybill: s(f, "waybill"), p_rate_per_usd: rate, p_lines: lines, p_note: s(f, "note"),
+  });
+  if (error) {
+    const m = /not enough stock: (.*)/.exec(error.message);
+    back("/mill/cargo", "err", m ? `Not enough in store: ${m[1]}` : /exchange rate|truck plate/.test(error.message) ? `Please ${error.message}.` : dbError(t, error.message));
+  }
+  revalidatePath("/mill/cargo");
+  back(`/mill/cargo/${id}`, "ok", "Truck loaded. The bags left the Ngong store and Mogadishu sees the shipment to receive.");
+}

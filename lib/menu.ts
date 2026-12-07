@@ -15,6 +15,7 @@ export const MENU: Item[] = [
   { href: "/receipts", key: "menu.receipts", roles: ["owner", "storekeeper"], perm: "stock" },
   { href: "/stock", key: "menu.stock", roles: ["owner", "storekeeper", "sales_clerk"], perm: "stock" },
   { href: "/stock/count", key: "menu.count", roles: ["owner", "storekeeper"] },
+  { href: "/mill/trace", key: "menu.mill_trace", roles: ["owner", "storekeeper"] },
   { href: "/money?tab=invoices", key: "money.invoices", roles: ["owner", "sales_clerk"], perm: "invoices" },
   { href: "/money?tab=payments", key: "money.payments", roles: ["owner", "sales_clerk"], perm: "payments" },
   { href: "/money?tab=expenses", key: "money.expenses", roles: ["owner", "sales_clerk"], perm: "expenses" },
