@@ -5,7 +5,7 @@ export type World = Awaited<ReturnType<typeof makeWorld>>;
 
 const uid = () => crypto.randomUUID();
 
-async function user(c: pg.PoolClient, o: {
+export async function user(c: pg.PoolClient, o: {
   role: string; branch: string | null; name: string; staffBranch?: string; active?: boolean; perms?: string[];
 }) {
   const id = uid();

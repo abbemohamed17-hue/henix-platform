@@ -58,6 +58,8 @@ export default async function StaffDetail({ params, searchParams }: { params: Pr
               <select name="role" defaultValue="sales_clerk">
                 <option value="sales_clerk">{t("role.sales_clerk")}</option>
                 <option value="storekeeper">{t("role.storekeeper")}</option>
+                <option value="gate_clerk">{t("role.gate_clerk")}</option>
+                <option value="production_operator">{t("role.production_operator")}</option>
                 <option value="owner">{t("role.owner")}</option>
               </select>
             </div>

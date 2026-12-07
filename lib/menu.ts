@@ -1,7 +1,7 @@
 import type { DictKey } from "./i18n";
 import type { Me, Permission, Role } from "./session";
 
-type Item = { href: string; key: DictKey; roles: Role[]; perm?: Permission };
+type Item = { href: string; key: DictKey; roles: Role[]; perm?: Permission; mill?: boolean };
 
 // The home menu. Each role sees its own tiles; the accountant sees the ticked areas only.
 export const MENU: Item[] = [
@@ -25,8 +25,24 @@ export const MENU: Item[] = [
   { href: "/changes", key: "menu.changes", roles: ["owner"] },
 ];
 
+// Tiles of a mill branch (Ngong).
+export const MILL_MENU: Item[] = [
+  { href: "/mill/intake", key: "menu.mill_intake", roles: ["owner", "storekeeper", "gate_clerk"], perm: "mill" },
+  { href: "/mill/suppliers", key: "menu.mill_suppliers", roles: ["owner", "storekeeper", "gate_clerk"], perm: "mill" },
+  { href: "/mill/raw-store", key: "menu.mill_raw", roles: ["owner", "storekeeper", "production_operator", "gate_clerk"], perm: "mill" },
+  { href: "/mill/recipes", key: "menu.mill_recipes", roles: ["owner", "storekeeper", "production_operator"] },
+  { href: "/mill/production", key: "menu.mill_production", roles: ["owner", "storekeeper", "production_operator"], perm: "mill" },
+  { href: "/mill/stock", key: "menu.mill_stock", roles: ["owner", "storekeeper", "production_operator"], perm: "mill" },
+  { href: "/mill/cargo", key: "menu.mill_cargo", roles: ["owner", "storekeeper"], perm: "mill" },
+  { href: "/mill/trace", key: "menu.mill_trace", roles: ["owner", "storekeeper", "production_operator"], perm: "mill" },
+  { href: "/staff", key: "menu.staff", roles: ["owner"] },
+  { href: "/users", key: "menu.users", roles: ["owner"] },
+  { href: "/changes", key: "menu.changes", roles: ["owner"] },
+];
+
 export function menuFor(me: Me): Item[] {
-  return MENU.filter((m) => m.roles.includes(me.role) || (me.role === "accountant" && m.perm && me.permissions.includes(m.perm)));
+  const list = me.branch.kind === "mill" ? MILL_MENU : MENU;
+  return list.filter((m) => m.roles.includes(me.role) || (me.role === "accountant" && m.perm && me.permissions.includes(m.perm)));
 }
 
 /** Can this user open the money screen tab? */
