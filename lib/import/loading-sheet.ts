@@ -118,6 +118,8 @@ export async function parseLoadingSheet(
     if (n === 1) return;
     const get = (c: string) => cellText(row.getCell(idx[c]).value);
     if (TEMPLATE_COLUMNS.every((c) => get(c) === "")) return;
+    // a pre-filled product line where nobody typed bags or cost (opening stock sheet): not part of the load
+    if (get("bags") === "" && get("cost_per_bag") === "") return;
     rows.push({
       line: n,
       date_loaded: toDate(get("date_loaded")),
@@ -141,7 +143,8 @@ export async function parseLoadingSheet(
 }
 
 /** The empty template to send to Ngong, with one example row and a product list sheet. */
-export async function buildTemplate(products: { import_name: string; bag_size_kg: number | string }[], sample = false): Promise<Buffer> {
+export async function buildTemplate(products: { import_name: string; bag_size_kg: number | string }[], sample = false,
+  opening?: { currency: string }): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
   wb.creator = "Henix Platform";
   const ws = wb.addWorksheet("Loading sheet");
@@ -157,6 +160,14 @@ export async function buildTemplate(products: { import_name: string; bag_size_kg
       batch_no: `B-DEMO-${i + 1}`, cost_per_bag: [19, 18.5, 18, 17.5, 16.5, 15][i], currency: "USD",
     }));
   }
+  if (opening) {
+    // opening stock: one line per product; fill in bags and cost for what is in the store today
+    const today = new Date().toISOString().slice(0, 10);
+    for (const p of products) ws.addRow({
+      date_loaded: today, truck_plate: "OPENING STOCK", driver: "", waybill_ref: "START",
+      product: p.import_name, bag_size_kg: Number(p.bag_size_kg), bags: "", batch_no: "", cost_per_bag: "", currency: opening.currency,
+    });
+  }
   const list = wb.addWorksheet("Products");
   list.columns = [{ header: "product", key: "p", width: 30 }, { header: "bag_size_kg", key: "k", width: 12 }];
   list.getRow(1).font = { bold: true };
@@ -168,6 +179,7 @@ export async function buildTemplate(products: { import_name: string; bag_size_kg
     "product and bag_size_kg: exactly as on the Products sheet.",
     "bags: whole number. cost_per_bag: e.g. 18.50. currency: USD or KES.",
     "batch_no: the batch printed on the bags, if any.",
+    "Rows where both bags and cost_per_bag are empty are left out (products you do not have).",
   ].forEach((l) => help.addRow([l]));
   help.getColumn(1).width = 90;
   return Buffer.from(await wb.xlsx.writeBuffer());

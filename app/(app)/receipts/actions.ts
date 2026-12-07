@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { back } from "@/lib/flash";
 import { dbError } from "@/lib/i18n";
 import { toBags, toMinor } from "@/lib/money";
+import { requireStaffNo } from "@/lib/handler";
 import { ctx } from "@/lib/session";
 import { supabaseServer } from "@/lib/supabase/server";
 
@@ -39,7 +40,7 @@ export async function addLine(f: FormData) {
 }
 
 export async function saveLines(f: FormData) {
-  const { t } = await ctx({ roles: ["owner", "storekeeper"] });
+  const { me, t } = await ctx({ roles: ["owner", "storekeeper"] });
   const id = String(f.get("receipt_id"));
   const sb = await supabaseServer();
   for (const lineId of f.getAll("line_id").map(String)) {
@@ -52,10 +53,15 @@ export async function saveLines(f: FormData) {
     if (error) back(`/receipts/${id}`, "err", dbError(t, error.message));
   }
   if (f.get("then") === "post") {
+    const staffNo = await requireStaffNo(me.branch.id, s(f, "staff_no"), `/receipts/${id}`);
     const { error } = await sb.rpc("post_receipt", { p_receipt: id });
     if (error) back(`/receipts/${id}`, "err", dbError(t, error.message));
+    await sb.rpc("set_handler", { p_ref_table: "receipts", p_ref_id: id, p_staff_no: staffNo });
+    const diff = await reportDifferences(id, me.branch.id, staffNo);
     revalidatePath("/stock");
-    back(`/receipts/${id}`, "ok", t("receipt.posted"));
+    back(`/receipts/${id}`, diff ? "err" : "ok", diff
+      ? `${t("receipt.posted")} The count did not match what was sent: a fault report and a logbook note were made (${diff}).`
+      : t("receipt.posted"));
   }
   back(`/receipts/${id}`, "ok", t("common.saved"));
 }
@@ -65,4 +71,27 @@ export async function removeLine(f: FormData) {
   const sb = await supabaseServer();
   await sb.from("receipt_lines").delete().eq("id", String(f.get("line_id")));
   redirect(`/receipts/${f.get("receipt_id")}`);
+}
+
+/** After posting: if counted bags differ from what was sent, open a fault report and write the logbook. */
+async function reportDifferences(id: string, branch: string, staffNo: string): Promise<string | null> {
+  const sb = await supabaseServer();
+  const [{ data: r }, { data: lines }] = await Promise.all([
+    sb.from("receipts").select("number, truck_plate, from_location").eq("id", id).maybeSingle(),
+    sb.from("receipt_lines").select("bags_expected, bags_received, products(name)").eq("receipt_id", id),
+  ]);
+  const off = (lines ?? []).filter((l) => l.bags_expected !== null && l.bags_received !== null && l.bags_received !== l.bags_expected);
+  if (!off.length) return null;
+  const text = off.map((l) => {
+    const d = (l.bags_received ?? 0) - (l.bags_expected ?? 0);
+    return `${(l.products as unknown as { name: string } | null)?.name}: sent ${l.bags_expected}, counted ${l.bags_received} (${d > 0 ? "+" : ""}${d})`;
+  }).join("; ");
+  const what = `Receipt ${r?.number ?? ""} truck ${r?.truck_plate ?? ""}`.trim();
+  await sb.rpc("report_issue", {
+    p_branch: branch, p_category: "delivery", p_machine: null, p_asset: what,
+    p_description: `Count does not match what was sent from ${r?.from_location ?? "the sender"}. ${text}`,
+    p_cause: `Counted by ${staffNo}`, p_severity: "medium", p_stops: false,
+  });
+  await sb.rpc("add_log", { p_branch: branch, p_category: "stock", p_body: `${what}: difference on arrival. ${text}. Counted by ${staffNo}.`, p_shift: null });
+  return `${off.length} line${off.length > 1 ? "s" : ""}`;
 }

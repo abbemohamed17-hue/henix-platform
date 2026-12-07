@@ -17,6 +17,16 @@ export default async function ImportPage({ searchParams }: { searchParams: SP })
     <Shell ctx={c} title={t("import.title")} back="/">
       <Flash sp={await searchParams} />
       <div className="card">
+        <p className="eyebrow">Starting with the system?</p>
+        <h2>Bring in the stock you have today</h2>
+        <ol className="small" style={{ paddingLeft: 18 }}>
+          <li><a href="/import/template?opening=1"><b>Download the opening stock sheet</b></a>: every product is already listed.</li>
+          <li>Type the bags you have now and the cost per bag. Leave products you do not have empty.</li>
+          <li>Upload it below, check the preview and press Post. Your stock starts from there.</li>
+        </ol>
+      </div>
+      <div className="card">
+        <p className="eyebrow">Truck from Ngong or a loading sheet</p>
         <form action={uploadSheet}>
           <div className="field">
             <label htmlFor="file">{t("import.choose_file")}</label>

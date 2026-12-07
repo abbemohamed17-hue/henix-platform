@@ -1,3 +1,4 @@
+import { StaffNoField } from "@/components/StaffNoField";
 import { notFound } from "next/navigation";
 import { Flash, Shell } from "@/components/Shell";
 import type { SP } from "@/lib/flash";
@@ -34,6 +35,7 @@ export default async function ReceiptPage({ params, searchParams }: { params: Pr
           <div className="row">
             <span className={`badge ${r.status === "posted" ? "ok" : "warn"}`}>{r.status === "posted" ? t("receipt.posted") : t("receipt.draft")}</span>
             <a className="btn small secondary" href={`/receipts/${r.id}/pdf`} target="_blank">{t("receipt.note_pdf")}</a>
+            <a className="btn small secondary" href={`/receipts/${r.id}/sheet`}>Download as Excel</a>
           </div>
         </div>
       </div>
@@ -59,6 +61,7 @@ export default async function ReceiptPage({ params, searchParams }: { params: Pr
         </table>
         {draft && (lines?.length ?? 0) > 0 && (
           <div className="row" style={{ marginTop: 12 }}>
+            <StaffNoField label="Staff number of who counted (needed to post)" />
             <button className="btn secondary" type="submit" name="then" value="save">{t("common.save")}</button>
             <button className="btn accent" type="submit" name="then" value="post">{t("receipt.post")}</button>
           </div>

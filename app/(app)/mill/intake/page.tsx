@@ -4,7 +4,7 @@ import { one, type SP } from "@/lib/flash";
 import { fmtDate } from "@/lib/format";
 import { kg, millCtx } from "@/lib/mill";
 import { supabaseServer } from "@/lib/supabase/server";
-import { addDelivery, decideDelivery } from "../actions";
+import { addDelivery, cancelNotice, decideDelivery } from "../actions";
 
 type D = {
   id: string; number: string; received_on: string; gross_kg: number; tare_kg: number; net_kg: number; bag_count: number | null;
@@ -23,14 +23,17 @@ export default async function IntakePage({ searchParams }: { searchParams: SP })
   let q = sb.from("deliveries").select("*, suppliers(name), materials(name)").eq("branch_id", me.branch.id)
     .order("created_at", { ascending: false }).limit(100);
   if (show !== "all") q = q.eq("status", show);
-  const [{ data: rows }, { data: suppliers }, { data: materials }, { data: prices }] = await Promise.all([
+  const [{ data: rows }, { data: suppliers }, { data: materials }, { data: prices }, { data: notices }] = await Promise.all([
     q,
     sb.from("suppliers").select("id, name").eq("branch_id", me.branch.id).eq("is_active", true).order("name"),
     sb.from("materials").select("id, name").eq("is_active", true).order("name"),
     me.role === "owner"
       ? sb.from("supplier_prices").select("supplier_id, material_id, price_per_kg_minor").eq("branch_id", me.branch.id).order("valid_from", { ascending: false })
       : Promise.resolve({ data: [] as { supplier_id: string; material_id: string; price_per_kg_minor: number }[] }),
+    sb.from("supplier_notices").select("id, supplier_id, material_id, bags, qty_kg, vehicle_plate, driver_phone, expected_on, note, suppliers(name), materials(name)")
+      .eq("branch_id", me.branch.id).eq("status", "announced").order("expected_on"),
   ]);
+  const from = one(sp.notice) ? (notices ?? []).find((n) => n.id === one(sp.notice)) : undefined;
   const list = (rows ?? []) as unknown as D[];
   const pending = list.filter((d) => d.status === "pending");
   const lastPrice = (d: D) => (prices ?? []).find((p) => p.supplier_id === d.supplier_id && p.material_id === d.material_id)?.price_per_kg_minor;
@@ -46,22 +49,42 @@ export default async function IntakePage({ searchParams }: { searchParams: SP })
         <div className="kpi"><small>Waiting for decision</small><b>{pending.length}</b></div>
       </div>
 
+      {!!notices?.length && (<>
+        <h2>Announced by suppliers</h2>
+        {notices.map((n) => (
+          <div className="card" key={n.id}>
+            <div className="row" style={{ justifyContent: "space-between" }}>
+              <b>{(n.suppliers as unknown as { name: string } | null)?.name} · {(n.materials as unknown as { name: string } | null)?.name}</b>
+              <span className={`badge ${n.expected_on <= today ? "warn" : ""}`}>{n.expected_on <= today ? "Due" : fmtDate(n.expected_on)}</span>
+            </div>
+            <p>{n.bags ? `${n.bags} bags` : ""}{n.bags && n.qty_kg ? " · " : ""}{n.qty_kg ? kg(n.qty_kg) : ""}
+              {n.vehicle_plate ? ` · truck ${n.vehicle_plate}` : ""}{n.driver_phone ? ` · driver ${n.driver_phone}` : ""}{n.note ? <><br />{n.note}</> : null}</p>
+            {canRecord && <div className="row">
+              <Link className="btn small" href={`/mill/intake?notice=${n.id}#record`}>Truck arrived: count and weigh</Link>
+              <form action={cancelNotice}><input type="hidden" name="notice_id" value={n.id} /><button className="btn small secondary" type="submit">Did not come</button></form>
+            </div>}
+          </div>
+        ))}
+      </>)}
+
       {canRecord && (
-        <details className="card" open={pending.length === 0}>
+        <details className="card" id="record" open={pending.length === 0 || !!from}>
           <summary><b>Record a delivery</b></summary>
           {!suppliers?.length || !materials?.length ? (
             <p className="muted">First add a <Link href="/mill/suppliers">supplier</Link>{me.role === "owner" && <> and a <Link href="/mill/raw-store">raw material</Link></>}.</p>
           ) : (
             <form action={addDelivery}>
+              {from && <><input type="hidden" name="notice_id" value={from.id} />
+                <div className="notice">From the supplier's notice: {from.bags ? `${from.bags} bags` : ""}{from.bags && from.qty_kg ? " · " : ""}{from.qty_kg ? kg(from.qty_kg) : ""}. Count the bags and weigh the truck; write what you find.</div></>}
               <div className="form-grid">
-                <div className="field"><label>Supplier</label><select name="supplier_id" required>{suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
-                <div className="field"><label>Material</label><select name="material_id" required>{materials.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></div>
+                <div className="field"><label>Supplier</label><select name="supplier_id" required defaultValue={from?.supplier_id}>{suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
+                <div className="field"><label>Material</label><select name="material_id" required defaultValue={from?.material_id}>{materials.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></div>
                 <div className="field"><label>Gross weight, full truck (kg)</label><input name="gross_kg" inputMode="numeric" required /></div>
                 <div className="field"><label>Tare, empty truck (kg)</label><input name="tare_kg" inputMode="numeric" defaultValue="0" /></div>
-                <div className="field"><label>Bags (optional)</label><input name="bag_count" inputMode="numeric" /></div>
+                <div className="field"><label>Bags counted{from?.bags ? ` (announced ${from.bags})` : " (optional)"}</label><input name="bag_count" inputMode="numeric" /></div>
                 <div className="field"><label>Moisture % (optional)</label><input name="moisture_pct" inputMode="decimal" placeholder="13.5" /></div>
                 <div className="field"><label>Grade (optional)</label><input name="grade" placeholder="A" /></div>
-                <div className="field"><label>Truck plate (optional)</label><input name="vehicle_plate" /></div>
+                <div className="field"><label>Truck plate (optional)</label><input name="vehicle_plate" defaultValue={from?.vehicle_plate ?? ""} /></div>
                 <div className="field"><label>Weighbridge ticket (optional)</label><input name="ticket_ref" /></div>
                 <div className="field"><label>Date</label><input type="date" name="received_on" defaultValue={today} /></div>
               </div>

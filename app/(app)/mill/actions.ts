@@ -66,9 +66,27 @@ export async function addDelivery(f: FormData) {
     branch_id: me.branch.id, supplier_id: s(f, "supplier_id"), material_id: s(f, "material_id"),
     received_on: s(f, "received_on") ?? undefined, vehicle_plate: s(f, "vehicle_plate"), ticket_ref: s(f, "ticket_ref"),
     gross_kg: gross, tare_kg: tare, bag_count: toKg(f.get("bag_count")), moisture_pct: moisture, grade: s(f, "grade"),
-  }).select("number, net_kg").single();
+  }).select("id, number, net_kg, bag_count").single();
   if (error) back("/mill/intake", "err", dbError(t, error.message));
-  done("/mill/intake", `${data.number} recorded: ${data.net_kg.toLocaleString("en-US")} kg net. Waiting for the manager to accept.`);
+  let extra = "";
+  const notice = s(f, "notice_id");
+  if (notice) {
+    const { data: n } = await sb.from("supplier_notices").select("bags").eq("id", notice).maybeSingle();
+    await sb.rpc("close_notice", { p_notice: notice, p_delivery: data.id, p_status: "received" });
+    if (n?.bags && data.bag_count != null && data.bag_count !== n.bags) {
+      extra = ` Bags do not match the notice: announced ${n.bags}, counted ${data.bag_count}.`;
+      await sb.rpc("add_log", { p_branch: me.branch.id, p_category: "stock", p_body: `${data.number}: supplier announced ${n.bags} bags, gate counted ${data.bag_count}.`, p_shift: null });
+    }
+  }
+  done("/mill/intake", `${data.number} recorded: ${data.net_kg.toLocaleString("en-US")} kg net. Waiting for the manager to accept.${extra}`);
+}
+
+export async function cancelNotice(f: FormData) {
+  const { t } = await ctx({ roles: ["owner", "storekeeper", "gate_clerk"] });
+  const sb = await supabaseServer();
+  const { error } = await sb.rpc("close_notice", { p_notice: s(f, "notice_id"), p_delivery: null, p_status: "cancelled" });
+  if (error) back("/mill/intake", "err", dbError(t, error.message));
+  done("/mill/intake", "Notice closed.");
 }
 
 export async function decideDelivery(f: FormData) {

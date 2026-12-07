@@ -238,3 +238,12 @@ main { padding: 18px 16px 40px; }
 .auth-points li::before { content: "✓"; flex: none; width: 22px; height: 22px; border-radius: 50%; background: rgba(255,255,255,.15); display: grid; place-items: center; font-size: .8rem; font-weight: 800; color: #F2C14E; }
 .auth-form { padding: 24px 16px; display: flex; flex-direction: column; justify-content: center; }
 .auth-form > * { width: 100%; max-width: 420px; margin-left: auto; margin-right: auto; }
+
+/* truck labels: 2 per row, cut along the dashed line */
+.labels { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; margin-top: 14px; }
+.label { border: 2px dashed #9aa59a; border-radius: 10px; padding: 12px 14px; background: #fff; break-inside: avoid; }
+.label-top { display: flex; justify-content: space-between; color: var(--green); font-size: .85rem; border-bottom: 2px solid var(--green); padding-bottom: 4px; margin-bottom: 6px; }
+.label-product { font-size: 1.35rem; font-weight: 800; line-height: 1.2; margin-bottom: 6px; }
+.label-grid { display: grid; grid-template-columns: 70px 1fr; gap: 2px 8px; font-size: 1rem; }
+.label-grid span { color: var(--muted); }
+@media print { .labels { grid-template-columns: 1fr 1fr; page-break-before: always; } .label { border-color: #555; } }

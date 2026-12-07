@@ -5,6 +5,7 @@ import { fmtDate } from "@/lib/format";
 import { formatMinor } from "@/lib/money";
 import { verifyDoc } from "@/lib/sign";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { announceDelivery } from "./actions";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Henix supplier statement", robots: { index: false, follow: false } };
@@ -18,12 +19,16 @@ export default async function SupplierStatement({ params, searchParams }: { para
   const header = <header className="header"><div className="header-row"><div><Logo /><div className="branch">Ngong</div></div></div></header>;
   if (!ok) return (<>{header}<main style={{ maxWidth: 560 }}><div className="card"><div className="notice warn">This link has expired. Ask Henix for a new statement.</div></div></main></>);
   const admin = supabaseAdmin();
-  const [{ data: s }, { data: deliveries }, { data: payments }] = await Promise.all([
+  const [{ data: s }, { data: deliveries }, { data: payments }, { data: materials }, { data: notices }] = await Promise.all([
     admin.from("supplier_balances").select("name, currency, delivered_minor, paid_minor, owed_minor").eq("supplier_id", id).maybeSingle(),
     admin.from("deliveries").select("number, received_on, net_kg, status, value_minor, currency, materials(name)").eq("supplier_id", id)
       .neq("status", "pending").order("received_on", { ascending: false }).limit(50),
     admin.from("supplier_payments").select("number, paid_on, amount_minor, currency, method").eq("supplier_id", id).order("paid_on", { ascending: false }).limit(50),
+    admin.from("materials").select("id, name").eq("is_active", true).order("name"),
+    admin.from("supplier_notices").select("id, expected_on, bags, qty_kg, vehicle_plate, status, materials(name)").eq("supplier_id", id)
+      .order("created_at", { ascending: false }).limit(10),
   ]);
+  const today = new Date().toISOString().slice(0, 10);
   if (!s) return (<>{header}<main style={{ maxWidth: 560 }}><div className="card"><div className="notice warn">Statement not found.</div></div></main></>);
   return (<>{header}<main style={{ maxWidth: 640 }}>
     <div className="card">
@@ -35,6 +40,31 @@ export default async function SupplierStatement({ params, searchParams }: { para
         <div className="kpi"><small>Henix owes you</small><b>{formatMinor(s.owed_minor, s.currency)}</b></div>
       </div>
     </div>
+    {one(sp.ok) && <div className="notice ok">{one(sp.ok)}</div>}
+    {one(sp.err) && <div className="notice warn">{one(sp.err)}</div>}
+    <h2>Announce a delivery</h2>
+    <form action={announceDelivery} className="card">
+      <input type="hidden" name="supplier_id" value={id} /><input type="hidden" name="exp" value={one(sp.exp)} /><input type="hidden" name="sig" value={one(sp.sig)} />
+      <p className="muted">Tell Henix what you are bringing. The gate counts and weighs it on arrival.</p>
+      <div className="form-grid">
+        <div className="field"><label>What</label><select name="material_id" required>{(materials ?? []).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></div>
+        <div className="field"><label>Bags</label><input name="bags" inputMode="numeric" placeholder="500" /></div>
+        <div className="field"><label>Or kg</label><input name="kg" inputMode="numeric" placeholder="25000" /></div>
+        <div className="field"><label>Arriving on</label><input type="date" name="expected_on" defaultValue={today} /></div>
+        <div className="field"><label>Truck plate</label><input name="plate" placeholder="KDA 123X" /></div>
+        <div className="field"><label>Driver phone</label><input name="driver_phone" inputMode="tel" /></div>
+        <div className="field" style={{ gridColumn: "1 / -1" }}><label>Note (optional)</label><input name="note" /></div>
+      </div>
+      <button className="btn" type="submit">Send to Henix</button>
+    </form>
+    {!!notices?.length && (<div className="card table-wrap"><table>
+      <thead><tr><th>Arriving</th><th>What</th><th className="right">Quantity</th><th>Truck</th><th>Status</th></tr></thead>
+      <tbody>{notices.map((n) => (
+        <tr key={n.id}><td>{fmtDate(n.expected_on)}</td><td>{(n.materials as unknown as { name: string } | null)?.name}</td>
+          <td className="right">{n.bags ? `${n.bags} bags` : ""}{n.bags && n.qty_kg ? " · " : ""}{n.qty_kg ? `${Number(n.qty_kg).toLocaleString("en-US")} kg` : ""}</td>
+          <td>{n.vehicle_plate}</td><td>{n.status}</td></tr>
+      ))}</tbody>
+    </table></div>)}
     <h2>Your deliveries</h2>
     <div className="card table-wrap"><table>
       <thead><tr><th>GRN</th><th>Date</th><th>Material</th><th className="right">Net kg</th><th>Status</th><th className="right">Value</th></tr></thead>
