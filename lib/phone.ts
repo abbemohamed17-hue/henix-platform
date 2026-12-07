@@ -16,7 +16,12 @@ export function loginEmail(input: string): string {
   return input.includes("@") ? input.trim().toLowerCase() : phoneToEmail(input);
 }
 
+/** Digits for wa.me: 0612.. and 00252.. become 252612.. so local numbers open the right chat. */
+export function waDigits(phone: string | null | undefined): string {
+  return (phone ?? "").replace(/\D/g, "") ? normalizePhone(phone ?? "").replace(/\D/g, "") : "";
+}
+
 export function waLink(phone: string | null | undefined, text: string): string {
-  const digits = (phone ?? "").replace(/\D/g, "");
+  const digits = waDigits(phone);
   return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
 }
