@@ -1,9 +1,9 @@
+import { WaSend } from "@/components/WaSend";
 import Link from "next/link";
 import { Flash, Money, Shell } from "@/components/Shell";
 import { one, type SP } from "@/lib/flash";
 import { pname } from "@/lib/format";
 import { formatMinor } from "@/lib/money";
-import { waLink } from "@/lib/phone";
 import { ctx } from "@/lib/session";
 import { signDoc } from "@/lib/sign";
 import { supabaseServer } from "@/lib/supabase/server";
@@ -27,13 +27,13 @@ export default async function CounterPage({ searchParams }: { searchParams: SP }
             <div className="notice ok">{t("counter.done", { number: inv.number })}</div>
             <p style={{ fontSize: "1.4rem" }}><b><Money minor={inv.total_minor} currency={inv.currency} /></b> {Number(inv.open_minor) > 0 && <span className="badge warn">{t("counter.credit")}</span>}</p>
             <div className="row">
-              <a className="btn secondary" target="_blank" href={`/api/pdf/receipt/${inv.invoice_id}`}>PDF</a>
-              <a className="btn wa" target="_blank" href={waLink(cust?.is_walk_in ? null : cust?.phone,
-                t("receiptpdf.message", { branch: me.branch.name, number: inv.number, total: formatMinor(inv.total_minor, inv.currency), url: signDoc("receipt", inv.invoice_id) }))}>
-                {t("common.send_whatsapp")}
-              </a>
+              <a className="btn secondary" target="_blank" href={`/api/pdf/receipt/${inv.invoice_id}`}>Print receipt</a>
+              <a className="btn secondary" target="_blank" href={`/api/pdf/invoice/${inv.invoice_id}`}>Print invoice</a>
               <Link className="btn accent" href="/counter">{t("counter.new_sale")}</Link>
             </div>
+            <h2 style={{ marginTop: 16 }}>Send receipt to the customer</h2>
+            <WaSend phone={cust?.is_walk_in ? null : cust?.phone}
+              text={t("receiptpdf.message", { branch: me.branch.name, number: inv.number, total: formatMinor(inv.total_minor, inv.currency), url: signDoc("receipt", inv.invoice_id) })} />
           </div>
         )}
       </Shell>

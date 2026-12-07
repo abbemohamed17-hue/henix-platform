@@ -1,3 +1,4 @@
+import { WaSend } from "@/components/WaSend";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ProductArt } from "@/components/ProductArt";
@@ -20,11 +21,14 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
     sb.from("sales_by_product").select("bags").eq("branch_id", c.me.branch.id).eq("product_id", id),
   ]);
   if (!s) notFound();
+  const sp = await searchParams;
+  const share = typeof sp.share === "string" ? sp.share : null;
+  const to = typeof sp.to === "string" ? sp.to : "";
   const seller = c.me.role !== "storekeeper";
   const n = Number(s.available_bags);
   return (
     <Shell ctx={c} title={pname(s, c.locale)} back="/">
-      <Flash sp={await searchParams} />
+      <Flash sp={sp} />
       <div className="card" style={{ textAlign: "center" }}>
         <ProductArt name={s.name} kg={s.bag_size_kg} size={200} />
         <h1 style={{ margin: "8px 0 0" }}>{pname(s, c.locale)}</h1>
@@ -40,6 +44,12 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
         <div className="card">
           <h2>Share on WhatsApp</h2>
           <p className="muted small">Sends the product and a private order link. The customer picks bags, sends the order, and it lands in Orders for you to confirm.</p>
+          {share && (
+            <div className="notice ok" style={{ marginBottom: 12 }}>
+              <p style={{ marginTop: 0, wordBreak: "break-word" }}>{share}</p>
+              <WaSend phone={to} text={share} />
+            </div>
+          )}
           <form action={shareProduct}>
             <input type="hidden" name="product_id" value={id} />
             <div className="field"><label>Customer (optional)</label>
@@ -48,7 +58,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
                 {(customers ?? []).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
               </select>
             </div>
-            <button className="btn wa block" type="submit">Share on WhatsApp</button>
+            <button className="btn wa block" type="submit">{share ? "Make a new link" : "Make order link"}</button>
           </form>
           <div className="row" style={{ marginTop: 10 }}>
             <Link className="btn secondary" href="/counter">Sell at the counter</Link>

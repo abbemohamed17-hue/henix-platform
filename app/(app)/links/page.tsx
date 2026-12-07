@@ -1,3 +1,4 @@
+import { WaSend } from "@/components/WaSend";
 import Link from "next/link";
 import { Flash, Shell } from "@/components/Shell";
 import { one, type SP } from "@/lib/flash";
@@ -28,7 +29,7 @@ export default async function LinksPage({ searchParams }: { searchParams: SP }) 
       {freshLink && (
         <div className="notice ok">
           <p style={{ marginTop: 0, wordBreak: "break-all" }}>{appUrl()}/o/{freshLink.token}</p>
-          <a className="btn wa" target="_blank" href={waLink(freshLink.customers?.phone, msg(freshLink.token))}>{t("common.send_whatsapp")}</a>
+          <WaSend phone={freshLink.customers?.phone} text={msg(freshLink.token)} />
         </div>
       )}
       <div className="card">

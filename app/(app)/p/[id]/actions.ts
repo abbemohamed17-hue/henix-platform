@@ -4,7 +4,6 @@ import { back } from "@/lib/flash";
 import { appUrl } from "@/lib/format";
 import { dbError } from "@/lib/i18n";
 import { formatMinor } from "@/lib/money";
-import { waLink } from "@/lib/phone";
 import { ctx } from "@/lib/session";
 import { supabaseServer } from "@/lib/supabase/server";
 
@@ -23,5 +22,5 @@ export async function shareProduct(f: FormData) {
   if (error || !p) back(`/p/${id}`, "err", dbError(t, error?.message ?? "not found"));
   const priceText = price ? ` ${formatMinor(price.price_minor, price.currency)} per bag.` : "";
   const text = `Henix ${me.branch.name}: ${p!.name} is available.${priceText} Order here: ${appUrl()}/o/${token}`;
-  redirect(waLink(c?.phone ?? null, text));
+  redirect(`/p/${id}?share=${encodeURIComponent(text)}&to=${encodeURIComponent(c?.phone ?? "")}`);
 }

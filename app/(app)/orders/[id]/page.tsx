@@ -1,3 +1,4 @@
+import { WaSend } from "@/components/WaSend";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PaymentForm } from "@/components/PaymentForm";
@@ -80,12 +81,13 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
           <div className="row" style={{ marginTop: 10 }}>
             <a className="btn small secondary" target="_blank" href={`/api/pdf/delivery-note/${dispatch.id}`}>{t("dispatch.note")} PDF</a>
             {inv && <a className="btn small secondary" target="_blank" href={`/api/pdf/invoice/${inv.invoice_id}`}>{t("invoice.title")} {inv.number} PDF</a>}
-            {inv && sell && (
-              <a className="btn small wa" target="_blank" href={waLink(o.customers?.phone, invoiceText(t, branchName, { id: inv.invoice_id, number: inv.number, total_minor: inv.total_minor, currency: inv.currency }, o.number))}>
-                {t("common.send_whatsapp")}
-              </a>
-            )}
           </div>
+          {inv && sell && (
+            <div style={{ marginTop: 12 }}>
+              <WaSend label="Send invoice on WhatsApp" phone={o.customers?.phone}
+                text={invoiceText(t, branchName, { id: inv.invoice_id, number: inv.number, total_minor: inv.total_minor, currency: inv.currency }, o.number)} />
+            </div>
+          )}
         </div>
       )}
       {inv && sell && Number(inv.open_minor) > 0 && (
