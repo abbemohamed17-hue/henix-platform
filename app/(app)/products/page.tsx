@@ -1,3 +1,4 @@
+import { ProductArt } from "@/components/ProductArt";
 import { Flash, Money, Shell } from "@/components/Shell";
 import type { SP } from "@/lib/flash";
 import { formatMinor } from "@/lib/money";
@@ -23,7 +24,8 @@ export default async function ProductsPage({ searchParams }: { searchParams: SP 
         return (
           <div className="card" key={p.id}>
             <div className="row between">
-              <div>
+              <ProductArt name={p.name} kg={p.bag_size_kg} size={56} />
+              <div style={{ flex: 1 }}>
                 <h3 style={{ margin: 0 }}>{c.locale === "so" && p.name_so ? p.name_so : p.name}</h3>
                 <div className="muted small">{p.bag_size_kg} kg · {t("products.import_name")}: <b>{p.import_name}</b></div>
               </div>

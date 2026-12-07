@@ -48,7 +48,7 @@ export default async function CounterPage({ searchParams }: { searchParams: SP }
     const p = prices?.find((x) => x.product_id === s.product_id);
     if (!p) return [];
     const word = s.available_bags <= 0 ? t("stock.out") : s.available_bags <= s.reorder_level_bags ? t("stock.low_word") : t("stock.in");
-    return [{ id: s.product_id, name: pname(s, c.locale), price_minor: Number(p.price_minor), currency: p.currency,
+    return [{ id: s.product_id, name: pname(s, c.locale), kg: Number(s.bag_size_kg), price_minor: Number(p.price_minor), currency: p.currency,
       available: s.available_bags, stockWord: `${word} (${s.available_bags})`, low: s.available_bags <= s.reorder_level_bags }];
   });
   const labels = {

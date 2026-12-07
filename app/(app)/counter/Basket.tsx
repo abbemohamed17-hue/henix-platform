@@ -1,7 +1,8 @@
 "use client";
 import { useMemo, useState } from "react";
+import { ProductArt } from "@/components/ProductArt";
 
-type P = { id: string; name: string; price_minor: number; currency: string; available: number; stockWord: string; low: boolean };
+type P = { id: string; name: string; kg: number; price_minor: number; currency: string; available: number; stockWord: string; low: boolean };
 type L = Record<string, string>;
 
 const fmt = (minor: number, cur: string) =>
@@ -25,6 +26,7 @@ export function Basket({ products, customers, labels, action }: {
         {products.map((p) => (
           <button key={p.id} type="button" className="tile" style={{ textAlign: "left", cursor: "pointer", opacity: p.available > 0 ? 1 : 0.5 }}
             onClick={() => set(p.id, (bags[p.id] ?? 0) + 1)} disabled={p.available <= 0}>
+            <ProductArt name={p.name} kg={p.kg} size={56} />
             <span>{p.name}</span>
             <span className="small muted">{fmt(p.price_minor, p.currency)} · <span className={p.low ? "badge warn" : ""}>{p.stockWord}</span></span>
             {(bags[p.id] ?? 0) > 0 && <span className="big">× {bags[p.id]}</span>}
