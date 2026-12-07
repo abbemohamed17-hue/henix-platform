@@ -7,7 +7,7 @@ import { saveStaff } from "./actions";
 import { StaffFields } from "./fields";
 
 export default async function StaffPage({ searchParams }: { searchParams: SP }) {
-  const c = await ctx({ roles: ["owner"] });
+  const c = await ctx({ roles: ["owner", "hr"] });
   const { t } = c;
   const sb = await supabaseServer();
   const [{ data: staff }, { data: profiles }, { data: invites }, { data: branches }] = await Promise.all([

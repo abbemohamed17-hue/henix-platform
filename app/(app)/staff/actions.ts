@@ -11,7 +11,7 @@ const s = (f: FormData, k: string) => {
 };
 
 export async function saveStaff(f: FormData) {
-  const { t } = await ctx({ roles: ["owner"] });
+  const { t } = await ctx({ roles: ["owner", "hr"] });
   const sb = await supabaseServer();
   const id = s(f, "id");
   const row = {

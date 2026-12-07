@@ -164,3 +164,4 @@ th { font-size: .8rem; color: var(--muted); font-weight: 600; text-transform: up
 @media print { .poster-wrap { background: #fff; } .poster { margin: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; } @page { size: A4; margin: 0; } }
 .grid2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; margin-bottom: 12px; }
 .grid2 .card { margin: 0; }
+.plain { list-style: none; padding: 0; margin: 0; } .plain li { padding: 4px 0; border-bottom: 1px solid #eee; }

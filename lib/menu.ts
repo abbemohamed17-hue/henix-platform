@@ -21,7 +21,10 @@ export const MENU: Item[] = [
   { href: "/money?tab=expenses", key: "money.expenses", roles: ["owner", "sales_clerk"], perm: "expenses" },
   { href: "/reports", key: "menu.reports", roles: ["owner"], perm: "reports" },
   { href: "/products", key: "menu.products", roles: ["owner"] },
-  { href: "/staff", key: "menu.staff", roles: ["owner"] },
+  { href: "/me", key: "menu.me", roles: ["owner", "storekeeper", "sales_clerk", "gate_clerk", "production_operator", "hr"] },
+  { href: "/hr", key: "menu.hr", roles: ["owner", "hr"] },
+  { href: "/hr/pay", key: "menu.hr_pay", roles: ["owner", "hr"], perm: "payroll" },
+  { href: "/staff", key: "menu.staff", roles: ["owner", "hr"] },
   { href: "/users", key: "menu.users", roles: ["owner"] },
   { href: "/changes", key: "menu.changes", roles: ["owner"] },
 ];
@@ -36,7 +39,10 @@ export const MILL_MENU: Item[] = [
   { href: "/mill/stock", key: "menu.mill_stock", roles: ["owner", "storekeeper", "production_operator"], perm: "mill" },
   { href: "/mill/cargo", key: "menu.mill_cargo", roles: ["owner", "storekeeper"], perm: "mill" },
   { href: "/mill/trace", key: "menu.mill_trace", roles: ["owner", "storekeeper", "production_operator"], perm: "mill" },
-  { href: "/staff", key: "menu.staff", roles: ["owner"] },
+  { href: "/me", key: "menu.me", roles: ["owner", "storekeeper", "sales_clerk", "gate_clerk", "production_operator", "hr"] },
+  { href: "/hr", key: "menu.hr", roles: ["owner", "hr"] },
+  { href: "/hr/pay", key: "menu.hr_pay", roles: ["owner", "hr"], perm: "payroll" },
+  { href: "/staff", key: "menu.staff", roles: ["owner", "hr"] },
   { href: "/users", key: "menu.users", roles: ["owner"] },
   { href: "/changes", key: "menu.changes", roles: ["owner"] },
 ];

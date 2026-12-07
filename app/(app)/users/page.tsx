@@ -4,7 +4,7 @@ import { ctx } from "@/lib/session";
 import { supabaseServer } from "@/lib/supabase/server";
 import { inviteAccountant, savePermissions, setActive } from "../staff/actions";
 
-const PERMS = ["reports", "invoices", "payments", "expenses", "customer_balances", "orders", "stock", "mill"] as const;
+const PERMS = ["reports", "invoices", "payments", "expenses", "customer_balances", "orders", "stock", "mill", "payroll"] as const;
 const DEFAULT = ["reports", "invoices", "payments", "expenses", "customer_balances"];
 
 export default async function UsersPage({ searchParams }: { searchParams: SP }) {

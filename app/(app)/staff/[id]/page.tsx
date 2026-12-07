@@ -8,7 +8,7 @@ import { saveStaff, sendInvite, setActive } from "../actions";
 import { StaffFields } from "../fields";
 
 export default async function StaffDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SP }) {
-  const c = await ctx({ roles: ["owner"] });
+  const c = await ctx({ roles: ["owner", "hr"] });
   const { t } = c;
   const { id } = await params;
   const sp = await searchParams;
@@ -40,7 +40,8 @@ export default async function StaffDetail({ params, searchParams }: { params: Pr
           <button className="btn" type="submit">{t("common.save")}</button>
         </form>
       </div>
-      <div className="card">
+      <p><a className="btn secondary small" href={`/hr/staff/${s.id}`}>HR record: leave, shifts, pay, documents</a></p>
+      {c.me.role === "owner" && <div className="card">
         <h2>{t("staff.login")}</h2>
         {profile ? (
           <form action={setActive} className="row">
@@ -60,13 +61,14 @@ export default async function StaffDetail({ params, searchParams }: { params: Pr
                 <option value="storekeeper">{t("role.storekeeper")}</option>
                 <option value="gate_clerk">{t("role.gate_clerk")}</option>
                 <option value="production_operator">{t("role.production_operator")}</option>
+                <option value="hr">{t("role.hr")}</option>
                 <option value="owner">{t("role.owner")}</option>
               </select>
             </div>
             <button className="btn accent" type="submit" style={{ alignSelf: "flex-end" }}>{t("staff.send_invite")}</button>
           </form>
         )}
-      </div>
+      </div>}
     </Shell>
   );
 }
