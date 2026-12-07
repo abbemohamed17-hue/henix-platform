@@ -65,3 +65,17 @@ export async function savePermissions(f: FormData) {
   if (error) back("/users", "err", dbError(t, error.message));
   back("/users", "ok", t("common.saved"));
 }
+
+/** Owner sets the WhatsApp number customers write to for one branch (used on order links and the web shop). */
+export async function saveBranchWhatsapp(f: FormData) {
+  const { t } = await ctx({ roles: ["owner"] });
+  const raw = String(f.get("whatsapp") ?? "").trim();
+  const digits = raw.replace(/[^\d+]/g, "");
+  if (raw && !/^\+?\d{9,15}$/.test(digits)) back("/users", "err", "Type the number with country code, e.g. +254 712 345 678.");
+  const num = digits ? (digits.startsWith("+") ? digits : `+${digits}`) : null;
+  const sb = await supabaseServer();
+  const { error } = await sb.from("branches").update({ whatsapp_number: num }).eq("id", String(f.get("branch_id")));
+  if (error) back("/users", "err", dbError(t, error.message));
+  revalidatePath("/users");
+  back("/users", "ok", t("common.saved"));
+}

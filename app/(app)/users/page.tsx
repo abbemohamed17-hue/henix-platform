@@ -2,7 +2,7 @@ import { Flash, Shell } from "@/components/Shell";
 import { one, type SP } from "@/lib/flash";
 import { ctx } from "@/lib/session";
 import { supabaseServer } from "@/lib/supabase/server";
-import { inviteAccountant, savePermissions, setActive } from "../staff/actions";
+import { inviteAccountant, saveBranchWhatsapp, savePermissions, setActive } from "../staff/actions";
 
 const PERMS = ["reports", "invoices", "payments", "expenses", "customer_balances", "orders", "stock", "mill", "payroll"] as const;
 const DEFAULT = ["reports", "invoices", "payments", "expenses", "customer_balances"];
@@ -12,10 +12,11 @@ export default async function UsersPage({ searchParams }: { searchParams: SP }) 
   const { t } = c;
   const sp = await searchParams;
   const sb = await supabaseServer();
-  const [{ data: profiles }, { data: perms }, { data: branches }] = await Promise.all([
+  const [{ data: profiles }, { data: perms }, { data: branches }, { data: allBranches }] = await Promise.all([
     sb.from("profiles").select("*").order("role").order("full_name"),
     sb.from("profile_permissions").select("*"),
     sb.from("branches").select("id, code, name").eq("kind", "sales").order("code"),
+    sb.from("branches").select("id, code, name, whatsapp_number").eq("is_active", true).order("code"),
   ]);
   const token = one(sp.invite);
   return (
@@ -90,6 +91,18 @@ export default async function UsersPage({ searchParams }: { searchParams: SP }) 
           </div>
           <button className="btn accent" type="submit">{t("users.invite_accountant")}</button>
         </form>
+      </div>
+      <div className="card">
+        <h2>WhatsApp number per branch</h2>
+        <p className="muted small">Customers write to this number from order links and the web shop.</p>
+        {(allBranches ?? []).map((b) => (
+          <form key={b.id} action={saveBranchWhatsapp} className="row" style={{ marginTop: 6 }}>
+            <input type="hidden" name="branch_id" value={b.id} />
+            <b style={{ minWidth: 120 }}>{b.code} · {b.name}</b>
+            <input name="whatsapp" defaultValue={b.whatsapp_number ?? ""} placeholder="+254 712 345 678" inputMode="tel" style={{ maxWidth: 200 }} />
+            <button className="btn secondary small" type="submit">{t("common.save")}</button>
+          </form>
+        ))}
       </div>
     </Shell>
   );
