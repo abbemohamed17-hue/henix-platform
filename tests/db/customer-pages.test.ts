@@ -59,9 +59,20 @@ describe("customer pages and WhatsApp sign-up", () => {
       const page = (await one<{ p: Page }>(c, "select public_customer_page($1) p", [token])).p;
       expect(page.orders).toHaveLength(1);
       expect(page.orders[0].link).toBe(link);
-      // a web shop order with the same number in another format joins the same customer
+      // a web shop order with the same number in another format joins the same customer,
+      // but a self-made (unconfirmed) page shows only the orders made on it
       await c.query("select public_shop_order('MOG', null, 'Asha again', '+252 615 550 003', $1::jsonb, null)", [lines([w.dairy, 1])]);
-      expect(((await one<{ p: Page }>(c, "select public_customer_page($1) p", [token])).p).orders).toHaveLength(2);
+      expect(((await one<{ p: Page }>(c, "select public_customer_page($1) p", [token])).p).orders).toHaveLength(1);
+      // staff confirm the number: the old link stops, the new link shows all orders
+      await asAdmin(c);
+      const cid = (await one<{ id: string }>(c, "select customer_id id from customer_pages where token = $1", [token])).id;
+      await as(c, w.clerk.id);
+      await c.query("select confirm_customer_whatsapp($1, true)", [cid]);
+      const fresh = (await one<{ t: string }>(c, "select make_customer_page($1) t", [cid])).t;
+      expect(fresh).not.toBe(token);
+      await asService(c);
+      expect((await one<{ p: unknown }>(c, "select public_customer_page($1) p", [token])).p).toBeNull();
+      expect(((await one<{ p: Page }>(c, "select public_customer_page($1) p", [fresh])).p).orders).toHaveLength(2);
       expect(await errorOf(c, "select public_customer_order('x', $1::jsonb, null)", [lines([w.dairy, 1])])).toMatch(/expired/);
     }));
 
@@ -75,7 +86,21 @@ describe("customer pages and WhatsApp sign-up", () => {
       expect((await one<{ t: string }>(c, "select make_customer_page($1) t", [cust])).t).toBe(t1);
       expect((await one<{ t: string }>(c, "select make_customer_page($1, true) t", [cust])).t).not.toBe(t1);
       await c.query("select confirm_customer_whatsapp($1, true)", [cust]);
+      expect((await one<{ t: string }>(c, "select make_customer_page($1) t", [cust])).t).not.toBe(t1); // renewed above
+      await asAdmin(c);
+      await c.query("update customers set link_requested_at = now() where id = $1", [cust]);
+      await as(c, w.clerk.id);
+      await c.query("select close_page_request($1)", [cust]);
+      expect((await one<{ n: number }>(c, "select count(*)::int n from customers where id = $1 and link_requested_at is null", [cust])).n).toBe(1);
+      expect((await one<{ n: number }>(c, "select count(*)::int n from customer_pages where customer_id = $1", [cust])).n).toBe(1);
+      // an accountant with every tick reads customers but never the page tokens
+      await as(c, w.acctAll.id);
+      expect((await one<{ n: number }>(c, "select count(*)::int n from customers where id = $1", [cust])).n).toBe(1);
+      expect((await one<{ n: number }>(c, "select count(*)::int n from customer_pages")).n).toBe(0);
+      await as(c, w.clerk.id);
+      expect(await errorOf(c, "update customers set page_token = repeat('a', 40) where id = $1", [cust])).toMatch(/page_token_moved/);
       await as(c, w.store.id);
+      expect((await one<{ n: number }>(c, "select count(*)::int n from customer_pages")).n).toBe(0);
       expect(await errorOf(c, "select make_customer_page($1)", [cust])).toMatch(/not allowed|permission/);
       await as(c, w.thrClerk.id);
       expect(await errorOf(c, "select confirm_customer_whatsapp($1, false)", [cust])).toMatch(/not allowed|permission/);

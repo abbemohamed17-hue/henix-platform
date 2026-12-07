@@ -24,5 +24,17 @@ export async function confirmWhatsapp(f: FormData) {
   const { error } = await sb.rpc("confirm_customer_whatsapp", { p_customer: id, p_ok: f.get("ok") === "1" });
   if (error) back(`/customers/${id}`, "err", dbError(t, error.message));
   revalidatePath(`/customers/${id}`);
+  back(`/customers/${id}#page`, "ok", f.get("ok") === "1" ? "WhatsApp confirmed. Send the page link to this number." : t("common.saved"));
+}
+
+// The customer asked for their page and staff sent it: clear the request, keep the link.
+export async function closePageRequest(f: FormData) {
+  const { t } = await ctx({ roles: ["owner", "sales_clerk"] });
+  const id = String(f.get("customer_id"));
+  const sb = await supabaseServer();
+  const { error } = await sb.rpc("close_page_request", { p_customer: id });
+  if (error) back(`/customers/${id}`, "err", dbError(t, error.message));
+  revalidatePath(`/customers/${id}`);
+  revalidatePath("/customers");
   back(`/customers/${id}#page`, "ok", t("common.saved"));
 }

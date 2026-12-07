@@ -10,15 +10,16 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { shareLink } from "../../links/actions";
 import { updateCustomer } from "../../orders/actions";
 import { CustomerFields } from "../fields";
-import { confirmWhatsapp, makeCustomerPage } from "../page-actions";
+import { closePageRequest, confirmWhatsapp, makeCustomerPage } from "../page-actions";
 
 export default async function CustomerPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SP }) {
   const c = await ctx({ roles: ["owner", "sales_clerk"], perm: "customer_balances" });
   const { t, me } = c;
   const { id } = await params;
   const sb = await supabaseServer();
-  const [{ data: cust }, { data: bal }, { data: orders }, { data: invoices }, { data: payments }] = await Promise.all([
+  const [{ data: cust }, { data: page }, { data: bal }, { data: orders }, { data: invoices }, { data: payments }] = await Promise.all([
     sb.from("customers").select("*").eq("id", id).maybeSingle(),
+    sb.from("customer_pages").select("token, trusted").eq("customer_id", id).maybeSingle(),
     sb.from("customer_balances").select("*").eq("customer_id", id).maybeSingle(),
     sb.from("orders").select("id, number, status, channel, ordered_at").eq("customer_id", id).order("ordered_at", { ascending: false }).limit(30),
     sb.from("invoice_status").select("*").eq("customer_id", id).order("issued_on", { ascending: false }),
@@ -83,11 +84,16 @@ export default async function CustomerPage({ params, searchParams }: { params: P
             {cust.whatsapp_confirmed_at ? <span className="badge ok">✓ WhatsApp confirmed</span> : <span className="badge warn">WhatsApp not confirmed</span>}
             {cust.link_requested_at && <span className="badge warn">Asked for their page {fmtDate(cust.link_requested_at)}</span>}
           </div>
-          {cust.page_token ? (
+          {page ? (
             <>
               <p className="small">The customer orders and follows orders here. Only send it to their own WhatsApp.</p>
+              {!page.trusted && <p className="small muted">Signed up on the form: the page shows only orders made on it. When you confirm the WhatsApp number below, the link is replaced and shows all their orders; then send the new link.</p>}
               <WaSend phone={cust.phone} label="Send page on WhatsApp"
-                text={`Hello ${cust.name}, this is your Henix ${me.branch.name} page. Order feed and follow your orders here: ${appUrl()}/c/${cust.page_token}`} />
+                text={`Hello ${cust.name}, this is your Henix ${me.branch.name} page. Order feed and follow your orders here: ${appUrl()}/c/${page.token}`} />
+              {cust.link_requested_at && (
+                <form action={closePageRequest} style={{ marginTop: 8 }}><input type="hidden" name="customer_id" value={cust.id} />
+                  <button className="btn small" type="submit">Page sent, mark request done</button></form>
+              )}
               <form action={makeCustomerPage} style={{ marginTop: 8 }}><input type="hidden" name="customer_id" value={cust.id} /><input type="hidden" name="renew" value="1" />
                 <button className="btn small secondary" type="submit">Make a new link (stops the old one)</button></form>
             </>
