@@ -147,7 +147,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
   if (c.me.branch.kind === "mill") {
     return (
       <Shell ctx={c} title={c.t("home.ops", { branch: c.me.branch.name })} hideTitle>
-        <MillLiveHome c={c} />
+        <MillLiveHome c={c} view={view} />
       </Shell>
     );
   }

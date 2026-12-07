@@ -457,3 +457,30 @@ th { color: #7b857b; }
 .id-link { font-weight: 800; color: var(--green-2); text-decoration: none; font-family: ui-monospace, Menlo, monospace; font-size: .88rem; }
 .oc-table td, .oc-table th { padding: 9px 6px; }
 .money-line { padding: 7px 0; border-bottom: 1px dashed var(--line); }
+
+/* ===== same look on every page ===== */
+.page-head { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 18px; }
+.page-head h1 { font-size: 1.65rem; }
+.kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 720px) { .kpis { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); } }
+.kpi::before, .stat::before { display: none; }
+.kpi, .stat { border-radius: 16px; gap: 4px; }
+.kpi small, .stat small { font-size: .68rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: #7b857b; }
+.kpi b, .stat b { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-variant-numeric: tabular-nums; font-size: 1.35rem; letter-spacing: -.02em; }
+.badge { border: 0; background: #EEF1ED; color: var(--ink-2); font-weight: 800; font-size: .74rem; padding: 3px 9px; }
+.badge.ok { background: var(--green-soft); color: var(--green); }
+.badge.warn { background: #FEF3C7; color: #92400E; }
+.card.table-wrap, .table-wrap.card { padding: 6px 10px; }
+table th { font-size: .68rem; letter-spacing: .09em; background: transparent; border-bottom: 1px solid var(--line); }
+table td { border-bottom: 1px solid #F0F2EE; }
+table tbody tr:hover td { background: #FAFBF9; }
+td a:not(.btn) { font-weight: 700; color: var(--green-2); text-decoration: none; }
+h2 { font-size: 1.05rem; font-weight: 800; letter-spacing: -.01em; margin-top: 8px; }
+details.card > summary { cursor: pointer; font-weight: 700; }
+.notice { border-radius: 14px; border: 0; }
+.notice.ok { background: var(--green-soft); color: var(--green); }
+.chip.on { background: var(--green); border-color: var(--green); }
+.tile { border-color: var(--line); border-radius: 16px; box-shadow: var(--shadow); }
+.module { border-color: var(--line); }
+.module:hover { border-color: var(--green-2); transform: translateY(-1px); }
+.module-icon { background: var(--green-soft); }
