@@ -5,11 +5,14 @@ import type { Me } from "@/lib/session";
 import { SOMALI_ENABLED, type Locale, type T } from "@/lib/i18n";
 import { formatMinor } from "@/lib/money";
 
+const HENIX_LOGO = "https://henixgroup.co.ke/wp-content/uploads/2024/01/henix-green.png";
+
 export function Logo() {
   return (
     <span className="logo">
-      <span className="logo-mark">H</span>
-      <span>HENIX</span>
+      {/* Henix's own logo, served from their website (henixgroup.co.ke) */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={HENIX_LOGO} alt="Henix" height={26} />
     </span>
   );
 }

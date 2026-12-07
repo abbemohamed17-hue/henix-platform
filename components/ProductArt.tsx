@@ -4,10 +4,13 @@
 type Look = { color: string; band: string; animal: string; kind: string };
 
 const LOOKS: [RegExp, Look][] = [
-  [/chick/i, { color: "#F6D365", band: "#C98A0B", animal: "🐣", kind: "Chicks" }],
-  [/broiler/i, { color: "#F4A259", band: "#B5541C", animal: "🐔", kind: "Broilers" }],
-  [/layer/i, { color: "#FBE7A1", band: "#A67C00", animal: "🥚", kind: "Layers" }],
-  [/grower/i, { color: "#E9C46A", band: "#8C6A12", animal: "🐓", kind: "Growers" }],
+  [/broiler.*start/i, { color: "#F9C784", band: "#B5541C", animal: "🐥", kind: "Broiler starter" }],
+  [/broiler.*grow/i, { color: "#F4A259", band: "#B5541C", animal: "🐔", kind: "Broiler grower" }],
+  [/broiler/i, { color: "#EE8A45", band: "#9A3F10", animal: "🍗", kind: "Broiler finisher" }],
+  [/chick|layers? start/i, { color: "#F6D365", band: "#C98A0B", animal: "🐣", kind: "Layer chicks" }],
+  [/layers? grow|grower/i, { color: "#E9C46A", band: "#8C6A12", animal: "🐔", kind: "Layer grower" }],
+  [/layer/i, { color: "#FBE7A1", band: "#A67C00", animal: "🥚", kind: "Laying hens" }],
+  [/kienyeji/i, { color: "#E8B98A", band: "#7A4A1E", animal: "🐓", kind: "Kienyeji" }],
   [/dairy|cow|cattle/i, { color: "#BFD7EA", band: "#2F5D7C", animal: "🐄", kind: "Dairy cattle" }],
   [/camel/i, { color: "#E3C9A8", band: "#8A5A2B", animal: "🐪", kind: "Camels" }],
   [/goat|sheep/i, { color: "#CDE5C1", band: "#3F7A3A", animal: "🐐", kind: "Goats & sheep" }],
