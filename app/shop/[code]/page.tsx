@@ -8,7 +8,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { Shop, type ShopProduct } from "./Shop";
 
 export const dynamic = "force-dynamic";
-type ShopData = { code: string; name: string; currency: string; whatsapp: string | null; products: ShopProduct[] };
+type ShopData = { code: string; name: string; currency: string; whatsapp: string | null; products: ShopProduct[]; title: string | null; text: string | null; promises: string | null };
 
 export async function generateMetadata({ params }: { params: Promise<{ code: string }> }): Promise<Metadata> {
   const { code } = await params;
@@ -39,7 +39,8 @@ export default async function ShopPage({ params, searchParams }: { params: Promi
     <div className="shop">
       <header className="shop-top"><div className="shop-top-row"><Logo /><span className="shop-loc">📍 {shop.name}</span></div></header>
       <main>
-        <Shop code={shop.code} branch={shop.name} products={shop.products} refCode={one(sp.ref).slice(0, 20)} whatsapp={contact ? contact.whatsapp : shop.whatsapp} />
+        <Shop code={shop.code} branch={shop.name} products={shop.products} refCode={one(sp.ref).slice(0, 20)} whatsapp={contact ? contact.whatsapp : shop.whatsapp}
+          texts={{ title: shop.title, text: shop.text, promises: shop.promises }} />
         <div className="card" style={{ marginTop: 16, textAlign: "center" }}>
           <b>Buy from us often?</b> <a href={`/shop/${shop.code.toLowerCase()}/join`}>Create your own Henix page</a> with your WhatsApp number: order in a few taps and follow all your orders.
         </div>

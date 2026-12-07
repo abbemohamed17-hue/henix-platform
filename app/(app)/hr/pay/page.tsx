@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { Flash, Money, Shell } from "@/components/Shell";
 import { one, type SP } from "@/lib/flash";
 import { fmtDate } from "@/lib/format";
@@ -16,6 +17,7 @@ const monthRange = (m: string) => {
 // Pay records: what was paid to whom, per month. HR records; the accountant with the payroll tick reads and exports.
 export default async function PayPage({ searchParams }: { searchParams: SP }) {
   const c = await ctx({ roles: ["owner", "hr"], perm: "payroll" });
+  if (c.me.branch.hr_enabled === false) redirect("/");
   const { me } = c;
   const sp = await searchParams;
   const { month, from, to } = monthRange(one(sp.month));

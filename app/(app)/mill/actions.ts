@@ -54,6 +54,8 @@ export async function paySupplier(f: FormData) {
   done(path, "Payment recorded.");
 }
 
+import { AFLATOXIN_LIMIT_PPB } from "@/lib/quality";
+
 export async function addDelivery(f: FormData) {
   const { me, t } = await ctx({ roles: ["owner", "storekeeper", "gate_clerk"] });
   const gross = toKg(f.get("gross_kg"));
@@ -61,11 +63,13 @@ export async function addDelivery(f: FormData) {
   if (!gross || gross <= tare) back("/mill/intake", "err", "Gross weight must be more than the empty truck (tare).");
   const moisture = s(f, "moisture_pct");
   if (moisture && !/^\d{1,2}(\.\d)?$/.test(moisture)) back("/mill/intake", "err", "Moisture is a percent, like 13.5.");
+  const afla = s(f, "aflatoxin_ppb");
+  if (afla && !/^\d{1,4}(\.\d)?$/.test(afla)) back("/mill/intake", "err", "Aflatoxin is in ppb (µg/kg), like 4.5.");
   const sb = await supabaseServer();
   const { data, error } = await sb.from("deliveries").insert({
     branch_id: me.branch.id, supplier_id: s(f, "supplier_id"), material_id: s(f, "material_id"),
     received_on: s(f, "received_on") ?? undefined, vehicle_plate: s(f, "vehicle_plate"), ticket_ref: s(f, "ticket_ref"),
-    gross_kg: gross, tare_kg: tare, bag_count: toKg(f.get("bag_count")), moisture_pct: moisture, grade: s(f, "grade"),
+    gross_kg: gross, tare_kg: tare, bag_count: toKg(f.get("bag_count")), moisture_pct: moisture, aflatoxin_ppb: afla, grade: s(f, "grade"),
   }).select("id, number, net_kg, bag_count").single();
   if (error) back("/mill/intake", "err", dbError(t, error.message));
   let extra = "";
@@ -77,6 +81,10 @@ export async function addDelivery(f: FormData) {
       extra = ` Bags do not match the notice: announced ${n.bags}, counted ${data.bag_count}.`;
       await sb.rpc("add_log", { p_branch: me.branch.id, p_category: "stock", p_body: `${data.number}: supplier announced ${n.bags} bags, gate counted ${data.bag_count}.`, p_shift: null });
     }
+  }
+  if (afla && Number(afla) > AFLATOXIN_LIMIT_PPB) {
+    extra += ` Aflatoxin ${afla} ppb is above ${AFLATOXIN_LIMIT_PPB} ppb: check before accepting.`;
+    await sb.rpc("add_log", { p_branch: me.branch.id, p_category: "quality", p_body: `${data.number}: aflatoxin ${afla} ppb, above the ${AFLATOXIN_LIMIT_PPB} ppb limit.`, p_shift: null });
   }
   done("/mill/intake", `${data.number} recorded: ${data.net_kg.toLocaleString("en-US")} kg net. Waiting for the manager to accept.${extra}`);
 }

@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { Flash, Money, Shell } from "@/components/Shell";
 import type { SP } from "@/lib/flash";
 import { fmtDate } from "@/lib/format";
@@ -10,6 +11,7 @@ const time = (ts: string | null) => (ts ? new Date(ts).toLocaleTimeString("en-GB
 // "My page": every staff member's own leave, attendance, shifts and payslips.
 export default async function MyPage({ searchParams }: { searchParams: SP }) {
   const c = await ctx({ roles: ["owner", "storekeeper", "sales_clerk", "gate_clerk", "production_operator", "hr", "mechanic"] });
+  if (c.me.branch.hr_enabled === false) redirect("/");
   const { me } = c;
   const sp = await searchParams;
   if (!me.staff_id) {

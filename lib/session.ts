@@ -7,7 +7,8 @@ import { supabaseServer } from "./supabase/server";
 
 export type Role = "owner" | "storekeeper" | "sales_clerk" | "accountant" | "gate_clerk" | "production_operator" | "hr" | "mechanic";
 export type Permission = "reports" | "invoices" | "payments" | "expenses" | "customer_balances" | "orders" | "stock" | "mill" | "payroll";
-export type Branch = { id: string; code: string; name: string; kind: string; currency: string; whatsapp_number: string | null; is_active: boolean };
+export type Branch = { id: string; code: string; name: string; kind: string; currency: string; whatsapp_number: string | null; is_active: boolean;
+  hr_enabled?: boolean; shop_title?: string | null; shop_text?: string | null; shop_promises?: string | null };
 
 export type Me = {
   id: string;

@@ -1,3 +1,4 @@
+import { deptLabel } from "@/lib/log-departments";
 import Link from "next/link";
 import { Flash, Shell } from "@/components/Shell";
 import type { SP } from "@/lib/flash";
@@ -22,7 +23,7 @@ export default async function StaffPage({ searchParams }: { searchParams: SP }) 
       <Flash sp={await searchParams} />
       <div className="card table-wrap">
         <table>
-          <thead><tr><th>{t("staff.number")}</th><th>{t("common.name")}</th><th>{t("common.title")}</th><th>{t("common.branch")}</th><th>{t("staff.login")}</th></tr></thead>
+          <thead><tr><th>{t("staff.number")}</th><th>{t("common.name")}</th><th>{t("common.title")}</th><th>Department</th><th>{t("common.branch")}</th><th>{t("staff.login")}</th></tr></thead>
           <tbody>
             {(staff ?? []).map((s) => {
               const p = profiles?.find((x) => x.staff_id === s.id);
@@ -32,6 +33,7 @@ export default async function StaffPage({ searchParams }: { searchParams: SP }) 
                   <td><Link href={`/staff/${s.id}`}>{s.staff_no}</Link></td>
                   <td>{s.full_name}{!s.is_active && <span className="badge warn"> {t("common.inactive")}</span>}</td>
                   <td>{s.title}</td>
+                  <td>{s.department ? deptLabel(s.department) : ""}</td>
                   <td>{bmap.get(s.branch_id)}</td>
                   <td>{p ? <span className={`badge ${p.is_active ? "ok" : "warn"}`}>{t(`role.${p.role}` as never)}</span>
                     : inv ? <span className="badge">{t("staff.invite_pending")}</span> : <span className="muted small">{t("staff.no_login")}</span>}</td>

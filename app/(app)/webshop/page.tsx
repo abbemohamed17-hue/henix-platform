@@ -6,9 +6,12 @@ import { appUrl } from "@/lib/format";
 import { qrSvg } from "@/lib/qr";
 import { ctx } from "@/lib/session";
 import { supabaseServer } from "@/lib/supabase/server";
+import { Flash } from "@/components/Shell";
+import { type SP } from "@/lib/flash";
+import { saveShopTexts } from "./actions";
 
 /** Everything staff need to bring customers to the web shop. */
-export default async function WebshopPage() {
+export default async function WebshopPage({ searchParams }: { searchParams: SP }) {
   const c = await ctx({ roles: ["owner", "sales_clerk"] });
   const { me } = c;
   const sb = await supabaseServer();
@@ -22,6 +25,7 @@ export default async function WebshopPage() {
 
   return (
     <Shell ctx={c} title="Web shop" back="/">
+      <Flash sp={await searchParams} />
       <div className="card">
         <h2>Your shop link</h2>
         <p className="small muted">Customers open it, put bags in the basket and send the order. It appears under Orders as a new order{staff?.staff_no ? ", with your name as seller" : ""}.</p>
@@ -47,6 +51,21 @@ export default async function WebshopPage() {
         <div style={{ margin: "8px 0 12px" }} dangerouslySetInnerHTML={{ __html: button }} />
         <CopyBox text={button} rows={4} />
       </div>
+      {me.role === "owner" && (
+        <form action={saveShopTexts} className="card">
+          <p className="eyebrow">Owner</p>
+          <h2>Texts on the shop page ({me.branch.name})</h2>
+          <p className="small muted">Leave a field empty to use the standard text. Changes show on the shop at once.</p>
+          <div className="field"><label>Headline</label>
+            <input name="shop_title" maxLength={120} defaultValue={me.branch.shop_title ?? ""} placeholder={`Quality animal feed, delivered in ${me.branch.name}`} /></div>
+          <div className="field"><label>Short text under the headline</label>
+            <textarea name="shop_text" maxLength={400} rows={3} defaultValue={me.branch.shop_text ?? ""}
+              placeholder="Poultry, layers, kienyeji and dairy feed from the Henix mill in Kenya. Choose your bags, send the order, and we call you to confirm." /></div>
+          <div className="field"><label>Promises (separate with ;)</label>
+            <input name="shop_promises" maxLength={200} defaultValue={me.branch.shop_promises ?? ""} placeholder="Fresh from our mill; Delivery or pickup; Confirmed by phone or WhatsApp" /></div>
+          <button className="btn" type="submit">Save texts</button>
+        </form>
+      )}
     </Shell>
   );
 }
