@@ -1,5 +1,7 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
+import { SideNav, type NavItem } from "./SideNav";
+import { META, menuFor } from "@/lib/menu";
 import { logout, setBranch, setLocale } from "@/app/actions/common";
 import type { Me } from "@/lib/session";
 import { SOMALI_ENABLED, type Locale, type T } from "@/lib/i18n";
@@ -28,47 +30,80 @@ export function LangSwitch({ locale, t }: { locale: "so" | "en"; t: T }) {
   );
 }
 
-/** White top bar (logo, branch, switcher, user); the screen title opens the page. */
+const GROUP_TITLES: [string, string][] = [
+  ["Sell", "Selling"], ["Stock", "Stock"], ["Mill", "Mill"], ["Ops", "Daily operations"], ["Money", "Money"], ["People", "People"], ["Admin", "Settings"],
+];
+const TAB_ORDER = ["/counter", "/mill/intake", "/orders", "/mill/production", "/stock", "/jobs", "/receipts", "/log", "/me"];
+
+/** App frame: left sidebar (drawer + bottom tabs on a phone), slim top bar, then the page. */
 export function Shell({ ctx, title, children, back, hideTitle }: {
   ctx: { me: Me; t: T; locale: Locale }; title: string; children: ReactNode; back?: string; hideTitle?: boolean;
 }) {
   const { me, t, locale } = ctx;
-  return (
+  const items: NavItem[] = menuFor(me).map((m) => ({
+    href: m.href, label: t(m.key), icon: META[m.href]?.icon ?? "•", group: META[m.href]?.group ?? "Admin",
+  }));
+  const tabs = TAB_ORDER.filter((h) => items.some((m) => m.href === h)).slice(0, 3);
+  const brand = <Link href="/" className="side-logo"><span className="side-mark"><Logo /></span><span><b>Henix</b><small>Feeds platform</small></span></Link>;
+  const newItems = [
+    ["/counter", "🧾", "New sale at the counter"], ["/orders/new", "📦", "New order"], ["/service", "🚨", "Report a problem"],
+    ["/log#write", "📓", "Write in the logbook"], ["/mill/intake", "⚖️", "Record a delivery"], ["/waste", "🗑️", "Register waste"],
+  ].filter(([h]) => h.startsWith("/orders/new") ? items.some((m) => m.href === "/orders") : items.some((m) => m.href === h.split("#")[0]));
+  const footer = (
     <>
-      <header className="header">
-        <div className="header-row">
-          <Link href="/" className="brand">
-            <Logo />
-            <span className="branch-pill">{me.branch.name}</span>
-          </Link>
-          <div className="row" style={{ justifyContent: "flex-end" }}>
-            {me.branches.length > 1 && (
-              <form action={setBranch} className="row">
-                <select name="branch" defaultValue={me.branch.id} aria-label={t("common.branch")}>
-                  {me.branches.map((b) => <option key={b.id} value={b.id}>{b.code}</option>)}
-                </select>
-                <button className="lang" type="submit">{t("common.show")}</button>
-              </form>
-            )}
-            <LangSwitch locale={locale} t={t} />
-            <form action={logout}>
-              <button className="lang" type="submit" title={me.full_name}>{t("common.logout")}</button>
-            </form>
-          </div>
-        </div>
-      </header>
-      <main>
-        {back && <Link className="nav-back no-print" href={back}>← {t("common.back")}</Link>}
-        {!hideTitle && (
-          <div className="page-head">
-            <p className="eyebrow">{me.branch.name}</p>
-            <h1>{title}</h1>
-          </div>
-        )}
-        {children}
-        <p className="muted small no-print foot">{me.full_name} · {t(`role.${me.role}` as never)} · {me.branch.name}</p>
-      </main>
+      <div className="me-chip"><span className="avatar">{me.full_name.slice(0, 1).toUpperCase()}</span>
+        <span><b>{me.full_name}</b><small>{t(`role.${me.role}` as never)}</small></span></div>
+      {me.branches.length > 1 && (
+        <form action={setBranch} className="side-branch">
+          <select name="branch" defaultValue={me.branch.id} aria-label={t("common.branch")}>
+            {me.branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+          </select>
+          <button className="btn small secondary" type="submit">{t("common.show")}</button>
+        </form>
+      )}
+      <form action={logout}><button className="btn small secondary block" type="submit">{t("common.logout")}</button></form>
     </>
+  );
+  return (
+    <div className="app">
+      <Suspense fallback={null}><SideNav items={items} groups={GROUP_TITLES} tabs={tabs} brand={brand} footer={footer} /></Suspense>
+      <div className="app-main">
+        <header className="topbar no-print">
+          <span className="topbar-logo"><Link href="/" className="topbar-brand"><Logo /><b>Henix</b></Link></span>
+          {newItems.length > 0 && (
+            <details className="new-menu">
+              <summary className="btn small">＋<span className="new-label"> New</span></summary>
+              <div className="new-pop">{newItems.map(([h, i, l]) => <Link key={h} href={h}><span aria-hidden>{i}</span>{l}</Link>)}</div>
+            </details>
+          )}
+          <form action="/search" className="top-search" role="search">
+            <input name="q" placeholder="Search orders, customers, products…" aria-label="Search" />
+          </form>
+          <Link href="/search" className="icon-btn search-mobile" aria-label="Search">🔍</Link>
+          <Link href="/#attention" className="icon-btn" aria-label="Needs you now">🔔</Link>
+          {me.branches.length > 1 ? (
+            <form action={setBranch} className="branch-switch">
+              <select name="branch" defaultValue={me.branch.id} aria-label={t("common.branch")}>
+                {me.branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+              </select>
+              <button className="btn small secondary" type="submit">{t("common.show")}</button>
+            </form>
+          ) : <span className="branch-pill">{me.branch.name}</span>}
+          <LangSwitch locale={locale} t={t} />
+          <span className="avatar top-avatar" title={me.full_name}>{me.full_name.slice(0, 1).toUpperCase()}</span>
+        </header>
+        <main>
+          {back && <Link className="nav-back no-print" href={back}>← {t("common.back")}</Link>}
+          {!hideTitle && (
+            <div className="page-head">
+              <p className="eyebrow">{me.branch.name}</p>
+              <h1>{title}</h1>
+            </div>
+          )}
+          {children}
+        </main>
+      </div>
+    </div>
   );
 }
 

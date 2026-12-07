@@ -44,10 +44,12 @@ export function Shop({ code, branch, products, refCode, whatsapp }: { code: stri
           const n = basket[p.id] ?? 0;
           return (
             <div className="shop-card" key={p.id}>
-              <div className="shop-img"><ProductArt name={p.name} kg={p.bag_size_kg} size={130} /></div>
+              <div className="shop-img">
+                <ProductArt name={p.name} kg={p.bag_size_kg} size={220} />
+                <span className="shop-stock">{p.stock === "out" ? <span className="badge warn">Sold out</span> : p.stock === "low" ? <span className="badge warn">Few left</span> : <span className="badge ok">In stock</span>}</span>
+              </div>
               <div className="shop-name">{p.name}</div>
-              <div className="shop-price">{money(p.price_minor, p.currency)} <small>per {Number(p.bag_size_kg)} kg bag</small></div>
-              {p.stock === "out" ? <span className="badge warn">Sold out</span> : p.stock === "low" ? <span className="badge warn">Few left</span> : <span className="badge ok">In stock</span>}
+              <div className="shop-price">{money(p.price_minor, p.currency)} <small>/ {Number(p.bag_size_kg)} kg bag</small></div>
               {p.stock !== "out" && (n === 0
                 ? <button type="button" className="btn accent block" onClick={() => set(p.id, 1)}>Add to basket</button>
                 : <div className="qty">

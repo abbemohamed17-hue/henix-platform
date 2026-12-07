@@ -42,8 +42,8 @@ export type Attention = { tag: string; title: string; note?: string; href: strin
 /** "Needs attention": what someone has to act on now, each with one button. */
 export function NeedsAttention({ items }: { items: Attention[] }) {
   return (
-    <div className="panel">
-      <div className="panel-head"><b>Needs attention</b><span className="badge">{items.length}</span></div>
+    <div className="panel" id="attention">
+      <div className="panel-head"><b>Needs you now</b><span className="badge">{items.length}</span></div>
       {items.length === 0 && <p className="muted" style={{ margin: 0 }}>All clear. Nothing waits for you right now.</p>}
       {items.map((a, i) => (
         <div key={i} className="attn">

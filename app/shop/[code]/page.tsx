@@ -32,9 +32,10 @@ export default async function ShopPage({ params, searchParams }: { params: Promi
   if (!shop) notFound();
   return (
     <div className="shop">
-      <header className="header"><div className="header-row"><div><Logo /><div className="branch">{shop.name} shop</div></div></div></header>
-      <main style={{ maxWidth: 980 }}>
+      <header className="shop-top"><div className="shop-top-row"><Logo /><span className="shop-loc">📍 {shop.name}</span></div></header>
+      <main>
         <Shop code={shop.code} branch={shop.name} products={shop.products} refCode={one(sp.ref).slice(0, 20)} whatsapp={shop.whatsapp} />
+        <footer className="shop-foot">Henix Feeds · Quality animal feed from our mill in Ngong, Kenya</footer>
       </main>
     </div>
   );

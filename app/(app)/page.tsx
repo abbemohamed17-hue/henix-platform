@@ -18,7 +18,9 @@ async function ControlCentre({ c }: { c: Ctx }) {
   const cur = me.branch.currency;
   const today = new Date().toISOString().slice(0, 10);
   const sells = me.role === "owner" || me.role === "sales_clerk";
-  const [{ data: day }, { count: waiting }, { count: ready }, { data: stock }, { data: open }, { data: onWay }] = await Promise.all([
+  const monthStart = today.slice(0, 8) + "01";
+  const [{ data: month }, { data: day }, { count: waiting }, { count: ready }, { data: stock }, { data: open }, { data: onWay }] = await Promise.all([
+    me.role === "owner" ? sb.from("daily_overview").select("sales_minor, payments_minor, expenses_minor").eq("branch_id", b).gte("day", monthStart) : Promise.resolve({ data: [] as { sales_minor: number; payments_minor: number; expenses_minor: number }[] }),
     sb.from("daily_overview").select("*").eq("branch_id", b).eq("day", today).maybeSingle(),
     sb.from("orders").select("id", { count: "exact", head: true }).eq("branch_id", b).eq("status", "new"),
     sb.from("orders").select("id", { count: "exact", head: true }).eq("branch_id", b).eq("status", "confirmed"),
@@ -57,7 +59,26 @@ async function ControlCentre({ c }: { c: Ctx }) {
         <Link className="stat" href="/orders"><small>Orders</small><b>{(waiting ?? 0) + (ready ?? 0)}</b><span>{waiting ?? 0} new · {ready ?? 0} to dispatch</span></Link>
         <Link className="stat" href="/stock"><small>Bags in store</small><b>{bags.toLocaleString("en-US")}</b><span>{low.length ? `${low.length} products low` : "stock OK"}</span></Link>
       </div>
-      <NeedsAttention items={attn} />
+      <div className="home-cols">
+        <NeedsAttention items={attn} />
+        {me.role === "owner" && (() => {
+          const sum = (k: "sales_minor" | "payments_minor" | "expenses_minor") => (month ?? []).reduce((a, r) => a + Number(r[k] ?? 0), 0);
+          const sales = sum("sales_minor"), paid = sum("payments_minor"), spent = sum("expenses_minor");
+          const max = Math.max(sales, paid, spent, 1);
+          return (
+            <div className="panel money-panel">
+              <div className="panel-head"><b>Money this month</b><Link href="/overview" className="small">Details →</Link></div>
+              {([["Sold", sales, "var(--green)"], ["Money in", paid, "var(--green-2)"], ["Spent", spent, "#C2410C"]] as const).map(([l, v, col]) => (
+                <div key={l} className="money-row">
+                  <div className="row between"><span className="muted">{l}</span><b><Money minor={v} currency={cur} /></b></div>
+                  <div className="bar"><span style={{ width: `${Math.round((v / max) * 100)}%`, background: col }} /></div>
+                </div>
+              ))}
+              <div className="row between money-net"><span>Money in − spent</span><b><Money minor={paid - spent} currency={cur} /></b></div>
+            </div>
+          );
+        })()}
+      </div>
     </>
   );
 }
