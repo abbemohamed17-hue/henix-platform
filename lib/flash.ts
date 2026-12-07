@@ -2,6 +2,8 @@ import { redirect } from "next/navigation";
 
 /** Redirect back to a page with a message shown by <Flash>. */
 export function back(path: string, kind: "ok" | "err", msg: string): never {
+  // only same-site paths: never redirect to another site, even if a form field was tampered with
+  if (!path.startsWith("/") || path.startsWith("//") || path.startsWith("/\\")) path = "/";
   const sep = path.includes("?") ? "&" : "?";
   redirect(`${path}${sep}${kind}=${encodeURIComponent(msg)}`);
 }

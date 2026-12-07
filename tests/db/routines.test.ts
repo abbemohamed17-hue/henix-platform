@@ -71,3 +71,12 @@ describe("own delivery vehicles", () => {
       expect((await one<{ n: number }>(c, "select count(*)::int n from delivery_runs")).n).toBe(0);
     }));
 });
+
+describe("hardening 0032", () => {
+  it("anonymous visitors read no view at all", () =>
+    inTx(async (c) => {
+      const v = await c.query(`select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+        where n.nspname = 'public' and c.relkind = 'v' and has_table_privilege('anon', c.oid, 'select')`);
+      expect(v.rows).toEqual([]);
+    }));
+});
