@@ -8,6 +8,7 @@ export const MENU: Item[] = [
   { href: "/overview", key: "menu.overview", roles: ["owner"] },
   { href: "/counter", key: "menu.counter", roles: ["owner", "sales_clerk"] },
   { href: "/orders", key: "menu.orders", roles: ["owner", "sales_clerk", "storekeeper"], perm: "orders" },
+  { href: "/webshop", key: "menu.shop", roles: ["owner", "sales_clerk"] },
   { href: "/links", key: "menu.links", roles: ["owner", "sales_clerk"] },
   { href: "/customers", key: "menu.customers", roles: ["owner", "sales_clerk"], perm: "customer_balances" },
   { href: "/import", key: "menu.import", roles: ["owner", "storekeeper"] },
