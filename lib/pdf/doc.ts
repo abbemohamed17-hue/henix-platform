@@ -19,6 +19,23 @@ const MUTED = rgb(0x5b / 255, 0x63 / 255, 0x59 / 255);
 // Helvetica (WinAnsi) cannot draw every character; keep Latin text, replace the rest.
 const safe = (s: string) => s.replace(/[^\x20-\x7E -ÿ]/g, "?");
 
+const LOGO_URL = "https://henixgroup.co.ke/wp-content/uploads/2024/01/henix-green.png";
+let logoBytes: Uint8Array | null | undefined;
+
+/** The Henix logo from the company website, fetched once per server instance. Null if unreachable. */
+async function loadLogo(pdf: PDFDocument) {
+  if (logoBytes === undefined) {
+    try {
+      const r = await fetch(LOGO_URL, { signal: AbortSignal.timeout(4000) });
+      logoBytes = r.ok ? new Uint8Array(await r.arrayBuffer()) : null;
+    } catch {
+      logoBytes = null;
+    }
+  }
+  if (!logoBytes) return null;
+  try { return await pdf.embedPng(logoBytes); } catch { return null; }
+}
+
 export async function renderDoc(spec: DocSpec): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   const font = await pdf.embedFont(StandardFonts.Helvetica);
@@ -32,10 +49,19 @@ export async function renderDoc(spec: DocSpec): Promise<Uint8Array> {
 
   // header band
   page.drawRectangle({ x: 0, y: 842 - 70, width: 595, height: 70, color: GREEN });
-  page.drawRectangle({ x: M, y: 842 - 55, width: 40, height: 40, color: rgb(0xf2 / 255, 0xc1 / 255, 0x4e / 255) });
-  text(page, "H", M + 13, 842 - 45, bold, 20, GREEN);
-  text(page, "HENIX FEEDS", M + 52, 842 - 33, bold, 16, rgb(1, 1, 1));
-  text(page, spec.branch, M + 52, 842 - 50, font, 10, rgb(1, 1, 1));
+  const logo = await loadLogo(pdf);
+  let nameX = M + 52;
+  if (logo) {
+    const h = 40, w = Math.min(130, (logo.width / logo.height) * h);
+    page.drawRectangle({ x: M, y: 842 - 58, width: w + 16, height: h + 6, color: rgb(1, 1, 1) });
+    page.drawImage(logo, { x: M + 8, y: 842 - 55, width: w, height: h });
+    nameX = M + w + 30;
+  } else {
+    page.drawRectangle({ x: M, y: 842 - 55, width: 40, height: 40, color: rgb(0xf2 / 255, 0xc1 / 255, 0x4e / 255) });
+    text(page, "H", M + 13, 842 - 45, bold, 20, GREEN);
+  }
+  text(page, "HENIX FEEDS", nameX, 842 - 33, bold, 16, rgb(1, 1, 1));
+  text(page, spec.branch, nameX, 842 - 50, font, 10, rgb(1, 1, 1));
   y = 842 - 100;
   text(page, spec.title, M, y, bold, 18);
   text(page, spec.number, 595 - M - bold.widthOfTextAtSize(safe(spec.number), 12), y, bold, 12);
