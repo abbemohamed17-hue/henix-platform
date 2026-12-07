@@ -29,6 +29,7 @@ export default async function NewOrder({ searchParams }: { searchParams: SP }) {
           </select>
         </div>
         <label>{t("orders.lines")}</label>
+        <p className="muted small" style={{ margin: "0 0 6px" }}>Bags, then price per bag. Leave the price empty for the list price, or type a lower price to give a discount.</p>
         <table>
           <tbody>
             {sellable.map((s) => {
@@ -36,9 +37,12 @@ export default async function NewOrder({ searchParams }: { searchParams: SP }) {
               return (
                 <tr key={s.product_id}>
                   <td>{pname(s, c.locale)}<div className="muted small"><Money minor={price.price_minor} currency={price.currency} /> · {t("stock.available")}: {s.available_bags}</div></td>
-                  <td style={{ width: 110 }}>
+                  <td style={{ width: 90 }}>
                     <input type="hidden" name="product_id" value={s.product_id} />
                     <input name={`bags_${s.product_id}`} inputMode="numeric" placeholder="0" aria-label={t("common.bags")} />
+                  </td>
+                  <td style={{ width: 110 }}>
+                    <input name={`price_${s.product_id}`} inputMode="decimal" placeholder={(Number(price.price_minor) / 100).toFixed(2)} aria-label="Price per bag (lower = discount)" title="Price per bag. Leave empty for the list price; lower = discount." />
                   </td>
                 </tr>
               );

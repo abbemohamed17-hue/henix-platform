@@ -9,7 +9,7 @@ import { confirmationText, invoiceText, statusLinkUrl, total } from "@/lib/order
 import { waLink } from "@/lib/phone";
 import { ctx } from "@/lib/session";
 import { supabaseServer } from "@/lib/supabase/server";
-import { cancelOrder, confirmOrder, markDelivered } from "../actions";
+import { cancelOrder, confirmOrder, markDelivered, setLinePrice } from "../actions";
 
 export default async function OrderPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SP }) {
   const c = await ctx({ roles: ["owner", "sales_clerk", "storekeeper"], perm: "orders" });
@@ -47,13 +47,29 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
           <tbody>
             {(lines ?? []).map((l) => (
               <tr key={l.id}><td>{pname(l.products, c.locale)}</td><td className="right">{l.bags}</td>
-                <td className="right"><Money minor={l.unit_price_minor} currency={l.currency} /></td>
+                <td className="right"><Money minor={l.unit_price_minor} currency={l.currency} />
+                  {Number(l.unit_price_minor) < Number(l.list_price_minor) && <div className="small muted"><s><Money minor={l.list_price_minor} currency={l.currency} /></s> discount</div>}
+                </td>
                 <td className="right"><Money minor={l.bags * Number(l.unit_price_minor)} currency={l.currency} /></td></tr>
             ))}
             <tr><td colSpan={3}><b>{t("common.total")}</b></td><td className="right"><b><Money minor={total(lines ?? [])} currency={o.currency} /></b></td></tr>
           </tbody>
         </table>
       </div>
+      {sell && (o.status === "new" || o.status === "confirmed") && (
+        <details className="card no-print">
+          <summary><b>Give a discount</b> <span className="muted small">(price per bag, before dispatch)</span></summary>
+          {(lines ?? []).map((l) => (
+            <form key={l.id} action={setLinePrice} className="row" style={{ marginTop: 10, alignItems: "flex-end" }}>
+              <input type="hidden" name="order_id" value={id} />
+              <input type="hidden" name="line_id" value={l.id} />
+              <div style={{ flex: 1 }}><label>{pname(l.products, c.locale)} · list <Money minor={l.list_price_minor} currency={l.currency} /></label>
+                <input name="price" inputMode="decimal" defaultValue={(Number(l.unit_price_minor) / 100).toFixed(2)} required /></div>
+              <button className="btn secondary" type="submit">{t("common.save")}</button>
+            </form>
+          ))}
+        </details>
+      )}
       {short && <div className="notice warn">⚠ {t("orders.stock_warning")}</div>}
 
       {sell && (

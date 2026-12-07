@@ -18,6 +18,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: SP 
   return (
     <Shell ctx={c} title={t("menu.products")} back="/">
       <Flash sp={await searchParams} />
+      <div className="notice info">Set your real price per bag for <b>{me.branch.name}</b> in <b>{me.branch.currency}</b>. Names and photos stay as they are. A new price counts from now; old orders and invoices keep the price they were sold at. Staff can still give a discount when they sell.</div>
       {(products ?? []).map((p) => {
         const price = prices?.find((x) => x.product_id === p.id);
         const st = settings?.find((x) => x.product_id === p.id);

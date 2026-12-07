@@ -39,7 +39,8 @@ export async function updateCustomer(f: FormData) {
 export async function createOrder(f: FormData) {
   const { me, t } = await ctx({ roles: [...SELL] });
   const lines = f.getAll("product_id").map(String)
-    .map((p) => ({ product_id: p, bags: toBags(f.get(`bags_${p}`)) ?? 0 })).filter((l) => l.bags > 0);
+    .map((p) => ({ product_id: p, bags: toBags(f.get(`bags_${p}`)) ?? 0, unit_price_minor: toMinor(String(f.get(`price_${p}`) ?? "")) ?? undefined }))
+    .filter((l) => l.bags > 0);
   if (!lines.length) back("/orders/new", "err", t("public.nothing"));
   const sb = await supabaseServer();
   const { data, error } = await sb.rpc("create_order", {
@@ -58,6 +59,18 @@ async function orderRpc(f: FormData, fn: string, okKey: Parameters<Awaited<Retur
   if (error) back(`/orders/${id}`, "err", dbError(t, error.message));
   revalidatePath(`/orders/${id}`);
   back(`/orders/${id}`, "ok", t(okKey));
+}
+
+export async function setLinePrice(f: FormData) {
+  const { t } = await ctx({ roles: [...SELL] });
+  const id = String(f.get("order_id"));
+  const price = toMinor(String(f.get("price") ?? ""));
+  if (price === null) back(`/orders/${id}`, "err", t("err.generic", { what: t("common.price") }));
+  const sb = await supabaseServer();
+  const { error } = await sb.rpc("set_line_price", { p_line: String(f.get("line_id")), p_price_minor: price });
+  if (error) back(`/orders/${id}`, "err", dbError(t, error.message));
+  revalidatePath(`/orders/${id}`);
+  back(`/orders/${id}`, "ok", t("common.saved"));
 }
 
 export async function confirmOrder(f: FormData) { await orderRpc(f, "confirm_order", "status.confirmed"); }
@@ -98,7 +111,7 @@ export async function recordPayment(f: FormData) {
 
 export async function counterSale(f: FormData) {
   const { me, t } = await ctx({ roles: [...SELL] });
-  let lines: { product_id: string; bags: number }[] = [];
+  let lines: { product_id: string; bags: number; unit_price_minor?: number }[] = [];
   try { lines = JSON.parse(String(f.get("lines") ?? "[]")); } catch { /* empty basket */ }
   lines = lines.filter((l) => Number.isInteger(l.bags) && l.bags > 0);
   if (!lines.length) back("/counter", "err", t("public.nothing"));

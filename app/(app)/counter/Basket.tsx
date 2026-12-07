@@ -8,15 +8,22 @@ type L = Record<string, string>;
 const fmt = (minor: number, cur: string) =>
   `${cur === "USD" ? "$" : cur + " "}${Math.floor(minor / 100).toLocaleString("en-US")}.${String(minor % 100).padStart(2, "0")}`;
 
-/** Product tiles + basket. Only bags are kept here; prices are set again by the database. */
+/** Product tiles + basket. A typed price can only lower the list price (discount); the database checks it again. */
 export function Basket({ products, customers, labels, action }: {
   products: P[]; customers: { id: string; name: string }[]; labels: L; action: (f: FormData) => void;
 }) {
   const [bags, setBags] = useState<Record<string, number>>({});
+  const [price, setPrice] = useState<Record<string, string>>({}); // typed price per bag (discount), as text
+  const unit = (p: P) => {
+    const v = price[p.id];
+    if (v === undefined || v.trim() === "") return p.price_minor;
+    const n = Math.round(Number(v.replace(",", ".")) * 100);
+    return Number.isFinite(n) && n >= 0 ? Math.min(n, p.price_minor) : p.price_minor;
+  };
   const [method, setMethod] = useState("cash");
   const [customer, setCustomer] = useState("");
   const lines = products.filter((p) => (bags[p.id] ?? 0) > 0);
-  const total = useMemo(() => lines.reduce((a, p) => a + p.price_minor * bags[p.id], 0), [lines, bags]);
+  const total = useMemo(() => lines.reduce((a, p) => a + unit(p) * bags[p.id], 0), [lines, bags, price]); // eslint-disable-line react-hooks/exhaustive-deps
   const cur = products[0]?.currency ?? "USD";
   const set = (id: string, n: number) => setBags((b) => ({ ...b, [id]: Math.max(0, Math.floor(n || 0)) }));
 
@@ -39,7 +46,12 @@ export function Basket({ products, customers, labels, action }: {
         {lines.length === 0 && <p className="muted">{labels.empty}</p>}
         {lines.map((p) => (
           <div key={p.id} className="row between" style={{ marginBottom: 8 }}>
-            <div>{p.name}<div className="small muted">{fmt(p.price_minor * bags[p.id], cur)}</div></div>
+            <div style={{ flex: 1 }}>{p.name}
+              <div className="small muted">{fmt(unit(p) * bags[p.id], cur)}{unit(p) < p.price_minor && <> · discount {fmt((p.price_minor - unit(p)) * bags[p.id], cur)}</>}</div>
+              <label className="small" style={{ marginTop: 4 }}>Price per bag (list {fmt(p.price_minor, cur)})
+                <input inputMode="decimal" style={{ maxWidth: 140, minHeight: 36 }} value={price[p.id] ?? (p.price_minor / 100).toFixed(2)}
+                  onChange={(e) => setPrice((x) => ({ ...x, [p.id]: e.target.value }))} /></label>
+            </div>
             <div className="qty">
               <button type="button" onClick={() => set(p.id, bags[p.id] - 1)} aria-label="-">−</button>
               <input inputMode="numeric" value={bags[p.id]} onChange={(e) => set(p.id, Number(e.target.value))} aria-label={labels.bags} />
@@ -49,7 +61,7 @@ export function Basket({ products, customers, labels, action }: {
         ))}
         <div className="row between" style={{ fontSize: "1.2rem", margin: "10px 0" }}><b>{labels.total}</b><b>{fmt(total, cur)}</b></div>
 
-        <input type="hidden" name="lines" value={JSON.stringify(lines.map((p) => ({ product_id: p.id, bags: bags[p.id] })))} />
+        <input type="hidden" name="lines" value={JSON.stringify(lines.map((p) => ({ product_id: p.id, bags: bags[p.id], unit_price_minor: unit(p) })))} />
         <div className="form-grid">
           <div className="field"><label>{labels.customer}</label>
             <select name="customer_id" value={customer} onChange={(e) => { setCustomer(e.target.value); if (!e.target.value && method === "credit") setMethod("cash"); }}>
