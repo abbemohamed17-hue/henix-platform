@@ -1,4 +1,5 @@
 import type { T } from "@/lib/i18n";
+import { DEPARTMENTS } from "@/lib/log-departments";
 
 // Suggested job titles. Free text: the owner can type any other title.
 export const TITLE_SUGGESTIONS = [
@@ -7,7 +8,7 @@ export const TITLE_SUGGESTIONS = [
   "Electrician", "Cleaner", "Security guard", "Quality controller", "Office assistant",
 ];
 
-type Staff = { staff_no?: string; full_name?: string; title?: string | null; address?: string | null; phone?: string | null; email?: string | null; branch_id?: string; started_on?: string | null };
+type Staff = { staff_no?: string; full_name?: string; title?: string | null; address?: string | null; phone?: string | null; email?: string | null; branch_id?: string; started_on?: string | null; department?: string | null };
 
 export function StaffFields({ t, branches, s = {}, titles = [] }: {
   t: T; branches: { id: string; code: string; name: string }[]; s?: Staff; titles?: string[];
@@ -30,6 +31,12 @@ export function StaffFields({ t, branches, s = {}, titles = [] }: {
           {branches.map((b) => <option key={b.id} value={b.id}>{b.code} · {b.name}</option>)}
         </select>
       </div>
+      <div className="field"><label>Department (optional)</label>
+        <select name="department" defaultValue={s.department ?? ""}>
+          <option value="">Not set</option>
+          {DEPARTMENTS.filter((d) => d.write).map((d) => <option key={d.v} value={d.v}>{d.l}</option>)}
+        </select>
+        <small className="muted">The role decides which screens they see; the department groups people and daily routines.</small></div>
       <div className="field"><label>{t("staff.started_on")}</label><input name="started_on" type="date" defaultValue={s.started_on ?? ""} /></div>
     </div>
   );

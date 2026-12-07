@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { Flash, Shell } from "@/components/Shell";
 import type { SP } from "@/lib/flash";
 import { fmtDate } from "@/lib/format";
@@ -10,6 +11,7 @@ const time = (ts: string | null) => (ts ? new Date(ts).toLocaleTimeString("en-GB
 // HR overview for one branch: leave to decide, who is here today, leave types.
 export default async function HrPage({ searchParams }: { searchParams: SP }) {
   const c = await ctx({ roles: ["owner", "hr"] });
+  if (c.me.branch.hr_enabled === false) redirect("/");
   const { me } = c;
   const sp = await searchParams;
   const sb = await supabaseServer();

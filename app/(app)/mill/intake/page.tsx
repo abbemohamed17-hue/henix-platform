@@ -5,10 +5,11 @@ import { fmtDate } from "@/lib/format";
 import { kg, millCtx } from "@/lib/mill";
 import { supabaseServer } from "@/lib/supabase/server";
 import { addDelivery, cancelNotice, decideDelivery } from "../actions";
+import { AFLATOXIN_LIMIT_PPB, MOISTURE_LIMIT_PCT } from "@/lib/quality";
 
 type D = {
   id: string; number: string; received_on: string; gross_kg: number; tare_kg: number; net_kg: number; bag_count: number | null;
-  moisture_pct: number | null; grade: string | null; status: string; value_minor: number | null; currency: string | null;
+  moisture_pct: number | null; aflatoxin_ppb: number | null; grade: string | null; status: string; value_minor: number | null; currency: string | null;
   price_per_kg_minor: number | null; decision_note: string | null; vehicle_plate: string | null;
   supplier_id: string; material_id: string; suppliers: { name: string } | null; materials: { name: string } | null;
 };
@@ -83,6 +84,7 @@ export default async function IntakePage({ searchParams }: { searchParams: SP })
                 <div className="field"><label>Tare, empty truck (kg)</label><input name="tare_kg" inputMode="numeric" defaultValue="0" /></div>
                 <div className="field"><label>Bags counted{from?.bags ? ` (announced ${from.bags})` : " (optional)"}</label><input name="bag_count" inputMode="numeric" /></div>
                 <div className="field"><label>Moisture % (optional)</label><input name="moisture_pct" inputMode="decimal" placeholder="13.5" /></div>
+                <div className="field"><label>Aflatoxin ppb (optional)</label><input name="aflatoxin_ppb" inputMode="decimal" placeholder="4.5" /><small className="muted">Warning above {AFLATOXIN_LIMIT_PPB} ppb.</small></div>
                 <div className="field"><label>Grade (optional)</label><input name="grade" placeholder="A" /></div>
                 <div className="field"><label>Truck plate (optional)</label><input name="vehicle_plate" defaultValue={from?.vehicle_plate ?? ""} /></div>
                 <div className="field"><label>Weighbridge ticket (optional)</label><input name="ticket_ref" /></div>
@@ -102,7 +104,11 @@ export default async function IntakePage({ searchParams }: { searchParams: SP })
           </div>
           <p>{d.suppliers?.name} · {fmtDate(d.received_on)}{d.vehicle_plate ? ` · ${d.vehicle_plate}` : ""}<br />
             {kg(d.gross_kg)} − {kg(d.tare_kg)} = <b>{kg(d.net_kg)} net</b>
-            {d.bag_count ? ` · ${d.bag_count} bags` : ""}{d.moisture_pct != null ? ` · moisture ${d.moisture_pct}%` : ""}{d.grade ? ` · grade ${d.grade}` : ""}</p>
+            {d.bag_count ? ` · ${d.bag_count} bags` : ""}{d.moisture_pct != null ? ` · moisture ${d.moisture_pct}%` : ""}{d.aflatoxin_ppb != null ? ` · aflatoxin ${d.aflatoxin_ppb} ppb` : ""}{d.grade ? ` · grade ${d.grade}` : ""}</p>
+          {((d.aflatoxin_ppb ?? 0) > AFLATOXIN_LIMIT_PPB || (d.moisture_pct ?? 0) > MOISTURE_LIMIT_PCT) && (
+            <p className="notice warn">Quality warning: {(d.aflatoxin_ppb ?? 0) > AFLATOXIN_LIMIT_PPB ? `aflatoxin above ${AFLATOXIN_LIMIT_PPB} ppb. ` : ""}
+              {(d.moisture_pct ?? 0) > MOISTURE_LIMIT_PCT ? `moisture above ${MOISTURE_LIMIT_PCT}%. ` : ""}Check before accepting.</p>
+          )}
           {me.role === "owner" ? (
             <form action={decideDelivery} className="form-grid">
               <input type="hidden" name="delivery_id" value={d.id} />

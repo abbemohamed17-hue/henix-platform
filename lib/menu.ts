@@ -15,15 +15,13 @@ export const MENU: Item[] = [
   { href: "/receipts", key: "menu.receipts", roles: ["owner", "storekeeper"], perm: "stock" },
   { href: "/stock", key: "menu.stock", roles: ["owner", "storekeeper", "sales_clerk"], perm: "stock" },
   { href: "/stock/count", key: "menu.count", roles: ["owner", "storekeeper"] },
-  { href: "/mill/trace", key: "menu.mill_trace", roles: ["owner", "storekeeper"] },
   { href: "/money?tab=invoices", key: "money.invoices", roles: ["owner", "sales_clerk"], perm: "invoices" },
   { href: "/money?tab=payments", key: "money.payments", roles: ["owner", "sales_clerk"], perm: "payments" },
   { href: "/money?tab=expenses", key: "money.expenses", roles: ["owner", "sales_clerk"], perm: "expenses" },
   { href: "/reports", key: "menu.reports", roles: ["owner"], perm: "reports" },
   { href: "/products", key: "menu.products", roles: ["owner"] },
   { href: "/service", key: "menu.service", roles: ["owner", "storekeeper", "sales_clerk", "gate_clerk", "production_operator", "hr", "mechanic"] },
-  { href: "/jobs", key: "menu.jobs", roles: ["owner", "storekeeper", "production_operator", "mechanic"] },
-  { href: "/waste", key: "menu.waste", roles: ["owner", "storekeeper", "production_operator"], perm: "stock" },
+  { href: "/routines", key: "menu.routines", roles: ["owner", "storekeeper", "sales_clerk", "gate_clerk", "production_operator", "hr", "mechanic"] },
   { href: "/log", key: "menu.log", roles: ["owner", "storekeeper", "sales_clerk", "gate_clerk", "production_operator", "hr", "mechanic"] },
   { href: "/me", key: "menu.me", roles: ["owner", "storekeeper", "sales_clerk", "gate_clerk", "production_operator", "hr", "mechanic"] },
   { href: "/hr", key: "menu.hr", roles: ["owner", "hr"] },
@@ -42,11 +40,13 @@ export const MILL_MENU: Item[] = [
   { href: "/mill/production", key: "menu.mill_production", roles: ["owner", "storekeeper", "production_operator"], perm: "mill" },
   { href: "/mill/machines", key: "menu.mill_machines", roles: ["owner", "storekeeper", "production_operator", "gate_clerk", "hr"], perm: "mill" },
   { href: "/mill/stock", key: "menu.mill_stock", roles: ["owner", "storekeeper", "production_operator"], perm: "mill" },
+  { href: "/deliveries", key: "menu.deliveries", roles: ["owner", "storekeeper", "sales_clerk", "gate_clerk", "production_operator"] },
   { href: "/mill/cargo", key: "menu.mill_cargo", roles: ["owner", "storekeeper"], perm: "mill" },
   { href: "/mill/trace", key: "menu.mill_trace", roles: ["owner", "storekeeper", "production_operator"], perm: "mill" },
   // selling in Kenya: the same sales screens as Mogadishu, in KES
   { href: "/counter", key: "menu.counter", roles: ["owner", "sales_clerk"] },
   { href: "/orders", key: "menu.orders", roles: ["owner", "sales_clerk", "storekeeper"], perm: "orders" },
+  { href: "/webshop", key: "menu.shop", roles: ["owner", "sales_clerk"] },
   { href: "/links", key: "menu.links", roles: ["owner", "sales_clerk"] },
   { href: "/customers", key: "menu.customers", roles: ["owner", "sales_clerk"], perm: "customer_balances" },
   { href: "/money?tab=invoices", key: "money.invoices", roles: ["owner", "sales_clerk"], perm: "invoices" },
@@ -57,6 +57,7 @@ export const MILL_MENU: Item[] = [
   { href: "/service", key: "menu.service", roles: ["owner", "storekeeper", "sales_clerk", "gate_clerk", "production_operator", "hr", "mechanic"] },
   { href: "/jobs", key: "menu.jobs", roles: ["owner", "storekeeper", "production_operator", "mechanic"] },
   { href: "/waste", key: "menu.waste", roles: ["owner", "storekeeper", "production_operator"], perm: "stock" },
+  { href: "/routines", key: "menu.routines", roles: ["owner", "storekeeper", "sales_clerk", "gate_clerk", "production_operator", "hr", "mechanic"] },
   { href: "/log", key: "menu.log", roles: ["owner", "storekeeper", "sales_clerk", "gate_clerk", "production_operator", "hr", "mechanic"] },
   { href: "/me", key: "menu.me", roles: ["owner", "storekeeper", "sales_clerk", "gate_clerk", "production_operator", "hr", "mechanic"] },
   { href: "/hr", key: "menu.hr", roles: ["owner", "hr"] },
@@ -95,6 +96,8 @@ export const META: Record<string, Meta> = {
   "/service": { group: "Ops", icon: "🚨", desc: "Something broken? Machine, vehicle, building, power or spilled material" },
   "/jobs": { group: "Ops", icon: "🛠️", desc: "Mechanics and electricians: my jobs and open faults" },
   "/waste": { group: "Ops", icon: "🗑️", desc: "Bags or material lost: cause, quality class, value lost" },
+  "/routines": { group: "Ops", icon: "☑️", desc: "Daily checks per department, ticked with a staff number" },
+  "/deliveries": { group: "Sell", icon: "🚐", desc: "Own trucks: plan runs, drop orders, proof of delivery" },
   "/log": { group: "Ops", icon: "📓", desc: "What happened today, read by managers every morning" },
   "/mill/intake": { group: "Mill", icon: "⚖️", desc: "Gate: weigh and accept raw material deliveries" },
   "/mill/suppliers": { group: "Mill", icon: "🤝", desc: "Suppliers, prices, what we owe and statements" },
@@ -106,9 +109,15 @@ export const META: Record<string, Meta> = {
   "/mill/cargo": { group: "Mill", icon: "🚛", desc: "Load a truck to Mogadishu, loading sheet made for you" },
 };
 
+/** Hidden when the owner switches the HR module off for a branch. The staff register stays. */
+export const HR_ONLY = ["/hr", "/hr/pay", "/me"];
+
 export function menuFor(me: Me): Item[] {
   const list = me.branch.kind === "mill" ? MILL_MENU : MENU;
-  return list.filter((m) => m.roles.includes(me.role) || (me.role === "accountant" && m.perm && me.permissions.includes(m.perm)));
+  const hrOff = me.branch.hr_enabled === false;
+  return list
+    .filter((m) => !(hrOff && HR_ONLY.includes(m.href)))
+    .filter((m) => m.roles.includes(me.role) || (me.role === "accountant" && m.perm && me.permissions.includes(m.perm)));
 }
 
 /** Can this user open the money screen tab? */

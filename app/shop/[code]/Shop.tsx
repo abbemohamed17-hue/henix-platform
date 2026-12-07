@@ -8,7 +8,12 @@ export type ShopProduct = { id: string; name: string; bag_size_kg: number; price
 const money = (minor: number, cur: string) => `${cur === "USD" ? "$" : cur + " "}${(minor / 100).toFixed(2)}`;
 const group = (name: string) => /dairy/i.test(name) ? "Dairy" : /kienyeji/i.test(name) ? "Kienyeji" : /broiler/i.test(name) ? "Broiler" : /layer/i.test(name) ? "Layers" : "Other";
 
-export function Shop({ code, branch, products, refCode, whatsapp }: { code: string; branch: string; products: ShopProduct[]; refCode: string; whatsapp: string | null }) {
+export type ShopTexts = { title?: string | null; text?: string | null; promises?: string | null };
+
+export function Shop({ code, branch, products, refCode, whatsapp, texts = {} }: {
+  code: string; branch: string; products: ShopProduct[]; refCode: string; whatsapp: string | null; texts?: ShopTexts;
+}) {
+  const promises = (texts.promises?.trim() ? texts.promises.split(/\s*[;\n]\s*/) : ["Fresh from our mill", "Delivery or pickup", "Confirmed by phone or WhatsApp"]).filter(Boolean);
   const key = `henix-basket-${code}`;
   const [basket, setBasket] = useState<Record<string, number>>({});
   const [filter, setFilter] = useState("All");
@@ -30,9 +35,9 @@ export function Shop({ code, branch, products, refCode, whatsapp }: { code: stri
   return (
     <>
       <section className="shop-hero">
-        <h1>Quality animal feed, delivered in {branch}</h1>
-        <p>Poultry, layers, kienyeji and dairy feed from the Henix mill in Kenya. Choose your bags, send the order, and we call you to confirm.</p>
-        <div className="shop-promises"><span>✓ Fresh from our mill</span><span>✓ Delivery or pickup</span><span>✓ Confirmed by phone or WhatsApp</span></div>
+        <h1>{texts.title?.trim() || `Quality animal feed, delivered in ${branch}`}</h1>
+        <p>{texts.text?.trim() || "Poultry, layers, kienyeji and dairy feed from the Henix mill in Kenya. Choose your bags, send the order, and we call you to confirm."}</p>
+        <div className="shop-promises">{promises.map((x) => <span key={x}>✓ {x}</span>)}</div>
       </section>
 
       <div className="shop-chips">

@@ -16,7 +16,7 @@ export async function saveStaff(f: FormData) {
   const id = s(f, "id");
   const row = {
     full_name: s(f, "full_name"), title: s(f, "title"), address: s(f, "address"), phone: s(f, "phone"),
-    email: s(f, "email"), branch_id: s(f, "branch_id"), started_on: s(f, "started_on"),
+    email: s(f, "email"), branch_id: s(f, "branch_id"), started_on: s(f, "started_on"), department: s(f, "department"),
     is_active: id ? f.get("is_active") === "on" : true,
     ...(s(f, "staff_no") ? { staff_no: s(f, "staff_no")!.toUpperCase() } : {}),
   };
@@ -78,5 +78,15 @@ export async function saveBranchWhatsapp(f: FormData) {
   const { error } = await sb.from("branches").update({ whatsapp_number: num }).eq("id", String(f.get("branch_id")));
   if (error) back("/users", "err", dbError(t, error.message));
   revalidatePath("/users");
+  back("/users", "ok", t("common.saved"));
+}
+
+/** Owner switches the HR module (leave, shifts, attendance, pay) on or off for one branch. The staff register stays. */
+export async function saveBranchHr(f: FormData) {
+  const { t } = await ctx({ roles: ["owner"] });
+  const sb = await supabaseServer();
+  const { error } = await sb.from("branches").update({ hr_enabled: f.get("hr_enabled") === "on" }).eq("id", String(f.get("branch_id")));
+  if (error) back("/users", "err", dbError(t, error.message));
+  revalidatePath("/", "layout");
   back("/users", "ok", t("common.saved"));
 }
