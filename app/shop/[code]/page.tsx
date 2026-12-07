@@ -27,15 +27,29 @@ export default async function ShopPage({ params, searchParams }: { params: Promi
   const admin = supabaseAdmin();
   const { data: allowed } = await admin.rpc("rate_limit_hit", { p_key: `shop-view:${await clientIp()}`, p_max: 300, p_window_seconds: 600 });
   if (!allowed) return <main style={{ maxWidth: 560 }}><div className="notice warn">Too many visits from this phone. Please wait a few minutes.</div></main>;
-  const { data } = await admin.rpc("public_shop", { p_code: code });
+  const [{ data }, { data: contactData }] = await Promise.all([
+    admin.rpc("public_shop", { p_code: code }),
+    admin.rpc("public_branch_contact", { p_code: code }),
+  ]);
   const shop = data as ShopData | null;
+  // WhatsApp, address and phone come from Branch settings; the WhatsApp button can be switched off there.
+  const contact = contactData as { whatsapp: string | null; address: string | null; phone: string | null; email: string | null } | null;
   if (!shop) notFound();
   return (
     <div className="shop">
       <header className="shop-top"><div className="shop-top-row"><Logo /><span className="shop-loc">📍 {shop.name}</span></div></header>
       <main>
-        <Shop code={shop.code} branch={shop.name} products={shop.products} refCode={one(sp.ref).slice(0, 20)} whatsapp={shop.whatsapp} texts={{ title: shop.title, text: shop.text, promises: shop.promises }} />
-        <footer className="shop-foot">Henix Feeds · Quality animal feed from our mill in Ngong, Kenya</footer>
+        <Shop code={shop.code} branch={shop.name} products={shop.products} refCode={one(sp.ref).slice(0, 20)} whatsapp={contact ? contact.whatsapp : shop.whatsapp}
+          texts={{ title: shop.title, text: shop.text, promises: shop.promises }} />
+        <div className="card" style={{ marginTop: 16, textAlign: "center" }}>
+          <b>Buy from us often?</b> <a href={`/shop/${shop.code.toLowerCase()}/join`}>Create your own Henix page</a> with your WhatsApp number: order in a few taps and follow all your orders.
+        </div>
+        <footer className="shop-foot">
+          Henix Feeds · Quality animal feed from our mill in Ngong, Kenya
+          {contact && (contact.address || contact.phone || contact.email) && (
+            <div>{[contact.address, contact.phone, contact.email].filter(Boolean).join(" · ")}</div>
+          )}
+        </footer>
       </main>
     </div>
   );

@@ -3,20 +3,23 @@ import { notFound } from "next/navigation";
 import { PaymentForm } from "@/components/PaymentForm";
 import { Flash, Money, Shell, StatusBadge } from "@/components/Shell";
 import type { SP } from "@/lib/flash";
-import { fmtDate } from "@/lib/format";
+import { WaSend } from "@/components/WaSend";
+import { appUrl, fmtDate } from "@/lib/format";
 import { ctx } from "@/lib/session";
 import { supabaseServer } from "@/lib/supabase/server";
 import { shareLink } from "../../links/actions";
 import { updateCustomer } from "../../orders/actions";
 import { CustomerFields } from "../fields";
+import { closePageRequest, confirmWhatsapp, makeCustomerPage } from "../page-actions";
 
 export default async function CustomerPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SP }) {
   const c = await ctx({ roles: ["owner", "sales_clerk"], perm: "customer_balances" });
   const { t, me } = c;
   const { id } = await params;
   const sb = await supabaseServer();
-  const [{ data: cust }, { data: bal }, { data: orders }, { data: invoices }, { data: payments }] = await Promise.all([
+  const [{ data: cust }, { data: page }, { data: bal }, { data: orders }, { data: invoices }, { data: payments }] = await Promise.all([
     sb.from("customers").select("*").eq("id", id).maybeSingle(),
+    sb.from("customer_pages").select("token, trusted").eq("customer_id", id).maybeSingle(),
     sb.from("customer_balances").select("*").eq("customer_id", id).maybeSingle(),
     sb.from("orders").select("id, number, status, channel, ordered_at").eq("customer_id", id).order("ordered_at", { ascending: false }).limit(30),
     sb.from("invoice_status").select("*").eq("customer_id", id).order("issued_on", { ascending: false }),
@@ -73,6 +76,36 @@ export default async function CustomerPage({ params, searchParams }: { params: P
         </tbody></table>
         {write && <div style={{ marginTop: 12 }}><PaymentForm t={t} customerId={cust.id} invoices={invoices ?? []} backTo={`/customers/${cust.id}`} currency={cur} /></div>}
       </div>
+      {write && !cust.is_walk_in && (
+        <div className="card" id="page">
+          <h2>Customer page and WhatsApp</h2>
+          <div className="row" style={{ gap: 6, marginBottom: 8 }}>
+            {cust.registered_at && <span className="badge ok">Signed up {fmtDate(cust.registered_at)}</span>}
+            {cust.whatsapp_confirmed_at ? <span className="badge ok">✓ WhatsApp confirmed</span> : <span className="badge warn">WhatsApp not confirmed</span>}
+            {cust.link_requested_at && <span className="badge warn">Asked for their page {fmtDate(cust.link_requested_at)}</span>}
+          </div>
+          {page ? (
+            <>
+              <p className="small">The customer orders and follows orders here. Only send it to their own WhatsApp.</p>
+              {!page.trusted && <p className="small muted">Signed up on the form: the page shows only orders made on it. When you confirm the WhatsApp number below, the link is replaced and shows all their orders; then send the new link.</p>}
+              <WaSend phone={cust.phone} label="Send page on WhatsApp"
+                text={`Hello ${cust.name}, this is your Henix ${me.branch.name} page. Order feed and follow your orders here: ${appUrl()}/c/${page.token}`} />
+              {cust.link_requested_at && (
+                <form action={closePageRequest} style={{ marginTop: 8 }}><input type="hidden" name="customer_id" value={cust.id} />
+                  <button className="btn small" type="submit">Page sent, mark request done</button></form>
+              )}
+              <form action={makeCustomerPage} style={{ marginTop: 8 }}><input type="hidden" name="customer_id" value={cust.id} /><input type="hidden" name="renew" value="1" />
+                <button className="btn small secondary" type="submit">Make a new link (stops the old one)</button></form>
+            </>
+          ) : (
+            <form action={makeCustomerPage}><input type="hidden" name="customer_id" value={cust.id} />
+              <button className="btn accent" type="submit">Make customer page</button></form>
+          )}
+          <form action={confirmWhatsapp} style={{ marginTop: 8 }}><input type="hidden" name="customer_id" value={cust.id} />
+            <input type="hidden" name="ok" value={cust.whatsapp_confirmed_at ? "0" : "1"} />
+            <button className="btn small secondary" type="submit">{cust.whatsapp_confirmed_at ? "Remove WhatsApp confirmation" : "I got a WhatsApp message from this number"}</button></form>
+        </div>
+      )}
       {write && !cust.is_walk_in && (
         <div className="card">
           <form action={updateCustomer}>

@@ -1,0 +1,24 @@
+"use server";
+import { redirect } from "next/navigation";
+import { clientIp } from "@/lib/ip";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+
+// Order from the customer's own page. The database ties it to that customer and checks prices.
+export async function customerOrder(f: FormData) {
+  const token = String(f.get("token") ?? "");
+  const back = (msg: string): never => redirect(`/c/${token}?err=${encodeURIComponent(msg)}#order`);
+  const admin = supabaseAdmin();
+  const { data: ok } = await admin.rpc("rate_limit_hit", { p_key: `cust-order:${await clientIp()}`, p_max: 8, p_window_seconds: 600 });
+  if (!ok) back("Too many orders from this phone. Please wait a few minutes or message us on WhatsApp.");
+  const lines = f.getAll("product_id").map(String)
+    .map((p) => ({ product_id: p, bags: Math.floor(Number(f.get(`bags_${p}`) ?? 0)) }))
+    .filter((l) => Number.isFinite(l.bags) && l.bags > 0 && l.bags <= 5000);
+  if (!lines.length) back("Write how many bags you want.");
+  const how = f.get("how") === "pickup" ? "Pickup at the Henix store" : "Delivery";
+  const note = String(f.get("note") ?? "").trim();
+  const { data: link, error } = await admin.rpc("public_customer_order", {
+    p_token: token, p_lines: lines, p_details: [how, note].filter(Boolean).join(" · ").slice(0, 1000),
+  });
+  if (error || !link) back(error?.message ?? "The order could not be sent. Please try again.");
+  redirect(`/o/${link}?ok=${encodeURIComponent("Thank you! Your order is sent. Henix will confirm it on WhatsApp.")}`);
+}

@@ -14,10 +14,27 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
   const sb = await supabaseServer();
   let query = sb.from("customer_balances").select("*").eq("branch_id", me.branch.id).order("name").limit(200);
   if (q) query = query.or(`name.ilike.%${q.replace(/[%,()]/g, "")}%,phone.ilike.%${q.replace(/[%,()]/g, "")}%`);
-  const { data } = await query;
+  const [{ data }, { data: waiting }] = await Promise.all([
+    query,
+    sb.from("customers").select("id, name, phone, registered_at, link_requested_at, whatsapp_confirmed_at")
+      .eq("branch_id", me.branch.id).or("link_requested_at.not.is.null,and(registered_at.not.is.null,whatsapp_confirmed_at.is.null)")
+      .order("created_at", { ascending: false }).limit(20),
+  ]);
   return (
     <Shell ctx={c} title={t("menu.customers")} back="/">
       <Flash sp={sp} />
+      {me.role !== "accountant" && !!waiting?.length && (
+        <div className="card">
+          <h2>WhatsApp: needs you</h2>
+          <p className="small muted">New sign-ups to check, and customers who asked for their page link.</p>
+          <table className="small"><tbody>
+            {waiting.map((w) => (
+              <tr key={w.id}><td><Link href={`/customers/${w.id}#page`}>{w.name}</Link></td><td>{w.phone}</td>
+                <td>{w.link_requested_at ? <span className="badge warn">Send their page</span> : <span className="badge">New sign-up · confirm WhatsApp</span>}</td></tr>
+            ))}
+          </tbody></table>
+        </div>
+      )}
       <form className="row" style={{ marginBottom: 12 }}>
         <input name="q" defaultValue={q} placeholder={t("common.search")} style={{ flex: 1 }} />
         <button className="btn secondary" type="submit">{t("common.search")}</button>

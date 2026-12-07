@@ -1,10 +1,11 @@
 "use client";
 import { useEffect, useState } from "react";
+import { waDigits } from "@/lib/phone";
 
 /** Send a text on WhatsApp to any number, or leave the number empty and pick the chat inside WhatsApp. */
 export function WaSend({ text, phone, label = "Send on WhatsApp" }: { text: string; phone?: string | null; label?: string }) {
   const [num, setNum] = useState(phone ?? "");
-  const digits = num.replace(/\D/g, "");
+  const digits = waDigits(num);
   const href = `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
   const [canShare, setCanShare] = useState(false);
   useEffect(() => setCanShare("share" in navigator), []);

@@ -28,6 +28,7 @@ export const MENU: Item[] = [
   { href: "/hr/pay", key: "menu.hr_pay", roles: ["owner", "hr"], perm: "payroll" },
   { href: "/staff", key: "menu.staff", roles: ["owner", "hr"] },
   { href: "/users", key: "menu.users", roles: ["owner"] },
+  { href: "/settings", key: "menu.settings", roles: ["owner"] },
   { href: "/changes", key: "menu.changes", roles: ["owner"] },
 ];
 
@@ -64,6 +65,7 @@ export const MILL_MENU: Item[] = [
   { href: "/hr/pay", key: "menu.hr_pay", roles: ["owner", "hr"], perm: "payroll" },
   { href: "/staff", key: "menu.staff", roles: ["owner", "hr"] },
   { href: "/users", key: "menu.users", roles: ["owner"] },
+  { href: "/settings", key: "menu.settings", roles: ["owner"] },
   { href: "/changes", key: "menu.changes", roles: ["owner"] },
 ];
 
@@ -92,6 +94,7 @@ export const META: Record<string, Meta> = {
   "/hr/pay": { group: "People", icon: "💳", desc: "Agreed pay, monthly payslips, export" },
   "/staff": { group: "People", icon: "🪪", desc: "Staff register with staff numbers" },
   "/users": { group: "Admin", icon: "🔐", desc: "Logins, invites, accountant ticks, WhatsApp numbers" },
+  "/settings": { group: "Admin", icon: "⚙️", desc: "Branch name, address, email, phone and the WhatsApp number of the shop" },
   "/changes": { group: "Admin", icon: "🕘", desc: "Who changed what and when" },
   "/service": { group: "Ops", icon: "🚨", desc: "Something broken? Machine, vehicle, building, power or spilled material" },
   "/jobs": { group: "Ops", icon: "🛠️", desc: "Mechanics and electricians: my jobs and open faults" },
