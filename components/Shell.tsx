@@ -6,6 +6,7 @@ import { logout, setBranch, setLocale } from "@/app/actions/common";
 import type { Me } from "@/lib/session";
 import { SOMALI_ENABLED, type Locale, type T } from "@/lib/i18n";
 import { formatMinor } from "@/lib/money";
+import { supabaseServer } from "@/lib/supabase/server";
 
 export const HENIX_LOGO = "https://henixgroup.co.ke/wp-content/uploads/2024/01/henix-green.png";
 
@@ -36,10 +37,13 @@ const GROUP_TITLES: [string, string][] = [
 const TAB_ORDER = ["/counter", "/mill/intake", "/orders", "/mill/production", "/stock", "/jobs", "/receipts", "/log", "/me"];
 
 /** App frame: left sidebar (drawer + bottom tabs on a phone), slim top bar, then the page. */
-export function Shell({ ctx, title, children, back, hideTitle }: {
+export async function Shell({ ctx, title, children, back, hideTitle }: {
   ctx: { me: Me; t: T; locale: Locale }; title: string; children: ReactNode; back?: string; hideTitle?: boolean;
 }) {
   const { me, t, locale } = ctx;
+  const alerts = me.role === "owner" || me.role === "sales_clerk"
+    ? (await (await supabaseServer()).from("orders").select("id", { count: "exact", head: true }).eq("branch_id", me.branch.id).eq("status", "new")).count ?? 0
+    : 0;
   const items: NavItem[] = menuFor(me).map((m) => ({
     href: m.href, label: t(m.key), icon: META[m.href]?.icon ?? "•", group: META[m.href]?.group ?? "Admin",
   }));
@@ -80,7 +84,7 @@ export function Shell({ ctx, title, children, back, hideTitle }: {
             <input name="q" placeholder="Search orders, customers, products…" aria-label="Search" />
           </form>
           <Link href="/search" className="icon-btn search-mobile" aria-label="Search">🔍</Link>
-          <Link href="/#attention" className="icon-btn" aria-label="Needs you now">🔔</Link>
+          <Link href="/#attention" className="icon-btn bell" aria-label={`Needs you now${alerts ? `: ${alerts} new orders` : ""}`}>🔔{alerts > 0 && <span className="bell-count">{alerts > 99 ? "99+" : alerts}</span>}</Link>
           {me.branches.length > 1 ? (
             <form action={setBranch} className="branch-switch">
               <select name="branch" defaultValue={me.branch.id} aria-label={t("common.branch")}>
@@ -90,7 +94,9 @@ export function Shell({ ctx, title, children, back, hideTitle }: {
             </form>
           ) : <span className="branch-pill">{me.branch.name}</span>}
           <LangSwitch locale={locale} t={t} />
-          <span className="avatar top-avatar" title={me.full_name}>{me.full_name.slice(0, 1).toUpperCase()}</span>
+          <span className="top-user"><span className="avatar">{me.full_name.slice(0, 1).toUpperCase()}</span>
+            <span className="top-user-text"><b>{me.full_name}</b><small>{t(`role.${me.role}` as never)}</small></span></span>
+          <form action={logout} className="top-logout"><button className="btn small secondary" type="submit">{t("common.logout")}</button></form>
         </header>
         <main>
           {back && <Link className="nav-back no-print" href={back}>← {t("common.back")}</Link>}
