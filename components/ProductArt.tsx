@@ -19,7 +19,32 @@ const DEFAULT: Look = { color: "#DDE5D8", band: "#1F5132", animal: "🌾", kind:
 
 export const productLook = (name: string): Look => LOOKS.find(([re]) => re.test(name))?.[1] ?? DEFAULT;
 
+// Real bag photos from Henix's own website (henixgroup.co.ke media library).
+const UP = "https://henixgroup.co.ke/wp-content/uploads/2024/01/";
+const PHOTOS: [RegExp, string][] = [
+  [/broiler starter/i, "Broiler-Starter-Crumbs.jpeg"],
+  [/broiler finisher/i, "Broiler-Finisher-Pellets.jpeg"],
+  [/layers? starter/i, "Layer-Starter-Crumbs.jpeg"],
+  [/layers? grower/i, "Layer-Grower-Pellets.jpeg"],
+  [/layers? finisher/i, "Layer-Finisher-Mash.jpeg"],
+  [/kienyeji mash/i, "Kienyeji-Mash.jpeg"],
+  [/kienyeji pellets/i, "kienyeji-pellets-new.jpg"],
+  [/hybrid dairy/i, "Hybrid-Dairy-Mash.jpeg"],
+  [/standard dairy/i, "Standard-Dairy-Feed.jpeg"],
+  [/dairy cube/i, "Dairy-Cube-Feed.jpeg"],
+];
+export const productPhoto = (name: string) => {
+  const f = PHOTOS.find(([re]) => re.test(name))?.[1];
+  return f ? UP + f : null;
+};
+
 export function ProductArt({ name, kg, size = 96 }: { name: string; kg: number | string; size?: number }) {
+  const photo = productPhoto(name);
+  if (photo) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={photo} alt={name} width={size} height={Math.round(size * 1.15)} loading="lazy"
+      style={{ objectFit: "contain", borderRadius: 8, background: "#fff" }} />;
+  }
   const l = productLook(name);
   const short = name.replace(/\s*\d+\s*kg$/i, "");
   return (

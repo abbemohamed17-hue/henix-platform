@@ -81,7 +81,7 @@ th { font-size: .8rem; color: var(--muted); font-weight: 600; text-transform: up
 /* product showcase */
 .products { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
 .product { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px 12px; text-align: center; }
-.product svg { display: block; margin: 0 auto 4px; }
+.product svg, .product img { display: block; margin: 0 auto 4px; }
 .product .pn { font-weight: 700; line-height: 1.2; }
 .product .pp { font-size: 1.2rem; font-weight: 800; color: var(--green); margin: 2px 0 4px; }
 .kpis { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); margin-bottom: 14px; }
