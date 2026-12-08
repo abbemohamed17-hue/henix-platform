@@ -2,7 +2,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { back } from "@/lib/flash";
-import { loginEmail, phoneToEmail } from "@/lib/phone";
+import { loginCandidates, loginEmail, phoneToEmail } from "@/lib/phone";
 import { DEMO_ACCOUNTS, demoEnabled } from "@/lib/demo";
 import { getT } from "@/lib/session";
 import { clientIp } from "@/lib/ip";
@@ -22,10 +22,13 @@ export async function login(formData: FormData) {
   ]);
   if (!okId || !okIp) back("/login", "err", "Too many tries. Wait 15 minutes and try again, or ask the owner to reset your password.");
   const sb = await supabaseServer();
-  const { data, error } = await sb.auth.signInWithPassword({
-    email,
-    password: String(formData.get("password") ?? ""),
-  });
+  const password = String(formData.get("password") ?? "");
+  let res: Awaited<ReturnType<typeof sb.auth.signInWithPassword>> | null = null;
+  for (const email of loginCandidates(String(formData.get("id") ?? ""))) {
+    res = await sb.auth.signInWithPassword({ email, password });
+    if (!res.error && res.data.user) break;
+  }
+  const { data, error } = res!;
   if (error || !data.user) back("/login", "err", t("login.failed"));
   const { data: p } = await sb.from("profiles").select("is_active").eq("id", data.user.id).maybeSingle();
   if (!p?.is_active) {
