@@ -8,6 +8,7 @@ import { getT } from "@/lib/session";
 import { clientIp } from "@/lib/ip";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { supabaseServer } from "@/lib/supabase/server";
+import { googleEnabled, siteOrigin } from "@/lib/google";
 
 export async function login(formData: FormData) {
   const t = await getT();
@@ -47,4 +48,17 @@ export async function demoLogin(formData: FormData) {
   const { data: br } = await sb.from("branches").select("id").eq("code", acc!.dept).maybeSingle();
   if (br) (await cookies()).set("branch", br.id, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
   redirect("/");
+}
+
+/** "Log in with Google": only works for a Google account already connected to a Henix login (see /auth/callback). */
+export async function googleLogin() {
+  const t = await getT();
+  if (!googleEnabled()) back("/login", "err", t("login.failed"));
+  const sb = await supabaseServer();
+  const { data, error } = await sb.auth.signInWithOAuth({
+    provider: "google",
+    options: { redirectTo: `${await siteOrigin()}/auth/callback`, queryParams: { prompt: "select_account" } },
+  });
+  if (error || !data.url) back("/login", "err", t("login.google_failed"));
+  redirect(data.url);
 }
