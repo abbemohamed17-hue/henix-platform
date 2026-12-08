@@ -27,6 +27,14 @@ describe("changing an order before dispatch", () => {
 
       await as(c, w.clerk.id);
       await c.query("select confirm_order($1)", [order]);
+      const l2 = (await one<{ id: string }>(c, "select id from order_lines where order_id = $1", [order])).id;
+      // more bags on a confirmed order: back to new, must be confirmed again (stock + credit checks)
+      await c.query("select edit_order_line($1, 4, 1900)", [l2]);
+      expect((await one<{ s: string }>(c, "select status s from orders where id = $1", [order])).s).toBe("new");
+      // a price above the list price saves nothing, not even the bags
+      expect(await errorOf(c, "select edit_order_line($1, 9, 99999)", [l2])).toMatch(/above the list price/);
+      expect((await one<{ b: number }>(c, "select bags b from order_lines where id = $1", [l2])).b).toBe(4);
+      await c.query("select confirm_order($1)", [order]);
       await c.query("select post_dispatch($1, null, null, null, null)", [order]);
       expect(await errorOf(c, "select add_order_line($1, $2, 1)", [order, w.dairy])).toMatch(/already dispatched/);
       expect(await errorOf(c, "select set_line_bags((select id from order_lines where order_id = $1), 1)", [order])).toMatch(/already dispatched/);

@@ -143,10 +143,8 @@ export async function editLine(f: FormData) {
   if (bags === null || bags <= 0) back(`/orders/${id}`, "err", "Write the number of bags, 1 or more.");
   if (price === null) back(`/orders/${id}`, "err", t("err.generic", { what: t("common.price") }));
   const sb = await supabaseServer();
-  const r1 = await sb.rpc("set_line_bags", { p_line: line, p_bags: bags });
-  if (r1.error) back(`/orders/${id}`, "err", dbError(t, r1.error.message));
-  const r2 = await sb.rpc("set_line_price", { p_line: line, p_price_minor: price });
-  if (r2.error) back(`/orders/${id}`, "err", dbError(t, r2.error.message));
+  const { error } = await sb.rpc("edit_order_line", { p_line: line, p_bags: bags, p_price_minor: price });
+  if (error) back(`/orders/${id}`, "err", dbError(t, error.message));
   revalidatePath(`/orders/${id}`);
   back(`/orders/${id}`, "ok", t("common.saved"));
 }

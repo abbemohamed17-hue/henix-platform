@@ -64,6 +64,18 @@ describe("invoice corrections and cancelling", () => {
       expect(pays.map((p) => [Number(p.amount_minor), p.method])).toEqual([[5000, "mobile_money"], [-5000, "mobile_money"]]);
     }));
 
+  it("a refund splits over the methods that were paid", () =>
+    inTx(async (c) => {
+      const w = await makeWorld(c);
+      await receive(c, w, [{ product: w.dairy, bags: 20 }]);
+      const { cust, inv } = await creditSale(c, w, 4); // 100.00
+      await c.query("select record_payment($1, 6000, 'cash', $2, null, null)", [cust, inv.invoice_id]);
+      await c.query("select record_payment($1, 4000, 'mobile_money', $2, null, null)", [cust, inv.invoice_id]);
+      await c.query("select void_invoice($1, 'wrong', true)", [inv.invoice_id]);
+      const net = await all<{ method: string; n: string }>(c, "select method, sum(amount_minor) n from customer_payments where invoice_id = $1 group by method order by method", [inv.invoice_id]);
+      expect(net.map((r) => [r.method, Number(r.n)])).toEqual([["cash", 0], ["mobile_money", 0]]);
+    }));
+
   it("lowering a paid invoice refunds the difference", () =>
     inTx(async (c) => {
       const w = await makeWorld(c);
