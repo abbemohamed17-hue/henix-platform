@@ -1,3 +1,4 @@
+import { branchTitle } from "@/lib/branding";
 import Link from "next/link";
 import { FactoryDashboard } from "@/components/Factory";
 import { Money } from "@/components/Shell";
@@ -59,7 +60,7 @@ export async function MillLiveHome({ c, view = {} }: { c: Ctx; view?: Record<str
     <>
       <div className="oc-head">
         <div>
-          <p className="eyebrow">{me.branch.name} mill operations centre</p>
+          <p className="eyebrow">{branchTitle(me.branch)} · factory operations</p>
           <h1>{greeting(me.full_name)}</h1>
           <p className="muted small">Updated {now} · {pending ? `${pending} deliver${pending > 1 ? "ies" : "y"} at the gate` : "gate clear"}{down ? ` · ${down} machine${down > 1 ? "s" : ""} stopped` : ""}</p>
         </div>

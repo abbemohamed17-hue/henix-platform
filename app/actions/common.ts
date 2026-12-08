@@ -17,6 +17,7 @@ export async function setLocale(formData: FormData) {
 export async function setBranch(formData: FormData) {
   (await cookies()).set("branch", String(formData.get("branch") ?? ""), { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
   revalidatePath("/", "layout");
+  redirect("/");
 }
 
 export async function logout() {

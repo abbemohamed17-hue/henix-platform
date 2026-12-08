@@ -1,3 +1,4 @@
+import { branchTitle } from "@/lib/branding";
 import Link from "next/link";
 import { MillLiveHome } from "./mill/home";
 import { ProductShowcase } from "@/components/ProductShowcase";
@@ -63,7 +64,7 @@ async function ControlCentre({ c, view }: { c: Ctx; view: Record<string, string>
     <>
       <div className="oc-head">
         <div>
-          <p className="eyebrow">{me.branch.name} operations centre</p>
+          <p className="eyebrow">{branchTitle(me.branch)} · sales operations</p>
           <h1>{greeting(me.full_name)}</h1>
           <p className="muted small">Updated {now} · {waiting ? `${waiting} new order${waiting > 1 ? "s" : ""} waiting` : "no new orders waiting"}</p>
         </div>
