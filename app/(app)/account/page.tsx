@@ -3,7 +3,7 @@ import type { SP } from "@/lib/flash";
 import { googleEnabled } from "@/lib/google";
 import { ctx } from "@/lib/session";
 import { supabaseServer } from "@/lib/supabase/server";
-import { connectGoogle, disconnectGoogle } from "./actions";
+import { changePassword, connectGoogle, disconnectGoogle } from "./actions";
 
 // "My account": how this person logs in. Open to every role.
 export default async function AccountPage({ searchParams }: { searchParams: SP }) {
@@ -19,6 +19,12 @@ export default async function AccountPage({ searchParams }: { searchParams: SP }
       <div className="card">
         <h2>Phone number and password</h2>
         <p className="muted">This is your main way in. It always keeps working.</p>
+        <form action={changePassword} className="grid2">
+          <div className="field"><label htmlFor="cur">Current password</label><input id="cur" name="current" type="password" autoComplete="current-password" required /></div>
+          <div className="field"><label htmlFor="np">New password (at least 8 characters)</label><input id="np" name="password" type="password" autoComplete="new-password" minLength={8} required /></div>
+          <div className="field"><label htmlFor="np2">New password again</label><input id="np2" name="password2" type="password" autoComplete="new-password" minLength={8} required /></div>
+          <button className="btn" type="submit">Change password</button>
+        </form>
       </div>
       <div className="card">
         <h2>Log in with Google</h2>
