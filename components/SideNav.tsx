@@ -20,6 +20,7 @@ export function SideNav({ items, groups, tabs, brand, footer }: {
   const path = usePathname();
   const tab = useSearchParams().get("tab");
   const [open, setOpen] = useState(false);
+  // oxlint-disable-next-line react/set-state-in-effect -- close the drawer after navigation
   useEffect(() => setOpen(false), [path, tab]);
   useEffect(() => { document.body.style.overflow = open ? "hidden" : ""; }, [open]);
 

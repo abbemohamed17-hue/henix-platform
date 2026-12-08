@@ -1,5 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
+import { SubmitButton } from "@/components/SubmitButton";
 import { ProductArt } from "@/components/ProductArt";
 
 type P = { id: string; name: string; kg: number; price_minor: number; currency: string; available: number; stockWord: string; low: boolean };
@@ -20,6 +21,7 @@ export function Basket({ products, customers, labels, action }: {
     const n = Math.round(Number(v.replace(",", ".")) * 100);
     return Number.isFinite(n) && n >= 0 ? Math.min(n, p.price_minor) : p.price_minor;
   };
+  const [requestKey] = useState(() => crypto.randomUUID()); // one key per basket: a double tap sells once
   const [method, setMethod] = useState("cash");
   const [customer, setCustomer] = useState("");
   const lines = products.filter((p) => (bags[p.id] ?? 0) > 0);
@@ -61,6 +63,7 @@ export function Basket({ products, customers, labels, action }: {
         ))}
         <div className="row between" style={{ fontSize: "1.2rem", margin: "10px 0" }}><b>{labels.total}</b><b>{fmt(total, cur)}</b></div>
 
+        <input type="hidden" name="request_id" value={requestKey} />
         <input type="hidden" name="lines" value={JSON.stringify(lines.map((p) => ({ product_id: p.id, bags: bags[p.id], unit_price_minor: unit(p) })))} />
         <div className="form-grid">
           <div className="field"><label>{labels.customer}</label>
@@ -79,7 +82,7 @@ export function Basket({ products, customers, labels, action }: {
             <div className="field"><label>{labels.reference}</label><input name="reference" /></div>
           )}
         </div>
-        <button className="btn accent block" type="submit" disabled={lines.length === 0}>{labels.post} · {fmt(total, cur)}</button>
+        <SubmitButton className="btn accent block" disabled={lines.length === 0} pendingText="Selling…">{labels.post} · {fmt(total, cur)}</SubmitButton>
       </div>
     </form>
   );

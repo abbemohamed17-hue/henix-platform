@@ -1,3 +1,5 @@
+import { SubmitButton } from "@/components/SubmitButton";
+import { RequestKey } from "@/components/RequestKey";
 import type { Metadata } from "next";
 import { ProductArt } from "@/components/ProductArt";
 import { Logo } from "@/components/Shell";
@@ -57,6 +59,7 @@ export default async function CustomerHome({ params, searchParams }: { params: P
         {me.whatsapp_confirmed && <div className="notice ok">✓ WhatsApp connected</div>}
 
         <form action={customerOrder} className="card" id="order">
+          <RequestKey />
           <h2>New order</h2>
           <input type="hidden" name="token" value={token} />
           {v.products.map((p) => (
@@ -76,7 +79,7 @@ export default async function CustomerHome({ params, searchParams }: { params: P
           <div className="field" style={{ marginTop: 12 }}><label>Delivery or pickup?</label>
             <select name="how" defaultValue="delivery"><option value="delivery">Deliver to me{me.location ? ` (${me.location})` : ""}</option><option value="pickup">I pick up</option></select></div>
           <div className="field"><label>Message to Henix (optional)</label><input name="note" maxLength={300} placeholder="For example: deliver after 2 pm" /></div>
-          <button className="btn accent block" type="submit">Send order</button>
+          <SubmitButton className="btn accent block">Send order</SubmitButton>
           <p className="small muted" style={{ marginTop: 8 }}>You pay when Henix confirms the order. Prices per bag.</p>
         </form>
 

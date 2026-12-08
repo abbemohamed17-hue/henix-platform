@@ -5,6 +5,7 @@ import { back } from "@/lib/flash";
 import { dbError } from "@/lib/i18n";
 import { toBags, toMinor } from "@/lib/money";
 import { recordHandler, requireStaffNo } from "@/lib/handler";
+import { requestId } from "@/lib/request";
 import { ctx } from "@/lib/session";
 import { supabaseServer } from "@/lib/supabase/server";
 
@@ -46,6 +47,7 @@ export async function createOrder(f: FormData) {
   const sb = await supabaseServer();
   const { data, error } = await sb.rpc("create_order", {
     p_branch: me.branch.id, p_customer: s(f, "customer_id"), p_channel: "whatsapp", p_lines: lines, p_note: s(f, "note"),
+    p_request: requestId(f),
   });
   if (error) back("/orders/new", "err", dbError(t, error.message));
   revalidatePath("/orders");
@@ -106,6 +108,7 @@ export async function recordPayment(f: FormData) {
   const { error } = await sb.rpc("record_payment", {
     p_customer: String(f.get("customer_id")), p_amount_minor: amount, p_method: String(f.get("method")),
     p_invoice: s(f, "invoice_id"), p_reference: s(f, "reference"), p_paid_on: s(f, "paid_on"),
+    p_request: requestId(f),
   });
   if (error) back(backTo, "err", dbError(t, error.message));
   revalidatePath(backTo);
@@ -123,6 +126,7 @@ export async function counterSale(f: FormData) {
   const { data, error } = await sb.rpc("post_counter_sale", {
     p_branch: me.branch.id, p_lines: lines, p_customer: s(f, "customer_id"),
     p_method: method === "credit" ? null : method, p_reference: s(f, "reference"),
+    p_request: requestId(f),
   });
   if (error) back("/counter", "err", dbError(t, error.message));
   revalidatePath("/stock");

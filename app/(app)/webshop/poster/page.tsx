@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { PrintButton } from "@/components/PrintButton";
 import { ProductArt } from "@/components/ProductArt";
 import { HENIX_LOGO } from "@/components/Shell";
@@ -15,7 +16,7 @@ export default async function PosterPage() {
   const svg = await qrSvg(url);
   return (
     <div className="poster-wrap">
-      <div className="no-print" style={{ padding: 12, display: "flex", gap: 8 }}><PrintButton label="Print poster" /><a className="btn secondary" href="/webshop">Back</a></div>
+      <div className="no-print" style={{ padding: 12, display: "flex", gap: 8 }}><PrintButton label="Print poster" /><Link className="btn secondary" href="/webshop">Back</Link></div>
       <article className="poster">
         <img src={HENIX_LOGO} alt="Henix Feeds" className="poster-logo" />
         <h1>Order animal feed online</h1>

@@ -1,3 +1,5 @@
+import { SubmitButton } from "@/components/SubmitButton";
+import { RequestKey } from "@/components/RequestKey";
 import { StaffNoField } from "@/components/StaffNoField";
 import Link from "next/link";
 import { Flash, Shell } from "@/components/Shell";
@@ -32,6 +34,7 @@ export default async function CargoPage({ searchParams }: { searchParams: SP }) 
           <h2>Load a truck</h2>
           {!stock?.length ? <p className="muted">No bags in the finished goods store. Post a <Link href="/mill/production">production batch</Link> first.</p> : (
             <form action={shipTruck}>
+              <RequestKey />
               <div className="form-grid">
                 <div className="field"><label>To</label><select name="to_branch_id">{(branches ?? []).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></div>
                 <div className="field"><label>Truck plate</label><input name="truck_plate" required placeholder="KDC 882L" /></div>
@@ -50,7 +53,7 @@ export default async function CargoPage({ searchParams }: { searchParams: SP }) 
                 </tbody>
               </table>
               <StaffNoField label="Staff number of who loaded the truck" />
-              <button className="btn" type="submit" style={{ marginTop: 10 }}>Load truck</button>
+              <SubmitButton className="btn" style={{ marginTop: 10 }}>Load truck</SubmitButton>
             </form>
           )}
         </div>

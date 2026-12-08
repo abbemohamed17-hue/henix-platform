@@ -1,4 +1,5 @@
 import { en, so, type DictKey } from "./dict";
+import { isInternalError } from "../public-errors";
 
 export type Locale = "so" | "en";
 
@@ -24,7 +25,8 @@ export function dbError(t: T, message: string | undefined | null): string {
   if (stock) return t("err.not_enough_stock", { what: stock[1] });
   if (/not enough (bags|stock)/i.test(m)) return t("err.not_enough_stock", { what: "" });
   if (/credit limit/i.test(m)) return t("err.credit_limit");
-  return t("err.generic", { what: m });
+  // never show internal database details (constraint names, types) to staff either
+  return t("err.generic", { what: isInternalError(m) ? "the data was not accepted" : m });
 }
 
 export type { DictKey };

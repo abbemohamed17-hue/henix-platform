@@ -1,7 +1,10 @@
+import { SubmitButton } from "@/components/SubmitButton";
+import { RequestKey } from "@/components/RequestKey";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Flash, Money, Shell } from "@/components/Shell";
 import { one, type SP } from "@/lib/flash";
-import { fmtDate } from "@/lib/format";
+import { fmtDate , todayLocal } from "@/lib/format";
 import { moneyTabs } from "@/lib/menu";
 import { ctx } from "@/lib/session";
 import { supabaseServer } from "@/lib/supabase/server";
@@ -13,7 +16,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: SP }) 
   const c = await ctx();
   const { t, me } = c;
   const tabs = moneyTabs(me);
-  if (!tabs.invoices && !tabs.payments && !tabs.expenses) return null;
+  if (!tabs.invoices && !tabs.payments && !tabs.expenses) redirect(`/?err=${encodeURIComponent("You do not have access to money. Ask the owner if you need it.")}`);
   const sp = await searchParams;
   const tab = (["invoices", "payments", "expenses"] as const).find((x) => x === one(sp.tab) && tabs[x])
     ?? (tabs.invoices ? "invoices" : tabs.payments ? "payments" : "expenses");
@@ -66,14 +69,15 @@ export default async function MoneyPage({ searchParams }: { searchParams: SP }) 
             <div className="card">
               <h2>{t("money.add_expense")}</h2>
               <form action={addExpense}>
+                <RequestKey />
                 <div className="form-grid">
-                  <div className="field"><label>{t("common.date")}</label><input type="date" name="spent_on" defaultValue={new Date().toISOString().slice(0, 10)} /></div>
+                  <div className="field"><label>{t("common.date")}</label><input type="date" name="spent_on" defaultValue={todayLocal()} /></div>
                   <div className="field"><label>{t("money.category")}</label>
                     <input name="category" list="cats" required /><datalist id="cats">{CATEGORIES.map((x) => <option key={x} value={x} />)}</datalist></div>
                   <div className="field"><label>{t("money.description")}</label><input name="description" /></div>
                   <div className="field"><label>{t("common.amount")} ({me.branch.currency})</label><input name="amount" inputMode="decimal" required /></div>
                 </div>
-                <button className="btn accent" type="submit">{t("money.add_expense")}</button>
+                <SubmitButton className="btn accent">{t("money.add_expense")}</SubmitButton>
               </form>
             </div>
           )}

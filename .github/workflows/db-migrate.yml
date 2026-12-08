@@ -1,0 +1,47 @@
+# Applies new migrations to the production database when they reach build/version-1.
+# Only files numbered above supabase/migrations/.live-baseline are considered (older ones
+# were applied by hand and are not all recorded). Each file runs in one transaction and is
+# recorded in supabase_migrations.schema_migrations, so it never runs twice.
+# Needs the repository secret SUPABASE_DB_URL (Supabase > Connect > Session pooler URI).
+name: Database migrations (production)
+
+on:
+  push:
+    branches: [build/version-1]
+    paths: ["supabase/migrations/**", ".github/workflows/db-migrate.yml"]
+
+concurrency:
+  group: db-migrate-production
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply pending migrations
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${DB_URL}" ]; then
+            echo "::error::Repository secret SUPABASE_DB_URL is not set; nothing was applied."
+            exit 1
+          fi
+          base=$(tr -dc '0-9a-z' < supabase/migrations/.live-baseline)
+          applied=$(psql "$DB_URL" -At -v ON_ERROR_STOP=1 -c "select name from supabase_migrations.schema_migrations")
+          for f in $(ls supabase/migrations/*.sql | sort); do
+            file=$(basename "$f"); name="${file%.sql}"
+            [[ "$file" =~ ^([0-9]{4}[a-z]?)_[a-z0-9_]+\.sql$ ]] || { echo "skip odd name $file"; continue; }
+            prefix=${BASH_REMATCH[1]}
+            # same order as the file list: 0034 < 0034b < 0035
+            if [[ ! "$prefix" > "$base" ]]; then continue; fi
+            if grep -qx "$name" <<<"$applied"; then echo "already applied: $name"; continue; fi
+            echo "applying $name"
+            version=$(date -u +%Y%m%d%H%M%S)
+            { cat "$f"; printf '\n;\ninsert into supabase_migrations.schema_migrations (version, name) values (%s, %s);\n' \
+                "'$version'" "'$name'"; } > /tmp/run.sql
+            psql "$DB_URL" -q -v ON_ERROR_STOP=1 --single-transaction -f /tmp/run.sql
+            sleep 1
+          done
+          echo "done"

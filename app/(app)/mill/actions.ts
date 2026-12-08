@@ -1,4 +1,6 @@
 "use server";
+import { requestId } from "@/lib/request";
+import { todayLocal } from "@/lib/format";
 import { revalidatePath } from "next/cache";
 import { back } from "@/lib/flash";
 import { dbError } from "@/lib/i18n";
@@ -48,7 +50,8 @@ export async function paySupplier(f: FormData) {
   const sb = await supabaseServer();
   const { error } = await sb.rpc("pay_supplier", {
     p_supplier: supplier, p_amount_minor: amount, p_method: s(f, "method") ?? "cash",
-    p_reference: s(f, "reference"), p_note: s(f, "note"), p_paid_on: s(f, "paid_on") ?? undefined,
+    p_reference: s(f, "reference"), p_note: s(f, "note"), p_paid_on: s(f, "paid_on") ?? todayLocal(),
+    p_request: requestId(f),
   });
   if (error) back(path, "err", dbError(t, error.message));
   done(path, "Payment recorded.");
@@ -226,6 +229,7 @@ export async function shipTruck(f: FormData) {
   const { data: id, error } = await sb.rpc("ship_to_branch", {
     p_from: me.branch.id, p_to: s(f, "to_branch_id"), p_truck: s(f, "truck_plate") ?? "", p_driver: s(f, "driver"),
     p_driver_phone: s(f, "driver_phone"), p_waybill: s(f, "waybill"), p_rate_per_usd: rate, p_lines: lines, p_note: s(f, "note"),
+    p_request: requestId(f),
   });
   if (error) {
     const m = /not enough stock: (.*)/.exec(error.message);
@@ -244,7 +248,7 @@ export async function addMachine(f: FormData) {
   const code = s(f, "code"), name = s(f, "name");
   if (!code || !name) back("/mill/machines", "err", "Type a code and a name.");
   const every = Number(s(f, "service_every_days") ?? "") || null;
-  const next = every ? new Date(Date.now() + every * 864e5).toISOString().slice(0, 10) : null;
+  const next = every ? todayLocal(new Date(Date.now() + every * 864e5)) : null;
   const { error } = await (await supabaseServer()).from("machines").insert({
     branch_id: me.branch.id, code, name, area: s(f, "area"), service_every_days: every, next_service_on: s(f, "next_service_on") ?? next,
   });

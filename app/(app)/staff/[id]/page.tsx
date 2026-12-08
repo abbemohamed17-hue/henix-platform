@@ -1,3 +1,4 @@
+import { appUrl } from "@/lib/format";
 import { notFound } from "next/navigation";
 import { Flash, Shell } from "@/components/Shell";
 import { one, type SP } from "@/lib/flash";
@@ -21,7 +22,7 @@ export default async function StaffDetail({ params, searchParams }: { params: Pr
   const { data: others } = await sb.from("staff").select("title");
   if (!s) notFound();
   const token = one(sp.invite);
-  const inviteUrl = token ? `${process.env.NEXT_PUBLIC_APP_URL ?? ""}/invite/${token}` : "";
+  const inviteUrl = token ? `${appUrl()}/invite/${token}` : "";
   return (
     <Shell ctx={c} title={`${s.staff_no} · ${s.full_name}`} back="/staff">
       <Flash sp={sp} />

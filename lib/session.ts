@@ -62,11 +62,11 @@ export const getMe = cache(async (): Promise<Me | null> => {
 /** Page guard: logged in, active, and (optionally) one of the roles / an accountant tick. */
 export async function requireMe(opts?: { roles?: Role[]; perm?: Permission }): Promise<Me> {
   const me = await getMe();
-  if (!me) redirect("/login");
+  if (!me) redirect("/login?err=" + encodeURIComponent("Please log in again. Your session has ended."));
   if (opts?.roles || opts?.perm) {
     const roleOk = opts.roles?.includes(me.role) ?? false;
     const permOk = !!opts.perm && me.role === "accountant" && me.permissions.includes(opts.perm);
-    if (!roleOk && !permOk) redirect("/");
+    if (!roleOk && !permOk) redirect(`/?err=${encodeURIComponent("You do not have access to that page. Ask the owner if you need it.")}`);
   }
   return me;
 }

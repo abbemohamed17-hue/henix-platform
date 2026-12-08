@@ -283,6 +283,8 @@ body { -webkit-font-smoothing: antialiased; letter-spacing: -.005em; }
 .menu-btn { position: fixed; z-index: 30; top: 10px; left: 12px; width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--line); background: #fff;
   display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 4px; cursor: pointer; }
 .menu-btn span { display: block; width: 18px; height: 2px; border-radius: 2px; background: var(--ink); }
+/* keep focused or scrolled-to controls above the fixed phone tab bar */
+html { scroll-padding-bottom: 96px; }
 .tabbar { position: fixed; z-index: 25; left: 0; right: 0; bottom: 0; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
   background: rgba(255,255,255,.96); backdrop-filter: blur(10px); border-top: 1px solid var(--line); padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); }
 .tab { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; border-radius: 12px; font-size: .72rem; font-weight: 700;
@@ -293,6 +295,7 @@ body { -webkit-font-smoothing: antialiased; letter-spacing: -.005em; }
   .app { display: grid; grid-template-columns: var(--side) 1fr; }
   .sidebar { position: sticky; height: 100vh; transform: none; box-shadow: none; }
   .side-close, .menu-btn, .scrim, .tabbar, .topbar-logo .logo { display: none; }
+  html { scroll-padding-bottom: 0; }
   .topbar { padding: 0 28px; }
   .app main { padding: 24px 28px 40px; }
 }
@@ -442,6 +445,8 @@ th { color: #7b857b; }
 .k small { color: var(--muted); font-size: .78rem; }
 .oc-grid { display: grid; gap: 16px; margin-bottom: 22px; }
 .oc-grid .panel { margin-bottom: 0; }
+.oc-grid > * { min-width: 0; } /* a wide table must scroll inside its panel, not push the page sideways on a phone */
+.oc-grid { grid-template-columns: minmax(0, 1fr); }
 .oc-right { display: grid; gap: 16px; align-content: start; }
 @media (min-width: 1180px) { .oc-grid { grid-template-columns: 260px minmax(0, 1fr) 340px; align-items: start; } }
 @media (min-width: 720px) and (max-width: 1179px) { .oc-grid { grid-template-columns: 1fr 1fr; } .oc-main { grid-column: 1 / -1; order: 3; } }

@@ -3,7 +3,8 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 
 // Signed, expiring links so a customer can open an invoice / receipt PDF from WhatsApp
 // without a login. The link names one document only.
-const secret = () => process.env.PDF_LINK_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+// Own secret only: never the service key, so rotating one does not break or weaken the other.
+const secret = () => process.env.PDF_LINK_SECRET || "";
 
 export function signDoc(kind: string, id: string, days = 60) {
   const exp = Math.floor(Date.now() / 1000) + days * 86400;

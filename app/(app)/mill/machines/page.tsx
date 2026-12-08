@@ -1,6 +1,6 @@
 import { Flash, Shell } from "@/components/Shell";
 import type { SP } from "@/lib/flash";
-import { fmtDate } from "@/lib/format";
+import { fmtDate , todayLocal } from "@/lib/format";
 import { millCtx } from "@/lib/mill";
 import { supabaseServer } from "@/lib/supabase/server";
 import { addMachine, reportFault } from "../actions";
@@ -16,7 +16,7 @@ export default async function MachinesPage({ searchParams }: { searchParams: SP 
   const canPlan = ["owner", "storekeeper", "production_operator"].includes(me.role);
   const canReport = me.role !== "accountant";
   const sb = await supabaseServer();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayLocal();
   const [{ data: machines }, { data: faults }, { data: orders }] = await Promise.all([
     sb.from("machine_status").select("*").eq("branch_id", me.branch.id).eq("is_active", true).order("code"),
     sb.from("fault_reports").select("id, number, machine_id, description, severity, status, stops_machine, reported_at")
@@ -26,7 +26,7 @@ export default async function MachinesPage({ searchParams }: { searchParams: SP 
   const ms = machines ?? [];
   const name = new Map(ms.map((m) => [m.id, `${m.code} ${m.name}`]));
   const count = (st: string) => ms.filter((m) => m.status === st).length;
-  const serviceDue = ms.filter((m) => m.next_service_on && m.next_service_on <= new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10));
+  const serviceDue = ms.filter((m) => m.next_service_on && m.next_service_on <= todayLocal(new Date(Date.now() + 7 * 864e5)));
   return (
     <Shell ctx={c} title="Machines" back="/">
       <Flash sp={sp} />

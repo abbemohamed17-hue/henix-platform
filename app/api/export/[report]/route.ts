@@ -1,3 +1,4 @@
+import { isoDateOr, todayLocal } from "@/lib/format";
 import ExcelJS from "exceljs";
 import { getReport, REPORTS, type ReportId } from "@/lib/reports";
 import { getMe, getT } from "@/lib/session";
@@ -10,9 +11,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ report: 
   const { report } = await params;
   if (!(REPORTS as readonly string[]).includes(report)) return new Response("Not found", { status: 404 });
   const u = new URL(req.url);
-  const today = new Date().toISOString().slice(0, 10);
-  const from = u.searchParams.get("from") || today.slice(0, 8) + "01";
-  const to = u.searchParams.get("to") || today;
+  const today = todayLocal();
+  const from = isoDateOr(u.searchParams.get("from"), today.slice(0, 8) + "01");
+  const to = isoDateOr(u.searchParams.get("to"), today);
   const t = await getT();
   const rep = await getReport(report as ReportId, me.branch.id, me.branch.currency, from, to, t);
 

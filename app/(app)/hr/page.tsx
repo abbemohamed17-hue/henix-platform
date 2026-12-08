@@ -1,7 +1,8 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Flash, Shell } from "@/components/Shell";
 import type { SP } from "@/lib/flash";
-import { fmtDate } from "@/lib/format";
+import { fmtDate , todayLocal } from "@/lib/format";
 import { ctx } from "@/lib/session";
 import { supabaseServer } from "@/lib/supabase/server";
 import { addLeaveType, checkIn, checkOut, decideLeave } from "./actions";
@@ -15,7 +16,7 @@ export default async function HrPage({ searchParams }: { searchParams: SP }) {
   const { me } = c;
   const sp = await searchParams;
   const sb = await supabaseServer();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayLocal();
   const [{ data: staff }, { data: pending }, { data: onLeave }, { data: att }, { data: types }, { data: shifts }] = await Promise.all([
     sb.from("staff").select("id, staff_no, full_name, title").eq("branch_id", me.branch.id).eq("is_active", true).order("staff_no"),
     sb.from("leave_requests").select("id, staff_id, from_date, to_date, days, reason, leave_types(name)").eq("branch_id", me.branch.id).eq("status", "requested").order("from_date"),
@@ -39,9 +40,9 @@ export default async function HrPage({ searchParams }: { searchParams: SP }) {
         <div className="kpi"><small>Leave to decide</small><b>{pending?.length ?? 0}</b></div>
       </div>
       <div className="row">
-        <a className="btn secondary" href="/hr/shifts">Shift plan</a>
-        <a className="btn secondary" href="/hr/pay">Pay</a>
-        <a className="btn secondary" href="/staff">Staff register</a>
+        <Link className="btn secondary" href="/hr/shifts">Shift plan</Link>
+        <Link className="btn secondary" href="/hr/pay">Pay</Link>
+        <Link className="btn secondary" href="/staff">Staff register</Link>
       </div>
 
       <h2>Leave to decide</h2>

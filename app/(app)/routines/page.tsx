@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Flash, Shell } from "@/components/Shell";
 import { one, type SP } from "@/lib/flash";
 import { DEPARTMENTS, deptLabel } from "@/lib/log-departments";
@@ -48,7 +49,7 @@ export default async function RoutinesPage({ searchParams }: { searchParams: SP 
 
       {depts.length > 1 && (
         <div className="shop-chips" style={{ marginBottom: 12 }}>
-          <a className={`chip ${dept === "all" ? "on" : ""}`} href="/routines">All</a>
+          <Link className={`chip ${dept === "all" ? "on" : ""}`} href="/routines">All</Link>
           {depts.map((d) => {
             const n = all.filter((x) => x.department === d);
             const ok = n.filter((x) => doneMap.has(x.id)).length;

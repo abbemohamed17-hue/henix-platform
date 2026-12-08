@@ -1,3 +1,6 @@
+import { SubmitButton } from "@/components/SubmitButton";
+import { RequestKey } from "@/components/RequestKey";
+import { todayLocal } from "@/lib/format";
 import { recordPayment } from "@/app/(app)/orders/actions";
 import type { T } from "@/lib/i18n";
 import { formatMinor } from "@/lib/money";
@@ -11,6 +14,7 @@ export function PaymentForm({ t, customerId, invoices, backTo, currency, preset 
   const first = open.find((i) => i.invoice_id === preset) ?? open[0];
   return (
     <form action={recordPayment}>
+      <RequestKey />
       <input type="hidden" name="customer_id" value={customerId} />
       <input type="hidden" name="back" value={backTo} />
       <div className="form-grid">
@@ -28,9 +32,9 @@ export function PaymentForm({ t, customerId, invoices, backTo, currency, preset 
             <option value="bank">{t("method.bank")}</option>
           </select></div>
         <div className="field"><label>{t("money.reference")}</label><input name="reference" /></div>
-        <div className="field"><label>{t("common.date")}</label><input type="date" name="paid_on" defaultValue={new Date().toISOString().slice(0, 10)} /></div>
+        <div className="field"><label>{t("common.date")}</label><input type="date" name="paid_on" defaultValue={todayLocal()} /></div>
       </div>
-      <button className="btn accent" type="submit">{t("money.add_payment")}</button>
+      <SubmitButton className="btn accent">{t("money.add_payment")}</SubmitButton>
     </form>
   );
 }

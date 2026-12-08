@@ -1,3 +1,4 @@
+import { appUrl } from "@/lib/format";
 import { Flash, Shell } from "@/components/Shell";
 import { one, type SP } from "@/lib/flash";
 import { ctx } from "@/lib/session";
@@ -24,7 +25,7 @@ export default async function UsersPage({ searchParams }: { searchParams: SP }) 
       <Flash sp={sp} />
       {token && (
         <div className="card">
-          <p className="small" style={{ wordBreak: "break-all" }}>{process.env.NEXT_PUBLIC_APP_URL}/invite/{token}</p>
+          <p className="small" style={{ wordBreak: "break-all" }}>{appUrl()}/invite/{token}</p>
         </div>
       )}
       <div className="card table-wrap">

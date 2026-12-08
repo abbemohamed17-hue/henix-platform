@@ -1,8 +1,10 @@
+import { SubmitButton } from "@/components/SubmitButton";
+import { RequestKey } from "@/components/RequestKey";
 import { notFound } from "next/navigation";
 import { Flash, Money, Shell } from "@/components/Shell";
 import { WaSend } from "@/components/WaSend";
 import type { SP } from "@/lib/flash";
-import { fmtDate } from "@/lib/format";
+import { fmtDate , todayLocal } from "@/lib/format";
 import { formatMinor } from "@/lib/money";
 import { kg, label, millCtx } from "@/lib/mill";
 import { signLink } from "@/lib/sign";
@@ -84,7 +86,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
                 <input type="hidden" name="supplier_id" value={id} />
                 <div className="field"><label>Material</label><select name="material_id">{(materials ?? []).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></div>
                 <div className="field"><label>Price per kg ({me.branch.currency})</label><input name="price" inputMode="decimal" required /></div>
-                <button className="btn secondary" type="submit" style={{ alignSelf: "flex-end" }}>Save price</button>
+                <SubmitButton className="btn secondary" style={{ alignSelf: "flex-end" }}>Save price</SubmitButton>
               </form>
             )}
           </div>
@@ -95,14 +97,15 @@ export default async function SupplierPage({ params, searchParams }: { params: P
         <div className="card">
           <h2>Record a payment</h2>
           <form action={paySupplier}>
+            <RequestKey />
             <input type="hidden" name="supplier_id" value={id} />
             <div className="form-grid">
               <div className="field"><label>Amount ({me.branch.currency})</label><input name="amount" inputMode="decimal" required /></div>
               <div className="field"><label>Method</label><select name="method"><option value="mobile_money">M-Pesa / mobile money</option><option value="bank">Bank</option><option value="cash">Cash</option></select></div>
               <div className="field"><label>Reference</label><input name="reference" placeholder="M-Pesa code" /></div>
-              <div className="field"><label>Date</label><input type="date" name="paid_on" defaultValue={new Date().toISOString().slice(0, 10)} /></div>
+              <div className="field"><label>Date</label><input type="date" name="paid_on" defaultValue={todayLocal()} /></div>
             </div>
-            <button className="btn" type="submit">Save payment</button>
+            <SubmitButton className="btn">Save payment</SubmitButton>
           </form>
         </div>
       )}

@@ -11,7 +11,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
   const sb = await supabaseServer();
   const { data: r } = await sb.from("receipts").select("*, branches!receipts_branch_id_fkey(name)").eq("id", id).maybeSingle();
   if (!r) return new Response("Not found", { status: 404 });
-  const { data: lines } = await sb.from("receipt_lines").select("*, products(name), finished_lots(lot_no)").eq("receipt_id", id).order("created_at");
+  const { data: lines } = await sb.from("receipt_lines").select("*, products(name), finished_lots!receipt_lines_finished_lot_id_fkey(lot_no)").eq("receipt_id", id).order("created_at");
   const bytes = await renderDoc({
     title: "Receipt note", number: r.number, branch: r.branches?.name ?? "",
     meta: [["Received on", fmtDate(r.received_on)], ["From", r.from_location ?? ""], ["Truck", r.truck_plate ?? ""],

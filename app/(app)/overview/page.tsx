@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Money, Shell } from "@/components/Shell";
 import { ProductArt } from "@/components/ProductArt";
-import { fmtDateTime, pname } from "@/lib/format";
+import { fmtDateTime, pname , todayLocal } from "@/lib/format";
 import { ctx } from "@/lib/session";
 import { supabaseServer } from "@/lib/supabase/server";
 
@@ -11,7 +11,7 @@ const sum = (rows: Day[], k: keyof Day) => rows.reduce((a, r) => a + Number(r[k]
 export default async function Overview() {
   const c = await ctx({ roles: ["owner"] });
   const { t, me } = c;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayLocal();
   const monthStart = today.slice(0, 8) + "01";
   const sb = await supabaseServer();
   const b = me.branch.id;

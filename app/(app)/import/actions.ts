@@ -1,4 +1,5 @@
 "use server";
+import { todayLocal } from "@/lib/format";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { back } from "@/lib/flash";
@@ -19,16 +20,17 @@ export async function uploadSheet(f: FormData) {
   const file = f.get("file");
   if (!(file instanceof File) || file.size === 0) back("/import", "err", t("import.bad_file", { what: "file" }));
   if (file.size > 5 * 1024 * 1024) back("/import", "err", t("import.bad_file", { what: "< 5 MB" }));
+  if (!/\.xlsx$/i.test(file.name)) back("/import", "err", t("import.bad_file", { what: ".xlsx" }));
   const buf = Buffer.from(await file.arrayBuffer());
   const parsed = await parseLoadingSheet(buf, await products(), me.branch.currency);
-  if (parsed.headerError) back("/import", "err", t("import.bad_file", { what: parsed.headerError.replace("missing_column:", "") }));
+  if (parsed.headerError) back("/import", "err", t("import.bad_file", { what: parsed.headerError === "too_many_rows" ? "at most 500 rows" : parsed.headerError.replace("missing_column:", "") }));
 
   const hash = fileHash(buf);
   const sb = await supabaseServer();
   const { data: dup } = await sb.rpc("import_duplicate_of", { p_branch: me.branch.id, p_hash: hash });
 
   // keep the original file (private bucket, server-side only)
-  const path = `${me.branch.code}/${new Date().toISOString().slice(0, 10)}/${hash.slice(0, 16)}-${file.name.replace(/[^\w.-]/g, "_")}`;
+  const path = `${me.branch.code}/${todayLocal()}/${hash.slice(0, 16)}-${file.name.replace(/[^\w.-]/g, "_")}`;
   let storagePath: string | null = path;
   const up = await supabaseAdmin().storage.from("imports").upload(path, buf, {
     contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", upsert: true,
@@ -44,11 +46,11 @@ export async function uploadSheet(f: FormData) {
 }
 
 async function updateRows(id: string, change: (rows: ImportRow[]) => ImportRow[]) {
-  const { t } = await ctx({ roles: ["owner", "storekeeper"] });
+  const { t, me } = await ctx({ roles: ["owner", "storekeeper"] });
   const sb = await supabaseServer();
   const { data: b } = await sb.from("import_batches").select("rows, status").eq("id", id).single();
   if (!b || b.status !== "parsed") back(`/import/${id}`, "err", t("err.not_allowed"));
-  const rows = validateRows(change(b.rows as ImportRow[]), await products());
+  const rows = validateRows(change(b.rows as ImportRow[]), await products(), me.branch.currency);
   const { error } = await sb.from("import_batches").update({ rows, error_count: blockingRows(rows).length }).eq("id", id);
   if (error) back(`/import/${id}`, "err", dbError(t, error.message));
   revalidatePath(`/import/${id}`);
