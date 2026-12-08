@@ -2,7 +2,8 @@
 update public.branches set name = 'Nairobi' where code = 'NGO' and name = 'Ngong';
 update public.branches set shop_title = replace(shop_title, 'Ngong', 'Nairobi') where code = 'NGO' and shop_title like '%Ngong%';
 alter table public.receipts alter column from_location set default 'Nairobi';
-update public.receipts set from_location = 'Nairobi' where from_location = 'Ngong';
+-- Posted receipts are locked records and keep the name they were posted with.
+update public.receipts set from_location = 'Nairobi' where from_location = 'Ngong' and status <> 'posted';
 
 -- Imported loading sheets come from Nairobi.
 create or replace function public.create_receipt_from_import(p_batch uuid) returns uuid
