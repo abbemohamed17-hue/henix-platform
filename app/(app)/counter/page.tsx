@@ -1,3 +1,4 @@
+import { SharePdf } from "@/components/SharePdf";
 import { WaSend } from "@/components/WaSend";
 import Link from "next/link";
 import { Flash, Money, Shell } from "@/components/Shell";
@@ -32,6 +33,8 @@ export default async function CounterPage({ searchParams }: { searchParams: SP }
               <Link className="btn accent" href="/counter">{t("counter.new_sale")}</Link>
             </div>
             <h2 style={{ marginTop: 16 }}>Send receipt to the customer</h2>
+            <SharePdf url={`/api/pdf/receipt/${inv.invoice_id}`} filename={inv.number} label="Send receipt PDF (WhatsApp)" />
+            <p className="small muted" style={{ marginTop: 12 }}>Or send a link as a message:</p>
             <WaSend phone={cust?.is_walk_in ? null : cust?.phone}
               text={t("receiptpdf.message", { branch: me.branch.name, number: inv.number, total: formatMinor(inv.total_minor, inv.currency), url: signDoc("receipt", inv.invoice_id) })} />
           </div>

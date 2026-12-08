@@ -1,3 +1,4 @@
+import { SharePdf } from "@/components/SharePdf";
 import { WaSend } from "@/components/WaSend";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -100,7 +101,9 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
           </div>
           {inv && sell && (
             <div style={{ marginTop: 12 }}>
-              <WaSend label="Send invoice on WhatsApp" phone={o.customers?.phone}
+              <SharePdf url={`/api/pdf/invoice/${inv.invoice_id}`} filename={inv.number} label="Send invoice PDF (WhatsApp)" />
+              <p className="small muted" style={{ marginTop: 12 }}>Or send a link as a message:</p>
+              <WaSend label="Send invoice link on WhatsApp" phone={o.customers?.phone}
                 text={invoiceText(t, branchName, { id: inv.invoice_id, number: inv.number, total_minor: inv.total_minor, currency: inv.currency }, o.number)} />
             </div>
           )}

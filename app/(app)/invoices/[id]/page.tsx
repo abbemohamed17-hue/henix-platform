@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PrintButton } from "@/components/PrintButton";
 import { Flash, HENIX_LOGO, Shell } from "@/components/Shell";
+import { SharePdf } from "@/components/SharePdf";
 import { WaSend } from "@/components/WaSend";
 import { one, type SP } from "@/lib/flash";
 import { fmtDate } from "@/lib/format";
@@ -82,6 +83,8 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
       {write && !isVoid && (
         <div className="card no-print">
           <h2>Send to the customer</h2>
+          <SharePdf url={`/api/pdf/${pdfKind}/${id}`} filename={st.number} label={`Send ${isReceipt ? "receipt" : "invoice"} PDF (WhatsApp)`} />
+          <p className="small muted" style={{ marginTop: 12 }}>Or send a link as a message:</p>
           <WaSend phone={i?.customers?.phone}
             text={invoiceText(c.t, i?.branches?.name ?? "", { id, number: st.number, total_minor: st.total_minor, currency: cur }, i?.orders?.number ?? "")} />
         </div>
