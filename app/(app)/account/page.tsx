@@ -3,7 +3,7 @@ import type { SP } from "@/lib/flash";
 import { googleEnabled } from "@/lib/google";
 import { ctx } from "@/lib/session";
 import { supabaseServer } from "@/lib/supabase/server";
-import { changePassword, connectGoogle, disconnectGoogle } from "./actions";
+import { changePassword, connectGoogle, disconnectGoogle, saveMyDetails } from "./actions";
 
 // "My account": how this person logs in. Open to every role.
 export default async function AccountPage({ searchParams }: { searchParams: SP }) {
@@ -13,9 +13,21 @@ export default async function AccountPage({ searchParams }: { searchParams: SP }
   const { data } = await sb.auth.getUserIdentities();
   const google = (data?.identities ?? []).find((i) => i.provider === "google");
   const googleEmail = (google?.identity_data?.email as string | undefined) ?? null;
+  const { data: staff } = c.me.staff_id
+    ? await sb.from("staff").select("title, staff_no").eq("id", c.me.staff_id).maybeSingle()
+    : { data: null };
   return (
     <Shell ctx={c} title="My account" back="/">
       <Flash sp={sp} />
+      <div className="card">
+        <h2>Name and job title</h2>
+        <form action={saveMyDetails} className="grid2">
+          <div className="field"><label htmlFor="fn">Your name</label><input id="fn" name="full_name" defaultValue={c.me.full_name} required maxLength={120} /></div>
+          <div className="field"><label htmlFor="ti">Job title</label><input id="ti" name="title" defaultValue={staff?.title ?? ""} maxLength={120} placeholder="e.g. Production manager" /></div>
+          <button className="btn" type="submit">Save</button>
+        </form>
+        <p className="muted small">Role: {c.t(`role.${c.me.role}` as never)}{staff?.staff_no ? ` · Staff no. ${staff.staff_no}` : ""}. Only the owner changes roles.</p>
+      </div>
       <div className="card">
         <h2>Phone number and password</h2>
         <p className="muted">This is your main way in. It always keeps working.</p>
