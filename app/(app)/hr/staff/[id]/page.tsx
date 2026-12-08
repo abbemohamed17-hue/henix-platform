@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Flash, Money, Shell } from "@/components/Shell";
 import type { SP } from "@/lib/flash";
@@ -67,7 +68,7 @@ export default async function HrStaffPage({ params, searchParams }: { params: Pr
       <h2>Payslips</h2>
       <div className="card"><ul className="plain">{(pay ?? []).map((p) => (
         <li key={p.id}><a href={`/api/payslip/${p.id}`} target="_blank">{p.number}</a> · {fmtDate(p.period_from)} – {fmtDate(p.period_to)} · net <Money minor={p.net_minor} currency={p.currency} /></li>
-      ))}</ul>{!pay?.length && <p className="muted">No pay recorded. Record pay on the <a href="/hr/pay">Pay</a> screen.</p>}</div>
+      ))}</ul>{!pay?.length && <p className="muted">No pay recorded. Record pay on the <Link href="/hr/pay">Pay</Link> screen.</p>}</div>
 
       <h2>Documents</h2>
       <div className="card">

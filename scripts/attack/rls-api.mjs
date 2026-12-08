@@ -106,3 +106,7 @@ for (const [who, tok] of [["anon", null], ["clerk", actors.clerk]]) {
 }
 console.log(JSON.stringify({ attempts: log.length, blocked: log.filter((l) => l.blocked).length, findings, log }, null, 1));
 await db.end();
+// by design (docs/02-roles-and-access.md): every signed-in role may read other branches' list prices
+const ACCEPTED = /^read (product_prices|product_branch_settings|current_prices)\b/;
+const unexpected = findings.filter((f) => !ACCEPTED.test(f.what));
+if (unexpected.length) { console.error("NOT BLOCKED:", JSON.stringify(unexpected, null, 1)); process.exit(1); }

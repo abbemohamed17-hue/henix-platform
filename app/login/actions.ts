@@ -14,9 +14,10 @@ export async function login(formData: FormData) {
   const email = loginEmail(String(formData.get("id") ?? "").slice(0, 120));
   // slow down password guessing: per phone/email and per network address
   const admin = supabaseAdmin();
+  const ip = await clientIp();
   const [{ data: okId }, { data: okIp }] = await Promise.all([
     admin.rpc("rate_limit_hit", { p_key: `login-id:${email}`, p_max: 8, p_window_seconds: 900 }),
-    admin.rpc("rate_limit_hit", { p_key: `login-ip:${await clientIp()}`, p_max: 30, p_window_seconds: 900 }),
+    admin.rpc("rate_limit_hit", { p_key: `login-ip:${ip}`, p_max: 30, p_window_seconds: 900 }),
   ]);
   if (!okId || !okIp) back("/login", "err", "Too many tries. Wait 15 minutes and try again, or ask the owner to reset your password.");
   const sb = await supabaseServer();

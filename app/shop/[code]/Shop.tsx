@@ -21,6 +21,7 @@ export function Shop({ code, branch, products, refCode, whatsapp, texts = {} }: 
   const [how, setHow] = useState<"delivery" | "pickup">("delivery");
   const [state, action, pending] = useActionState<ShopState, FormData>(placeShopOrder, {});
 
+  // oxlint-disable-next-line react/set-state-in-effect -- localStorage exists only after hydration
   useEffect(() => { try { setBasket(JSON.parse(localStorage.getItem(key) ?? "{}")); } catch { /* new basket */ } }, [key]);
   useEffect(() => { localStorage.setItem(key, JSON.stringify(basket)); }, [key, basket]);
 

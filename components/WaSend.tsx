@@ -8,6 +8,7 @@ export function WaSend({ text, phone, label = "Send on WhatsApp" }: { text: stri
   const digits = waDigits(num);
   const href = `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
   const [canShare, setCanShare] = useState(false);
+  // oxlint-disable-next-line react/set-state-in-effect -- navigator exists only after hydration
   useEffect(() => setCanShare("share" in navigator), []);
   return (
     <div className="wa-send">

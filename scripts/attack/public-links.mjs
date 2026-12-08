@@ -80,3 +80,4 @@ rec("no order was created on expired, revoked or flooded links", c === 0, `${c} 
 console.log(JSON.stringify({ tried: results.length, blocked: results.filter((r) => r.blocked).length }));
 (await import("node:fs")).writeFileSync("/tmp/attack-public.json", JSON.stringify(results, null, 1));
 await db.end();
+if (results.some((r) => !r.blocked)) process.exit(1);

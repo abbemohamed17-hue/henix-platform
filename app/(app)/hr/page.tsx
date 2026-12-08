@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Flash, Shell } from "@/components/Shell";
 import type { SP } from "@/lib/flash";
@@ -39,9 +40,9 @@ export default async function HrPage({ searchParams }: { searchParams: SP }) {
         <div className="kpi"><small>Leave to decide</small><b>{pending?.length ?? 0}</b></div>
       </div>
       <div className="row">
-        <a className="btn secondary" href="/hr/shifts">Shift plan</a>
-        <a className="btn secondary" href="/hr/pay">Pay</a>
-        <a className="btn secondary" href="/staff">Staff register</a>
+        <Link className="btn secondary" href="/hr/shifts">Shift plan</Link>
+        <Link className="btn secondary" href="/hr/pay">Pay</Link>
+        <Link className="btn secondary" href="/staff">Staff register</Link>
       </div>
 
       <h2>Leave to decide</h2>

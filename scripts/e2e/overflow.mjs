@@ -7,6 +7,6 @@ const sf=`/tmp/e2e-state-${who}.json`; if (fs.existsSync(sf)) await ctx.addCooki
 await p.goto("http://localhost:3000/"); if (p.url().includes("/login")) { await p.fill('input[name="id"]', users[who].email); await p.fill('input[name="password"]', users[who].password);
 await Promise.all([p.waitForURL(u=>!u.pathname.startsWith("/login")), p.click('button[type="submit"]')]); await ctx.storageState({path:sf}); }
 for (const path of paths) { await p.goto("http://localhost:3000"+path); await p.waitForLoadState("networkidle").catch(()=>{});
- const r = await p.evaluate(()=>{const W=innerWidth;const out=[];for(const e of document.querySelectorAll("body *")){const b=e.getBoundingClientRect();if(b.right>W+2&&b.width>0){const s=getComputedStyle(e.parentElement);if(e.parentElement&&e.parentElement.getBoundingClientRect().right<=W+2)out.push(e.tagName+"."+[...e.classList].join(".")+" w="+Math.round(b.width)+" right="+Math.round(b.right)+" txt="+(e.innerText||"").slice(0,40).replace(/\n/g," "))}}return out.slice(0,6)});
+ const r = await p.evaluate(()=>{const W=innerWidth;const out=[];for(const e of document.querySelectorAll("body *")){const b=e.getBoundingClientRect();if(b.right>W+2&&b.width>0){if(e.parentElement&&e.parentElement.getBoundingClientRect().right<=W+2)out.push(e.tagName+"."+[...e.classList].join(".")+" w="+Math.round(b.width)+" right="+Math.round(b.right)+" txt="+(e.innerText||"").slice(0,40).replace(/\n/g," "))}}return out.slice(0,6)});
  console.log(path, r); }
 await b.close();

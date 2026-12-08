@@ -20,7 +20,7 @@ export default async function ImportPage({ searchParams }: { searchParams: SP })
         <p className="eyebrow">Starting with the system?</p>
         <h2>Bring in the stock you have today</h2>
         <ol className="small" style={{ paddingLeft: 18 }}>
-          <li><a href="/import/template?opening=1"><b>Download the opening stock sheet</b></a>: every product is already listed.</li>
+          <li>{/* oxlint-disable-next-line nextjs/no-html-link-for-pages -- a file download, not a page */}<a href="/import/template?opening=1"><b>Download the opening stock sheet</b></a>: every product is already listed.</li>
           <li>Type the bags you have now and the cost per bag. Leave products you do not have empty.</li>
           <li>Upload it below, check the preview and press Post. Your stock starts from there.</li>
         </ol>
@@ -34,7 +34,9 @@ export default async function ImportPage({ searchParams }: { searchParams: SP })
           </div>
           <button className="btn" type="submit">{t("import.upload")}</button>
         </form>
+        {/* oxlint-disable-next-line nextjs/no-html-link-for-pages -- file downloads, not pages */}
         <p><a href="/import/template">{t("import.template")}</a>
+          {/* oxlint-disable-next-line nextjs/no-html-link-for-pages -- a file download */}
           {demoEnabled() && <> · <a href="/import/template?sample=1">Demo: download a filled-in loading sheet to upload</a></>}</p>
       </div>
       <div className="card table-wrap">

@@ -8,6 +8,7 @@ const TZ = "Africa/Nairobi";
 export function BoardClock() {
   const [now, setNow] = useState<Date | null>(null);
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- the clock starts after hydration to avoid a server/client time mismatch
     setNow(new Date());
     const t = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(t);

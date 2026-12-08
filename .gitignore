@@ -17,3 +17,4 @@ coverage/
 supabase/.temp/
 test-results/
 playwright-report/
+.env.e2e

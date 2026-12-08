@@ -15,6 +15,7 @@ export default function Error({ error, reset }: { error: Error & { digest?: stri
         {error.digest && <p className="small muted">Error code for support: {error.digest}</p>}
         <div className="row" style={{ gap: 8 }}>
           <button className="btn accent" onClick={() => reset()}>Try again</button>
+          {/* oxlint-disable-next-line nextjs/no-html-link-for-pages -- a full reload is the point after an error */}
           <a className="btn secondary" href="/">Go to start</a>
         </div>
       </div>
