@@ -49,3 +49,15 @@ export async function changePassword(formData: FormData) {
   if (error) back("/account", "err", "Could not change the password. Try another one.");
   back("/account", "ok", "Password changed. Use the new one next time you log in.");
 }
+
+/** Change your own name and job title. Role and branch stay with the owner. */
+export async function saveMyDetails(formData: FormData) {
+  await requireMe();
+  const sb = await supabaseServer();
+  const { error } = await sb.rpc("update_my_details", {
+    p_full_name: String(formData.get("full_name") ?? ""),
+    p_title: String(formData.get("title") ?? ""),
+  });
+  if (error) back("/account", "err", /name required/.test(error.message) ? "Type your name." : "Could not save. Try again.");
+  back("/account", "ok", "Saved.");
+}

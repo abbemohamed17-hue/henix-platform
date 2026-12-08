@@ -118,7 +118,7 @@ export const en = {
   "menu.count": "Stock count",
   "menu.customers": "Customers",
   "menu.orders": "Orders",
-  "menu.counter": "Counter sale",
+  "menu.counter": "Sell",
   "menu.links": "Order links",
   "menu.shop": "Web shop",
   "menu.money": "Money",
@@ -235,7 +235,7 @@ export const en = {
   "status.cancelled": "Cancelled",
   "channel.link": "Order link",
   "channel.whatsapp": "WhatsApp / phone",
-  "channel.counter": "Counter",
+  "channel.counter": "Sell",
 
   "dispatch.title": "Dispatch",
   "dispatch.proposed": "Oldest lots are proposed first",
@@ -254,7 +254,7 @@ export const en = {
   "invoice.message": "Henix {branch}: invoice {number} for order {order}. Total {total}. Download: {url}",
   "receiptpdf.message": "Henix {branch}: thank you. Receipt {number}, total {total}. Download: {url}",
 
-  "counter.title": "Counter sale",
+  "counter.title": "Sell",
   "counter.basket": "Basket",
   "counter.empty": "Tap a product to add bags.",
   "counter.customer": "Customer",

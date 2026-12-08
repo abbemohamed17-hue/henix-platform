@@ -75,7 +75,7 @@ export const GROUPS = ["Sell", "Stock", "Mill", "Ops", "Money", "People", "Admin
 type Meta = { group: (typeof GROUPS)[number]; icon: string; desc: string };
 export const META: Record<string, Meta> = {
   "/overview": { group: "Money", icon: "chart", desc: "Sales, money in and best sellers on one screen" },
-  "/counter": { group: "Sell", icon: "receipt", desc: "Sell at the counter, print the receipt at once" },
+  "/counter": { group: "Sell", icon: "receipt", desc: "Sell and print the receipt at once" },
   "/orders": { group: "Sell", icon: "package", desc: "Every order from link, WhatsApp, web shop and counter" },
   "/webshop": { group: "Sell", icon: "cart", desc: "Your shop link, QR code and A4 poster" },
   "/links": { group: "Sell", icon: "link", desc: "Private order links customers open on WhatsApp" },

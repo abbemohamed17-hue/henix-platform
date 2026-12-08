@@ -58,8 +58,8 @@ export const MILL_DEPTS: Dept[] = [
   {
     key: "office", name: "Office & sales", icon: "office", color: "#4A5A4C",
     does: "Sells feed in Kenya, collects the money and keeps the papers in order.",
-    jobs: ["Counter sales and orders", "Invoices and payments", "Cash and M-Pesa matched daily", "Supplier payments"],
-    links: [["/counter", "Counter sale"], ["/orders", "Orders"], ["/money?tab=invoices", "Invoices"], ["/routines?dept=office", "Daily checks"], ["/log?dept=office", "Logbook"]],
+    jobs: ["Sales and orders", "Invoices and payments", "Cash and M-Pesa matched daily", "Supplier payments"],
+    links: [["/counter", "Sell"], ["/orders", "Orders"], ["/money?tab=invoices", "Invoices"], ["/routines?dept=office", "Daily checks"], ["/log?dept=office", "Logbook"]],
   },
 ];
 

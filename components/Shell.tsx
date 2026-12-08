@@ -54,7 +54,7 @@ export async function Shell({ ctx, title, children, back, hideTitle }: {
   const brand = <Link href="/" className="side-logo"><span className="side-mark"><Logo /></span><span><b>Henix</b><small className="side-branch-name">{branchShort(me.branch)}</small><small>{branchRole(me.branch)}</small></span></Link>;
   const switchList = me.branches.map((b) => ({ id: b.id, title: branchTitle(b), short: branchShort(b), kind: b.kind }));
   const newItems = [
-    ["/counter", "🧾", "New sale at the counter"], ["/orders/new", "📦", "New order"], ["/service", "🚨", "Report a problem"],
+    ["/counter", "🧾", "New sale"], ["/orders/new", "📦", "New order"], ["/service", "🚨", "Report a problem"],
     ["/log#write", "📓", "Write in the logbook"], ["/mill/intake", "⚖️", "Record a delivery"], ["/waste", "🗑️", "Register waste"],
   ].filter(([h]) => h.startsWith("/orders/new") ? items.some((m) => m.href === "/orders") : items.some((m) => m.href === h.split("#")[0]));
   const footer = (

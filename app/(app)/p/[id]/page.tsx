@@ -61,7 +61,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
             <button className="btn wa block" type="submit">{share ? "Make a new link" : "Make order link"}</button>
           </form>
           <div className="row" style={{ marginTop: 10 }}>
-            <Link className="btn secondary" href="/counter">Sell at the counter</Link>
+            <Link className="btn secondary" href="/counter">Sell</Link>
             <Link className="btn secondary" href="/orders/new">New order</Link>
           </div>
         </div>

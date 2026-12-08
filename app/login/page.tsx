@@ -11,7 +11,7 @@ const CHAIN: [string, string, string][] = [
   ["scale", "Raw material in", "Weighed and accepted at the gate"],
   ["factory", "Feed made", "Recipes, batches and lot numbers"],
   ["truck", "Trucks out", "Loading sheet made for you"],
-  ["store", "Sold", "Counter, WhatsApp link and web shop"],
+  ["store", "Sold", "Sell, WhatsApp link and web shop"],
   ["cash", "Money in", "Invoices, payments, what is owed"],
 ];
 const FOR: [string, string, string][] = [
