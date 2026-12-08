@@ -215,3 +215,49 @@ describe("quality pass: history and privileges", () => {
       expect(await errorOf(c, "select accept_invite($1, $2, '+252611111111', null)", [tok, uid])).toMatch(/expired/);
     }));
 });
+
+describe("quality pass: double tap", () => {
+  it("the same request key creates one counter sale, one payment, one order", () =>
+    inTx(async (c) => {
+      const w = await makeWorld(c);
+      await receive(c, w, [{ product: w.dairy, bags: 20 }]);
+      await as(c, w.clerk.id);
+      const count = async (t: string) => Number((await one<{ n: number }>(c, `select count(*) n from ${t}`)).n);
+      const key = crypto.randomUUID();
+      const sale = "select post_counter_sale($1, $2::jsonb, null, 'cash', null, $3) r";
+      const r1 = (await one<{ r: { order_id: string } }>(c, sale, [w.mog, lines([w.dairy, 2]), key])).r;
+      const before = [await count("orders"), await count("customer_payments"), await count("stock_moves")];
+      const r2 = (await one<{ r: { order_id: string } }>(c, sale, [w.mog, lines([w.dairy, 2]), key])).r;
+      expect(r2.order_id).toBe(r1.order_id);
+      expect([await count("orders"), await count("customer_payments"), await count("stock_moves")]).toEqual(before);
+
+      const { cust, invoice } = await creditSale(c, w, 1);
+      const pk = crypto.randomUUID();
+      const pay = "select record_payment($1, 500, 'cash', $2, null, null, $3) id";
+      const p1 = (await one<{ id: string }>(c, pay, [cust, invoice, pk])).id;
+      const p2 = (await one<{ id: string }>(c, pay, [cust, invoice, pk])).id;
+      expect(p2).toBe(p1);
+      expect(Number((await one<{ n: number }>(c, "select count(*) n from customer_payments where invoice_id = $1", [invoice])).n)).toBe(1);
+
+      const ok = crypto.randomUUID();
+      const o1 = (await one<{ id: string }>(c, "select create_order($1, $2, 'whatsapp', $3::jsonb, null, $4) id", [w.mog, cust, lines([w.dairy, 1]), ok])).id;
+      const o2 = (await one<{ id: string }>(c, "select create_order($1, $2, 'whatsapp', $3::jsonb, null, $4) id", [w.mog, cust, lines([w.dairy, 1]), ok])).id;
+      expect(o2).toBe(o1);
+      // another user cannot replay someone else's key
+      await as(c, w.clerk2.id);
+      expect(await errorOf(c, "select create_order($1, $2, 'whatsapp', $3::jsonb, null, $4)", [w.mog, cust, lines([w.dairy, 1]), ok])).toMatch(/reused/);
+      // nobody reads the key table directly
+      expect(await errorOf(c, "select * from request_keys")).toMatch(/permission denied/);
+    }));
+
+  it("an expense with the same request key is stored once", () =>
+    inTx(async (c) => {
+      const w = await makeWorld(c);
+      await as(c, w.owner.id);
+      const k = crypto.randomUUID();
+      const ins = "insert into expenses (branch_id, category, amount_minor, currency, request_id) values ($1, 'fuel', 1000, 'USD', $2) on conflict (request_id) do nothing";
+      await c.query(ins, [w.mog, k]);
+      await c.query(ins, [w.mog, k]);
+      expect(Number((await one<{ n: number }>(c, "select count(*) n from expenses where request_id = $1", [k])).n)).toBe(1);
+    }));
+});
