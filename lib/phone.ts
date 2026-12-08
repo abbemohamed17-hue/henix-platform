@@ -25,3 +25,15 @@ export function waLink(phone: string | null | undefined, text: string): string {
   const digits = waDigits(phone);
   return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
 }
+
+/**
+ * Login ids to try, in order. A local number with a leading 0 is read as Somali (+252) first,
+ * then as Kenyan (+254), so Nairobi staff can type 07.. as well as +2547...
+ */
+export function loginCandidates(input: string): string[] {
+  if (input.includes("@")) return [loginEmail(input)];
+  const d = input.replace(/[^\d+]/g, "");
+  const first = phoneToEmail(input);
+  if (d.startsWith("0") && !d.startsWith("00") && d.length >= 9) return [first, phoneToEmail("+254" + d.slice(1))];
+  return [first];
+}
