@@ -31,3 +31,21 @@ export async function disconnectGoogle() {
   if (error) back("/account", "err", "Could not remove Google. Try again.");
   back("/account", "ok", "Google is no longer connected.");
 }
+
+/** Change your own password. Needs the current one, so a borrowed phone cannot lock you out. */
+export async function changePassword(formData: FormData) {
+  await requireMe();
+  const current = String(formData.get("current") ?? "");
+  const next = String(formData.get("password") ?? "");
+  if (next.length < 8) back("/account", "err", "The new password must be at least 8 characters.");
+  if (next !== formData.get("password2")) back("/account", "err", "The two new passwords are not the same.");
+  const sb = await supabaseServer();
+  const { data } = await sb.auth.getUser();
+  const email = data.user?.email;
+  if (!email) back("/account", "err", "Log in again and try once more.");
+  const { error: wrong } = await sb.auth.signInWithPassword({ email, password: current });
+  if (wrong) back("/account", "err", "Your current password is wrong.");
+  const { error } = await sb.auth.updateUser({ password: next });
+  if (error) back("/account", "err", "Could not change the password. Try another one.");
+  back("/account", "ok", "Password changed. Use the new one next time you log in.");
+}
