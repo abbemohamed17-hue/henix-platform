@@ -10,7 +10,7 @@ import { confirmationText, invoiceText, statusLinkUrl, total } from "@/lib/order
 import { waLink } from "@/lib/phone";
 import { ctx } from "@/lib/session";
 import { supabaseServer } from "@/lib/supabase/server";
-import { cancelOrder, confirmOrder, markDelivered, setLinePrice } from "../actions";
+import { addLine, cancelOrder, confirmOrder, editLine, markDelivered, removeLine } from "../actions";
 
 export default async function OrderPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SP }) {
   const c = await ctx({ roles: ["owner", "sales_clerk", "storekeeper"], perm: "orders" });
@@ -27,6 +27,9 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const sell = ["owner", "sales_clerk"].includes(me.role);
   const { data: seller } = await sb.from("staff_names").select("staff_no, full_name").eq("id", o.sold_by_staff_id).maybeSingle();
   const { data: avail } = await sb.from("stock_available").select("product_id, available_bags").eq("branch_id", o.branch_id);
+  const { data: addable } = sell && ["new", "confirmed"].includes(o.status)
+    ? await sb.from("stock_available").select("product_id, name").eq("branch_id", o.branch_id).order("name")
+    : { data: [] as { product_id: string; name: string }[] };
   const short = o.status === "new" && (lines ?? []).some((l) => (avail?.find((a) => a.product_id === l.product_id)?.available_bags ?? 0) < l.bags);
   const branchName = o.branches?.name ?? me.branch.name;
   const showConfirmWa = sell && ["confirmed", "loaded", "delivered"].includes(o.status);
@@ -59,17 +62,40 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
       </div>
       {sell && (o.status === "new" || o.status === "confirmed") && (
         <details className="card no-print">
-          <summary><b>Give a discount</b> <span className="muted small">(price per bag, before dispatch)</span></summary>
+          <summary><b>Change the order</b> <span className="muted small">(bags, price, add or remove a product)</span></summary>
           {(lines ?? []).map((l) => (
-            <form key={l.id} action={setLinePrice} className="row" style={{ marginTop: 10, alignItems: "flex-end" }}>
-              <input type="hidden" name="order_id" value={id} />
-              <input type="hidden" name="line_id" value={l.id} />
-              <div style={{ flex: 1 }}><label>{pname(l.products, c.locale)} · list <Money minor={l.list_price_minor} currency={l.currency} /></label>
-                <input name="price" inputMode="decimal" defaultValue={(Number(l.unit_price_minor) / 100).toFixed(2)} required /></div>
-              <button className="btn secondary" type="submit">{t("common.save")}</button>
-            </form>
+            <div key={l.id} style={{ marginTop: 12, borderTop: "1px solid var(--line, #e5e7eb)", paddingTop: 10 }}>
+              <div><b>{pname(l.products, c.locale)}</b> <span className="small muted">· list price <Money minor={l.list_price_minor} currency={l.currency} /></span></div>
+              <form action={editLine} className="row" style={{ alignItems: "flex-end", marginTop: 6 }}>
+                <input type="hidden" name="order_id" value={id} />
+                <input type="hidden" name="line_id" value={l.id} />
+                <div style={{ width: 90 }}><label>{t("common.bags")}</label><input name="bags" inputMode="numeric" defaultValue={l.bags} required /></div>
+                <div style={{ width: 120 }}><label>Price per bag</label><input name="price" inputMode="decimal" defaultValue={(Number(l.unit_price_minor) / 100).toFixed(2)} required /></div>
+                <button className="btn secondary" type="submit">{t("common.save")}</button>
+              </form>
+              {(lines ?? []).length > 1 && (
+                <form action={removeLine} style={{ marginTop: 6 }}>
+                  <input type="hidden" name="order_id" value={id} />
+                  <input type="hidden" name="line_id" value={l.id} />
+                  <button className="btn small danger" type="submit">Remove {pname(l.products, c.locale)}</button>
+                </form>
+              )}
+            </div>
           ))}
+          {(addable ?? []).length > 0 && (
+            <form action={addLine} className="row" style={{ alignItems: "flex-end", marginTop: 14, borderTop: "1px solid var(--line, #e5e7eb)", paddingTop: 10 }}>
+              <input type="hidden" name="order_id" value={id} />
+              <div style={{ flex: 1, minWidth: 160 }}><label>Add a product</label>
+                <select name="product_id" required>{(addable ?? []).map((p) => <option key={p.product_id} value={p.product_id}>{p.name}</option>)}</select></div>
+              <div style={{ width: 90 }}><label>{t("common.bags")}</label><input name="bags" inputMode="numeric" defaultValue={1} required /></div>
+              <button className="btn secondary" type="submit">Add</button>
+            </form>
+          )}
+          <p className="small muted" style={{ marginTop: 10 }}>Wrong order altogether? Use the cancel button below.</p>
         </details>
+      )}
+      {sell && inv && !["new", "confirmed", "cancelled"].includes(o.status) && (
+        <p className="small muted no-print">Already sent out. To change the price or cancel the sale, open <Link href={`/invoices/${inv.invoice_id}`}>invoice {inv.number}</Link>.</p>
       )}
       {short && <div className="notice warn">⚠ {t("orders.stock_warning")}</div>}
 

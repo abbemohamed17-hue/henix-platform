@@ -132,3 +132,43 @@ export async function counterSale(f: FormData) {
   revalidatePath("/stock");
   redirect(`/counter?done=${data.order_id}`);
 }
+
+/** Change one line of an order that is not dispatched yet: bags and price per bag in one save. */
+export async function editLine(f: FormData) {
+  const { t } = await ctx({ roles: [...SELL] });
+  const id = String(f.get("order_id"));
+  const line = String(f.get("line_id"));
+  const bags = toBags(String(f.get("bags") ?? ""));
+  const price = toMinor(String(f.get("price") ?? ""));
+  if (bags === null || bags <= 0) back(`/orders/${id}`, "err", "Write the number of bags, 1 or more.");
+  if (price === null) back(`/orders/${id}`, "err", t("err.generic", { what: t("common.price") }));
+  const sb = await supabaseServer();
+  const r1 = await sb.rpc("set_line_bags", { p_line: line, p_bags: bags });
+  if (r1.error) back(`/orders/${id}`, "err", dbError(t, r1.error.message));
+  const r2 = await sb.rpc("set_line_price", { p_line: line, p_price_minor: price });
+  if (r2.error) back(`/orders/${id}`, "err", dbError(t, r2.error.message));
+  revalidatePath(`/orders/${id}`);
+  back(`/orders/${id}`, "ok", t("common.saved"));
+}
+
+export async function removeLine(f: FormData) {
+  const { t } = await ctx({ roles: [...SELL] });
+  const id = String(f.get("order_id"));
+  const sb = await supabaseServer();
+  const { error } = await sb.rpc("remove_order_line", { p_line: String(f.get("line_id")) });
+  if (error) back(`/orders/${id}`, "err", dbError(t, error.message));
+  revalidatePath(`/orders/${id}`);
+  back(`/orders/${id}`, "ok", "Product removed from the order.");
+}
+
+export async function addLine(f: FormData) {
+  const { t } = await ctx({ roles: [...SELL] });
+  const id = String(f.get("order_id"));
+  const bags = toBags(String(f.get("bags") ?? ""));
+  if (bags === null || bags <= 0) back(`/orders/${id}`, "err", "Write the number of bags, 1 or more.");
+  const sb = await supabaseServer();
+  const { error } = await sb.rpc("add_order_line", { p_order: id, p_product: String(f.get("product_id") ?? ""), p_bags: bags });
+  if (error) back(`/orders/${id}`, "err", dbError(t, error.message));
+  revalidatePath(`/orders/${id}`);
+  back(`/orders/${id}`, "ok", "Product added to the order.");
+}

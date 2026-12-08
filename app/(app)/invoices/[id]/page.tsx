@@ -74,7 +74,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
             <div key={a.id}><span>{a.kind === "void" ? "Cancelled" : "Correction"} {a.number}: {a.reason}</span><b>{m(a.amount_minor)}</b></div>))}
           <div className="grand"><span>Total</span><b>{m(st.total_minor)}</b></div>
           {(pays ?? []).map((p: any) => (
-            <div key={p.number}><span>Paid {fmtDate(p.paid_on)} {p.method}{p.reference ? ` ${p.reference}` : ""}</span><b>{m(p.amount_minor)}</b></div>))}
+            <div key={p.number}><span>{Number(p.amount_minor) < 0 ? "Refunded" : "Paid"} {fmtDate(p.paid_on)} {p.method}{p.reference ? ` ${p.reference}` : ""}</span><b>{m(p.amount_minor)}</b></div>))}
           <div><span>Open</span><b>{m(st.open_minor)}</b></div>
         </div>
         <footer className="paper-foot">Henix Feeds · internal document, not a tax invoice</footer>
@@ -92,8 +92,8 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
 
       {write && !isVoid && (
         <div className="card no-print">
-          <h2>Correct the invoice</h2>
-          <p className="small muted">Wrong price or a discount? Write the new total. The invoice keeps its number and shows the correction, so the history stays clear.</p>
+          <h2>Change the price (discount)</h2>
+          <p className="small muted">Wrong price or a discount? Write the new total. If the customer already paid more, the difference is given back as a refund. The invoice keeps its number and shows the change.</p>
           <form action={correctInvoice}>
             <input type="hidden" name="invoice_id" value={id} />
             <div className="field"><label>New total ({cur})</label><input name="new_total" inputMode="decimal" placeholder={(Number(st.total_minor) / 100).toFixed(2)} required /></div>
@@ -105,14 +105,14 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
 
       {write && !isVoid && (
         <div className="card no-print">
-          <h2>Cancel the invoice</h2>
-          <p className="small muted">Use this when the sale should not have happened. The invoice is marked CANCELLED, the money comes off the customer's balance and out of the sales reports. It stays in the history. An invoice with payments cannot be cancelled: correct it instead.</p>
+          <h2>Cancel this sale</h2>
+          <p className="small muted">Use this when the sale was a mistake. The invoice and receipt are marked CANCELLED and leave the sales reports. Money already paid is given back (shown as a refund), and the bags go back in stock. Everything stays in the history.</p>
           <form action={voidInvoice}>
             <input type="hidden" name="invoice_id" value={id} />
             <div className="field"><label>Reason</label><input name="reason" placeholder="For example: wrong customer" required /></div>
             <label className="row" style={{ gap: 8 }}><input type="checkbox" name="return_stock" value="yes" defaultChecked /> Put the bags back in stock</label>
-            <label className="row" style={{ gap: 8, marginTop: 6 }}><input type="checkbox" name="confirm" value="yes" /> Yes, cancel invoice {st.number}</label>
-            <button className="btn danger" type="submit" style={{ marginTop: 10 }}>Cancel invoice</button>
+            <label className="row" style={{ gap: 8, marginTop: 6 }}><input type="checkbox" name="confirm" value="yes" /> Yes, cancel {st.number}</label>
+            <button className="btn danger" type="submit" style={{ marginTop: 10 }}>Cancel sale</button>
           </form>
         </div>
       )}
