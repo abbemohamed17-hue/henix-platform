@@ -4,6 +4,7 @@ import type { Me, Permission, Role } from "./session";
 type Item = { href: string; key: DictKey; roles: Role[]; perm?: Permission; mill?: boolean };
 
 // The home menu. Each role sees its own tiles; the accountant sees the ticked areas only.
+// A sales branch only sells: no mill, maintenance, routines or logbook screens in its menu.
 export const MENU: Item[] = [
   { href: "/overview", key: "menu.overview", roles: ["owner"] },
   { href: "/counter", key: "menu.counter", roles: ["owner", "sales_clerk"] },
@@ -20,9 +21,6 @@ export const MENU: Item[] = [
   { href: "/money?tab=expenses", key: "money.expenses", roles: ["owner", "sales_clerk"], perm: "expenses" },
   { href: "/reports", key: "menu.reports", roles: ["owner"], perm: "reports" },
   { href: "/products", key: "menu.products", roles: ["owner"] },
-  { href: "/service", key: "menu.service", roles: ["owner", "storekeeper", "sales_clerk", "gate_clerk", "production_operator", "hr", "mechanic"] },
-  { href: "/routines", key: "menu.routines", roles: ["owner", "storekeeper", "sales_clerk", "gate_clerk", "production_operator", "hr", "mechanic"] },
-  { href: "/log", key: "menu.log", roles: ["owner", "storekeeper", "sales_clerk", "gate_clerk", "production_operator", "hr", "mechanic"] },
   { href: "/me", key: "menu.me", roles: ["owner", "storekeeper", "sales_clerk", "gate_clerk", "production_operator", "hr", "mechanic"] },
   { href: "/hr", key: "menu.hr", roles: ["owner", "hr"] },
   { href: "/hr/pay", key: "menu.hr_pay", roles: ["owner", "hr"], perm: "payroll" },

@@ -3,7 +3,9 @@ import { Icon } from "@/components/Icon";
 import { Suspense, type ReactNode } from "react";
 import { SideNav, type NavItem } from "./SideNav";
 import { META, menuFor } from "@/lib/menu";
-import { logout, setBranch, setLocale } from "@/app/actions/common";
+import { logout, setLocale } from "@/app/actions/common";
+import { BranchSwitch } from "./BranchSwitch";
+import { branchRole, branchShort, branchTitle } from "@/lib/branding";
 import type { Me } from "@/lib/session";
 import { SOMALI_ENABLED, type Locale, type T } from "@/lib/i18n";
 import { formatMinor } from "@/lib/money";
@@ -49,7 +51,8 @@ export async function Shell({ ctx, title, children, back, hideTitle }: {
     href: m.href, label: t(m.key), icon: META[m.href]?.icon ?? "grid", group: META[m.href]?.group ?? "Admin",
   }));
   const tabs = TAB_ORDER.filter((h) => items.some((m) => m.href === h)).slice(0, 3);
-  const brand = <Link href="/" className="side-logo"><span className="side-mark"><Logo /></span><span><b>Henix</b><small>Feeds platform</small></span></Link>;
+  const brand = <Link href="/" className="side-logo"><span className="side-mark"><Logo /></span><span><b>Henix</b><small className="side-branch-name">{branchShort(me.branch)}</small><small>{branchRole(me.branch)}</small></span></Link>;
+  const switchList = me.branches.map((b) => ({ id: b.id, title: branchTitle(b), short: branchShort(b), kind: b.kind }));
   const newItems = [
     ["/counter", "🧾", "New sale at the counter"], ["/orders/new", "📦", "New order"], ["/service", "🚨", "Report a problem"],
     ["/log#write", "📓", "Write in the logbook"], ["/mill/intake", "⚖️", "Record a delivery"], ["/waste", "🗑️", "Register waste"],
@@ -58,23 +61,16 @@ export async function Shell({ ctx, title, children, back, hideTitle }: {
     <>
       <div className="me-chip"><span className="avatar">{me.full_name.slice(0, 1).toUpperCase()}</span>
         <span><b>{me.full_name}</b><small>{t(`role.${me.role}` as never)}</small></span></div>
-      {me.branches.length > 1 && (
-        <form action={setBranch} className="side-branch">
-          <select name="branch" defaultValue={me.branch.id} aria-label={t("common.branch")}>
-            {me.branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-          </select>
-          <button className="btn small secondary" type="submit">{t("common.show")}</button>
-        </form>
-      )}
+      {me.branches.length > 1 && <BranchSwitch branches={switchList} current={me.branch.id} className="side-switch" />}
       <form action={logout}><button className="btn small secondary block" type="submit">{t("common.logout")}</button></form>
     </>
   );
   return (
-    <div className="app">
+    <div className={`app kind-${me.branch.kind}`}>
       <Suspense fallback={null}><SideNav items={items} groups={GROUP_TITLES} tabs={tabs} brand={brand} footer={footer} /></Suspense>
       <div className="app-main">
         <header className="topbar no-print">
-          <span className="topbar-logo"><Link href="/" className="topbar-brand"><Logo /><b>Henix</b></Link></span>
+          <span className="topbar-logo"><Link href="/" className="topbar-brand" aria-label={branchTitle(me.branch)}><Logo /><b>{branchShort(me.branch)}</b></Link></span>
           {newItems.length > 0 && (
             <details className="new-menu">
               <summary className="btn small">＋<span className="new-label"> New</span></summary>
@@ -86,14 +82,7 @@ export async function Shell({ ctx, title, children, back, hideTitle }: {
           </form>
           <Link href="/search" className="icon-btn search-mobile" aria-label="Search"><Icon name="search" size={18} /></Link>
           <Link href="/#attention" className="icon-btn bell" aria-label={`Needs you now${alerts ? `: ${alerts} new orders` : ""}`}><Icon name="bell" size={18} />{alerts > 0 && <span className="bell-count">{alerts > 99 ? "99+" : alerts}</span>}</Link>
-          {me.branches.length > 1 ? (
-            <form action={setBranch} className="branch-switch">
-              <select name="branch" defaultValue={me.branch.id} aria-label={t("common.branch")}>
-                {me.branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-              </select>
-              <button className="btn small secondary" type="submit">{t("common.show")}</button>
-            </form>
-          ) : <span className="branch-pill">{me.branch.name}</span>}
+          {me.branches.length > 1 ? <BranchSwitch branches={switchList} current={me.branch.id} className="branch-switch" /> : <span className="branch-pill">{branchTitle(me.branch)}</span>}
           <LangSwitch locale={locale} t={t} />
           <span className="top-user"><span className="avatar">{me.full_name.slice(0, 1).toUpperCase()}</span>
             <span className="top-user-text"><b>{me.full_name}</b><small>{t(`role.${me.role}` as never)}</small></span></span>
