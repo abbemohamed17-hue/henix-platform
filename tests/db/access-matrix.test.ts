@@ -43,17 +43,17 @@ describe("access matrix", () => {
     inTx(async (c) => {
       const p = await all<{ l: string }>(c, `select format('%s | %s | %s | %s | using: %s | check: %s', tablename, policyname, cmd, array_to_string(roles, ','),
         coalesce(regexp_replace(qual, '\\s+', ' ', 'g'), '-'), coalesce(regexp_replace(with_check, '\\s+', ' ', 'g'), '-')) l
-        from pg_policies where schemaname = 'public' order by tablename, policyname`);
+        from pg_policies where schemaname = 'public' order by tablename collate "C", policyname collate "C"`);
       await expect(p.map((r) => r.l).join("\n") + "\n").toMatchFileSnapshot("./access-snapshot/policies.txt");
     }));
 
   it("table grants and executable functions for signed-in users match the reviewed snapshot", () =>
     inTx(async (c) => {
       const g = await all<{ l: string }>(c, `select table_name || ': ' || string_agg(privilege_type, ',' order by privilege_type) l
-        from information_schema.role_table_grants where grantee = 'authenticated' and table_schema = 'public' group by table_name order by 1`);
+        from information_schema.role_table_grants where grantee = 'authenticated' and table_schema = 'public' group by table_name order by table_name collate "C"`);
       const f = await all<{ l: string }>(c, `select p.oid::regprocedure::text || case when p.prosecdef then ' [definer]' else '' end l
         from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-        where n.nspname = 'public' and has_function_privilege('authenticated', p.oid, 'execute') order by 1`);
+        where n.nspname = 'public' and has_function_privilege('authenticated', p.oid, 'execute') order by p.oid::regprocedure::text collate "C"`);
       await expect(g.map((r) => r.l).join("\n") + "\n").toMatchFileSnapshot("./access-snapshot/table-grants.txt");
       await expect(f.map((r) => r.l).join("\n") + "\n").toMatchFileSnapshot("./access-snapshot/functions.txt");
     }));
