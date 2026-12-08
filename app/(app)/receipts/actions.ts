@@ -16,7 +16,7 @@ export async function newReceipt(f: FormData) {
   const { data, error } = await sb.from("receipts").insert({
     branch_id: me.branch.id, truck_plate: s(f, "truck_plate"), driver_name: s(f, "driver_name"),
     waybill_ref: s(f, "waybill_ref"), received_on: s(f, "received_on") ?? undefined,
-    from_location: s(f, "from_location") ?? "Ngong", note: s(f, "note"), source: "manual",
+    from_location: s(f, "from_location") ?? "Nairobi", note: s(f, "note"), source: "manual",
   }).select("id").single();
   if (error) back("/receipts/new", "err", dbError(t, error.message));
   redirect(`/receipts/${data.id}`);

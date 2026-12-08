@@ -18,7 +18,7 @@ export default async function MillStockPage() {
   const total = (byProduct ?? []).reduce((a, p) => a + Number(p.bags), 0);
   return (
     <Shell ctx={c} title="Finished goods store" back="/">
-      <p className="muted">Bags made at Ngong and not yet loaded. Each lot is one production batch; the oldest lot is loaded first.</p>
+      <p className="muted">Bags made at Nairobi and not yet loaded. Each lot is one production batch; the oldest lot is loaded first.</p>
       <div className="kpis">
         <div className="kpi"><small>Bags in store</small><b>{total.toLocaleString("en-US")}</b></div>
         <div className="kpi"><small>Tonnes</small><b>{((byProduct ?? []).reduce((a, p) => a + Number(p.bags) * Number(p.bag_size_kg), 0) / 1000).toFixed(1)}</b></div>

@@ -16,7 +16,7 @@ export default async function SupplierStatement({ params, searchParams }: { para
   const { id } = await params;
   const sp = await searchParams;
   const ok = verifyDoc("supplier", id, one(sp.exp) || null, one(sp.sig) || null);
-  const header = <header className="header"><div className="header-row"><div><Logo /><div className="branch">Ngong</div></div></div></header>;
+  const header = <header className="header"><div className="header-row"><div><Logo /><div className="branch">Nairobi</div></div></div></header>;
   if (!ok) return (<>{header}<main style={{ maxWidth: 560 }}><div className="card"><div className="notice warn">This link has expired. Ask Henix for a new statement.</div></div></main></>);
   const admin = supabaseAdmin();
   const [{ data: s }, { data: deliveries }, { data: payments }, { data: materials }, { data: notices }] = await Promise.all([
@@ -33,7 +33,7 @@ export default async function SupplierStatement({ params, searchParams }: { para
   return (<>{header}<main style={{ maxWidth: 640 }}>
     <div className="card">
       <h1 style={{ fontSize: "1.2rem" }}>Statement for {s.name}</h1>
-      <p className="muted">Henix Feeds, Ngong · {fmtDate(new Date().toISOString())}</p>
+      <p className="muted">Henix Feeds, Nairobi · {fmtDate(new Date().toISOString())}</p>
       <div className="kpis">
         <div className="kpi"><small>Delivered (accepted)</small><b>{formatMinor(s.delivered_minor, s.currency)}</b></div>
         <div className="kpi"><small>Paid to you</small><b>{formatMinor(s.paid_minor, s.currency)}</b></div>

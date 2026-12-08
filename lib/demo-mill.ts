@@ -1,4 +1,4 @@
-// Sample data for the Ngong mill demo (planned phase 5). Nothing here is stored in the
+// Sample data for the Nairobi mill demo (planned phase 5). Nothing here is stored in the
 // database: it shows Henix how the mill's paper and Excel work comes together in one place.
 
 export type Cell = string | number | { text: string; href?: string; badge?: "ok" | "warn" | "" };
@@ -44,7 +44,7 @@ export const SECTIONS: Section[] = [
       ["Mombasa Marine Products", "Importer", "Mombasa", "Fishmeal (omena)", "+254 711 908 330", "2026-12-03", kes(390_000)],
       ["Unga Feeds Supplies", "Trader", "Nairobi", "Soya cake, sunflower cake", "+254 720 556 014", "2026-12-04", kes(520_000)],
       ["Athi River Minerals", "Manufacturer", "Athi River", "Limestone, dicalcium phosphate", "+254 702 113 870", "2026-11-28", kes(120_000)],
-      ["Wanjiru Mwangi", "Farmer", "Ngong", "Yellow maize", "+254 790 334 221", "2026-12-06", kes(84_000)],
+      ["Wanjiru Mwangi", "Farmer", "Nairobi", "Yellow maize", "+254 790 334 221", "2026-12-06", kes(84_000)],
       ["Premix Africa Ltd", "Importer", "Nairobi", "Vitamin and mineral premix", "+254 709 662 410", "2026-11-25", kes(131_000)],
       ["Ochieng & Sons", "Trader", "Kisumu", "Cotton seed cake", "+254 724 880 093", "2026-12-02", ok("Paid")],
     ],
@@ -163,12 +163,12 @@ export const SECTIONS: Section[] = [
   },
   {
     key: "sales", title: "Sales in Kenya",
-    intro: "Ngong also sells to farmers and agrovets in Kenya. Same order, invoice and payment flow as Mogadishu, in KES.",
+    intro: "Nairobi also sells to farmers and agrovets in Kenya. Same order, invoice and payment flow as Mogadishu, in KES.",
     kpis: [["Sales today", kes(845_000)], ["Sales this month", kes(9_870_000)], ["Customers owe", kes(1_215_000)]],
     columns: ["Invoice", "Date", "Customer", "Bags", "Total", "Paid"],
     rows: [
       ["INV-NGO-2026-0518", "2026-12-07", "Kajiado Agrovet", 120, kes(330_000), ok("M-Pesa")],
-      ["INV-NGO-2026-0517", "2026-12-07", "Ngong Hills Poultry", 80, kes(232_000), warn("Credit, 30 days")],
+      ["INV-NGO-2026-0517", "2026-12-07", "Nairobi Hills Poultry", 80, kes(232_000), warn("Credit, 30 days")],
       ["INV-NGO-2026-0516", "2026-12-07", "Walk-in customer", 20, kes(57_000), ok("Cash")],
       ["INV-NGO-2026-0515", "2026-12-07", "Kitengela Dairy Co-op", 90, kes(226_000), ok("Bank")],
       ["INV-NGO-2026-0514", "2026-12-06", "Rongai Farm Supplies", 150, kes(405_000), warn("Credit, 14 days")],
@@ -177,11 +177,11 @@ export const SECTIONS: Section[] = [
   },
   {
     key: "invoices", title: "Invoices",
-    intro: "Sales invoices from Ngong, plus supplier invoices to pay. Each opens as a PDF and goes out on WhatsApp.",
+    intro: "Sales invoices from Nairobi, plus supplier invoices to pay. Each opens as a PDF and goes out on WhatsApp.",
     kpis: [["Open sales invoices", kes(1_215_000)], ["Supplier invoices due this week", kes(1_090_000)]],
     columns: ["Number", "Date", "Type", "Party", "Total", "Status"],
     rows: [
-      ["INV-NGO-2026-0517", "2026-12-07", "Sales", "Ngong Hills Poultry", kes(232_000), warn("Open")],
+      ["INV-NGO-2026-0517", "2026-12-07", "Sales", "Nairobi Hills Poultry", kes(232_000), warn("Open")],
       ["INV-NGO-2026-0514", "2026-12-06", "Sales", "Rongai Farm Supplies", kes(405_000), warn("Open")],
       ["SUP-2026-0233", "2026-12-07", "Supplier", "Kiprono Farmers Group", kes(480_000), warn("Due 2026-12-14")],
       ["SUP-2026-0232", "2026-12-07", "Supplier", "Unga Feeds Supplies", kes(520_000), warn("Due 2026-12-10")],

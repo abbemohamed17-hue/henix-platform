@@ -74,7 +74,7 @@ export default async function DeliveriesPage({ searchParams }: { searchParams: S
                   <select name="vehicle_id" required>{(vehicles ?? []).map((v) => <option key={v.id} value={v.id}>{v.plate}{v.name ? ` · ${v.name}` : ""}{v.capacity_bags ? ` (${v.capacity_bags} bags)` : ""}</option>)}</select></div>
                 <div className="field"><label>Driver staff no. (optional)</label><input name="driver_no" placeholder="EMP-0007" autoCapitalize="characters" /></div>
                 <div className="field"><label>Date</label><input type="date" name="run_date" defaultValue={today} /></div>
-                <div className="field"><label>Note (optional)</label><input name="note" maxLength={300} placeholder="Route: Ngong, Kiserian, Kajiado" /></div>
+                <div className="field"><label>Note (optional)</label><input name="note" maxLength={300} placeholder="Route: Nairobi, Kiserian, Kajiado" /></div>
               </div>
               <p className="small"><b>Orders to drop</b> (dispatched, not on a truck yet)</p>
               {open.length === 0 ? <p className="muted small">Nothing waiting. Dispatch an order first (Orders → Dispatch).</p> : open.map((d) => {

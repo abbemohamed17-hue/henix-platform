@@ -2,7 +2,7 @@ import ExcelJS from "exceljs";
 import { getMe } from "@/lib/session";
 import { supabaseServer } from "@/lib/supabase/server";
 
-/** The receipt as an Excel sheet: what was sent (e.g. from Ngong), with a column to write the count. */
+/** The receipt as an Excel sheet: what was sent (e.g. from Nairobi), with a column to write the count. */
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   if (!(await getMe())) return new Response("Unauthorized", { status: 401 });
   const { id } = await params;

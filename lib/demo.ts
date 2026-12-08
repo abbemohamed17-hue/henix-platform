@@ -12,7 +12,7 @@ export const DEMO_ACCOUNTS = [
 
 export const DEMO_DEPTS = [
   { code: "MOG", title: "Mogadishu: sales branch", hint: "Stock, counter, orders, dispatch, invoices, money." },
-  { code: "NGO", title: "Ngong: feed mill", hint: "Suppliers, intake, raw store, recipes, production, machines, trucks to Mogadishu." },
+  { code: "NGO", title: "Nairobi: feed mill", hint: "Suppliers, intake, raw store, recipes, production, machines, trucks to Mogadishu." },
 ] as const;
 
 export const demoEnabled = () => !!process.env.DEMO_PASSWORD;

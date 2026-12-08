@@ -26,7 +26,7 @@ export default async function CargoPage({ searchParams }: { searchParams: SP }) 
   return (
     <Shell ctx={c} title="Trucks to Mogadishu" back="/">
       <Flash sp={sp} />
-      <p className="muted">Load a truck here. The bags leave the Ngong store (oldest lot first), the loading sheet is made for you, and Mogadishu sees the truck as a receipt to count and post. No more typing the Excel sheet by hand.</p>
+      <p className="muted">Load a truck here. The bags leave the Nairobi store (oldest lot first), the loading sheet is made for you, and Mogadishu sees the truck as a receipt to count and post. No more typing the Excel sheet by hand.</p>
       {canShip && (
         <div className="card">
           <h2>Load a truck</h2>

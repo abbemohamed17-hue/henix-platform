@@ -43,7 +43,7 @@ export const getMe = cache(async (): Promise<Me | null> => {
     sb.from("branches").select("*").order("code"),
   ]);
   const all = (branches ?? []) as Branch[];
-  // the owner can also open the mill (Ngong); other unbound logins see the sales branches
+  // the owner can also open the mill (Nairobi); other unbound logins see the sales branches
   const sales = all.filter((b) => b.is_active && (b.kind === "sales" || p.role === "owner"));
   let branch: Branch | undefined;
   if (p.branch_id) branch = all.find((b) => b.id === p.branch_id);

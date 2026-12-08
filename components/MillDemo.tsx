@@ -4,7 +4,7 @@ import type { Cell } from "@/lib/demo-mill";
 export function MillBanner() {
   return (
     <div className="notice info">
-      <b>Demo of the Ngong mill.</b> Sample data that shows how the mill would work in this system (planned phase 5). Nothing on these screens is saved.
+      <b>Demo of the Nairobi mill.</b> Sample data that shows how the mill would work in this system (planned phase 5). Nothing on these screens is saved.
     </div>
   );
 }

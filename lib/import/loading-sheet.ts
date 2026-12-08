@@ -2,7 +2,7 @@ import ExcelJS from "exceljs";
 import { createHash } from "node:crypto";
 import { toBags, toMinor } from "../money";
 
-// The fixed loading-sheet template Ngong fills in for every truck (docs/01-scope-and-phases.md).
+// The fixed loading-sheet template Nairobi fills in for every truck (docs/01-scope-and-phases.md).
 export const TEMPLATE_COLUMNS = [
   "date_loaded", "truck_plate", "driver", "waybill_ref", "product",
   "bag_size_kg", "bags", "batch_no", "cost_per_bag", "currency",
@@ -142,7 +142,7 @@ export async function parseLoadingSheet(
   return { rows: validateRows(rows, products), headerError: null };
 }
 
-/** The empty template to send to Ngong, with one example row and a product list sheet. */
+/** The empty template to send to Nairobi, with one example row and a product list sheet. */
 export async function buildTemplate(products: { import_name: string; bag_size_kg: number | string }[], sample = false,
   opening?: { currency: string }): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();

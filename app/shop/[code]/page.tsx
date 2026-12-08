@@ -45,7 +45,7 @@ export default async function ShopPage({ params, searchParams }: { params: Promi
           <b>Buy from us often?</b> <a href={`/shop/${shop.code.toLowerCase()}/join`}>Create your own Henix page</a> with your WhatsApp number: order in a few taps and follow all your orders.
         </div>
         <footer className="shop-foot">
-          Henix Feeds · Quality animal feed from our mill in Ngong, Kenya
+          Henix Feeds · Quality animal feed from our mill in Nairobi, Kenya
           {contact && (contact.address || contact.phone || contact.email) && (
             <div>{[contact.address, contact.phone, contact.email].filter(Boolean).join(" · ")}</div>
           )}

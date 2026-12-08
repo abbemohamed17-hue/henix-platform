@@ -233,7 +233,7 @@ export async function shipTruck(f: FormData) {
   }
   await recordHandler("shipments", id, staffNo);
   revalidatePath("/mill/cargo");
-  back(`/mill/cargo/${id}`, "ok", "Truck loaded. The bags left the Ngong store and Mogadishu sees the shipment to receive.");
+  back(`/mill/cargo/${id}`, "ok", "Truck loaded. The bags left the Nairobi store and Mogadishu sees the shipment to receive.");
 }
 
 // ---- maintenance
