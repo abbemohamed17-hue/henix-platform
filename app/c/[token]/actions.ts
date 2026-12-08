@@ -1,7 +1,9 @@
 "use server";
 import { redirect } from "next/navigation";
 import { clientIp } from "@/lib/ip";
+import { requestId } from "@/lib/request";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { publicError } from "@/lib/public-errors";
 
 // Order from the customer's own page. The database ties it to that customer and checks prices.
 export async function customerOrder(f: FormData) {
@@ -18,7 +20,8 @@ export async function customerOrder(f: FormData) {
   const note = String(f.get("note") ?? "").trim();
   const { data: link, error } = await admin.rpc("public_customer_order", {
     p_token: token, p_lines: lines, p_details: [how, note].filter(Boolean).join(" · ").slice(0, 1000),
+    p_request: requestId(f),
   });
-  if (error || !link) back(error?.message ?? "The order could not be sent. Please try again.");
+  if (error || !link) back(publicError(error?.message));
   redirect(`/o/${link}?ok=${encodeURIComponent("Thank you! Your order is sent. Henix will confirm it on WhatsApp.")}`);
 }

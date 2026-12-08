@@ -1,3 +1,5 @@
+import { SubmitButton } from "@/components/SubmitButton";
+import { RequestKey } from "@/components/RequestKey";
 import { Flash, Money, Shell } from "@/components/Shell";
 import { one, type SP } from "@/lib/flash";
 import { pname } from "@/lib/format";
@@ -21,6 +23,7 @@ export default async function NewOrder({ searchParams }: { searchParams: SP }) {
     <Shell ctx={c} title={t("orders.new")} back="/orders">
       <Flash sp={sp} />
       <form action={createOrder} className="card">
+        <RequestKey />
         <div className="field">
           <label>{t("orders.customer")}</label>
           <select name="customer_id" defaultValue={one(sp.customer)} required>
@@ -50,7 +53,7 @@ export default async function NewOrder({ searchParams }: { searchParams: SP }) {
           </tbody>
         </table>
         <div className="field" style={{ marginTop: 12 }}><label>{t("common.note")}</label><input name="note" /></div>
-        <button className="btn accent" type="submit">{t("orders.create")}</button>
+        <SubmitButton className="btn accent">{t("orders.create")}</SubmitButton>
       </form>
       <details className="card">
         <summary>{t("customers.add")}</summary>
@@ -58,7 +61,7 @@ export default async function NewOrder({ searchParams }: { searchParams: SP }) {
           <input type="hidden" name="then" value="order" />
           <input type="hidden" name="back" value="/orders/new" />
           <CustomerFields t={t} currency={me.branch.currency} />
-          <button className="btn secondary" type="submit">{t("common.save")}</button>
+          <SubmitButton className="btn secondary">{t("common.save")}</SubmitButton>
         </form>
       </details>
     </Shell>

@@ -1,4 +1,5 @@
 "use server";
+import { requestId } from "@/lib/request";
 import { revalidatePath } from "next/cache";
 import { back } from "@/lib/flash";
 import { dbError } from "@/lib/i18n";
@@ -122,7 +123,7 @@ export async function recordPay(f: FormData) {
   if (gross === null) back(p, "err", "Type the gross pay.");
   const { error } = await (await supabaseServer()).rpc("record_salary_payment", {
     p_staff: s(f, "staff_id"), p_from: s(f, "from"), p_to: s(f, "to"), p_gross: gross, p_deductions: ded,
-    p_method: s(f, "method") ?? "cash", p_paid_on: s(f, "paid_on"), p_note: s(f, "note"),
+    p_method: s(f, "method") ?? "cash", p_paid_on: s(f, "paid_on"), p_note: s(f, "note"), p_request: requestId(f),
   });
   if (error) back(p, "err", dbError(t, error.message));
   done(p, "Pay recorded.");
@@ -136,16 +137,18 @@ export async function uploadDoc(f: FormData) {
   const file = f.get("file");
   if (!(file instanceof File) || file.size === 0) back(p, "err", "Choose a file.");
   const fl = file as File;
-  if (fl.size > 10 * 1024 * 1024) back(p, "err", "The file is larger than 10 MB.");
+  if (fl.size > 4 * 1024 * 1024) back(p, "err", "The file is larger than 4 MB.");
+  const ext = (fl.name.split(".").pop() ?? "").toLowerCase();
+  const TYPES: Record<string, string> = { pdf: "application/pdf", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png" };
+  if (!TYPES[ext]) back(p, "err", "Upload a PDF, JPG or PNG file.");
   const sb = await supabaseServer();
   const { data: row, error } = await sb.from("staff_documents").insert({
     staff_id: staff, kind: s(f, "kind") ?? "other", title: s(f, "title") ?? fl.name, valid_until: s(f, "valid_until"),
   }).select("id, branch_id").single();
   if (error) back(p, "err", dbError(t, error.message));
-  const ext = (fl.name.split(".").pop() ?? "bin").replace(/[^a-z0-9]/gi, "").slice(0, 6) || "bin";
   const key = `${row!.branch_id}/${staff}/${row!.id}.${ext}`;
   const admin = supabaseAdmin();
-  const up = await admin.storage.from("staff-docs").upload(key, fl, { contentType: fl.type || "application/octet-stream", upsert: false });
+  const up = await admin.storage.from("staff-docs").upload(key, fl, { contentType: TYPES[ext], upsert: false });
   if (up.error) {
     await sb.from("staff_documents").delete().eq("id", row!.id);
     back(p, "err", "The file could not be stored. Try again.");

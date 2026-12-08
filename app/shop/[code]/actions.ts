@@ -2,6 +2,8 @@
 import { redirect } from "next/navigation";
 import { clientIp } from "@/lib/ip";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { publicError } from "@/lib/public-errors";
+import { isUuid } from "@/lib/request";
 
 export type ShopState = { error?: string };
 
@@ -19,12 +21,12 @@ export async function placeShopOrder(_prev: ShopState, f: FormData): Promise<Sho
   try {
     lines = (JSON.parse(String(f.get("basket") ?? "[]")) as { id: string; qty: number }[])
       .map((l) => ({ product_id: String(l.id), bags: Math.floor(Number(l.qty)) }))
-      .filter((l) => l.bags > 0 && l.bags <= 5000);
+      .filter((l) => isUuid(l.product_id) && l.bags > 0 && l.bags <= 5000).slice(0, 30);
   } catch { /* empty basket */ }
   if (!lines.length) return { error: "Your basket is empty." };
 
-  const name = String(f.get("name") ?? "").trim();
-  const phone = String(f.get("phone") ?? "").trim();
+  const name = String(f.get("name") ?? "").trim().slice(0, 120);
+  const phone = String(f.get("phone") ?? "").trim().slice(0, 40);
   if (!name || !phone) return { error: "Please write your name and phone number." };
   const how = f.get("how") === "pickup" ? "Pickup at the Henix store" : "Delivery";
   const parts = [
@@ -36,9 +38,9 @@ export async function placeShopOrder(_prev: ShopState, f: FormData): Promise<Sho
   ].filter(Boolean);
 
   const { data: token, error } = await admin.rpc("public_shop_order", {
-    p_code: code, p_ref: String(f.get("ref") ?? ""), p_name: name, p_phone: phone,
+    p_code: code.slice(0, 10), p_ref: String(f.get("ref") ?? "").slice(0, 20), p_name: name, p_phone: phone,
     p_lines: lines, p_details: parts.join(" · ").slice(0, 1000),
   });
-  if (error || !token) return { error: error?.message ?? "The order could not be sent. Please try again." };
+  if (error || !token) return { error: publicError(error?.message) };
   redirect(`/o/${token}?ok=${encodeURIComponent("Thank you! Your order is sent. Henix will call or WhatsApp you to confirm.")}`);
 }

@@ -1,3 +1,4 @@
+import { isoDateOr, todayLocal } from "@/lib/format";
 import Link from "next/link";
 import { Shell } from "@/components/Shell";
 import { one, type SP } from "@/lib/flash";
@@ -9,9 +10,9 @@ export default async function ReportsPage({ searchParams }: { searchParams: SP }
   const c = await ctx({ roles: ["owner"], perm: "reports" });
   const { t, me } = c;
   const sp = await searchParams;
-  const today = new Date().toISOString().slice(0, 10);
-  const from = one(sp.from) || today.slice(0, 8) + "01";
-  const to = one(sp.to) || today;
+  const today = todayLocal();
+  const from = isoDateOr(one(sp.from), today.slice(0, 8) + "01");
+  const to = isoDateOr(one(sp.to), today);
   const id = (REPORTS as readonly string[]).includes(one(sp.r)) ? (one(sp.r) as ReportId) : "by_day";
   const rep = await getReport(id, me.branch.id, me.branch.currency, from, to, t);
   const qs = (r: string) => `?r=${r}&from=${from}&to=${to}`;

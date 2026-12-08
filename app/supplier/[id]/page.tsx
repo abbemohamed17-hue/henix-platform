@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Logo } from "@/components/Shell";
 import { one, type SP } from "@/lib/flash";
-import { fmtDate } from "@/lib/format";
+import { fmtDate , todayLocal } from "@/lib/format";
 import { formatMinor } from "@/lib/money";
 import { verifyDoc } from "@/lib/sign";
 import { supabaseAdmin } from "@/lib/supabase/admin";
@@ -28,7 +28,7 @@ export default async function SupplierStatement({ params, searchParams }: { para
     admin.from("supplier_notices").select("id, expected_on, bags, qty_kg, vehicle_plate, status, materials(name)").eq("supplier_id", id)
       .order("created_at", { ascending: false }).limit(10),
   ]);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayLocal();
   if (!s) return (<>{header}<main style={{ maxWidth: 560 }}><div className="card"><div className="notice warn">Statement not found.</div></div></main></>);
   return (<>{header}<main style={{ maxWidth: 640 }}>
     <div className="card">

@@ -116,3 +116,21 @@ describe("Excel import (phase 1)", () => {
       expect((await one<{ d: string | null }>(c, "select import_duplicate_of($1, $2) d", [w.mog, hash])).d).toBeNull();
     }));
 });
+
+describe("loading sheet limits (quality pass)", () => {
+  it("a cost in another currency than the branch blocks the row; a huge sheet is refused", async () => {
+    const products = [{ id: "p-dairy", name: "Dairy Meal 70kg", import_name: "Dairy Meal", bag_size_kg: 70 }];
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet("Load");
+    ws.addRow([...TEMPLATE_COLUMNS]);
+    const base = Object.fromEntries(TEMPLATE_COLUMNS.map((c) => [c, ""])) as Record<string, string | number>;
+    const r1: Record<string, string | number> = { ...base, product: "Dairy Meal", bag_size_kg: 70, bags: 5, cost_per_bag: "1500", currency: "KES" };
+    ws.addRow(TEMPLATE_COLUMNS.map((c) => r1[c]));
+    const { rows } = await parseLoadingSheet(Buffer.from(await wb.xlsx.writeBuffer()), products, "USD");
+    expect(rows[0].status).toBe("bad_cost");
+    const r2: Record<string, string | number> = { ...base, product: "Dairy Meal", bag_size_kg: 70, bags: 1, currency: "USD" };
+    for (let i = 0; i < 600; i++) ws.addRow(TEMPLATE_COLUMNS.map((c) => r2[c]));
+    const big = await parseLoadingSheet(Buffer.from(await wb.xlsx.writeBuffer()), products, "USD");
+    expect(big.headerError).toBe("too_many_rows");
+  });
+});

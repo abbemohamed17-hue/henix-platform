@@ -1,7 +1,7 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Flash, Money, Shell } from "@/components/Shell";
 import type { SP } from "@/lib/flash";
-import { fmtDate } from "@/lib/format";
+import { fmtDate , todayLocal } from "@/lib/format";
 import { ctx } from "@/lib/session";
 import { supabaseServer } from "@/lib/supabase/server";
 import { requestLeave, setSalary, uploadDoc } from "../../actions";
@@ -11,11 +11,12 @@ const KINDS = [["contract", "Contract"], ["id", "ID / passport copy"], ["certifi
 // One person's HR record: agreed salary, leave, attendance, pay, documents. Owner and HR only.
 export default async function HrStaffPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SP }) {
   const c = await ctx({ roles: ["owner", "hr"] });
+  if (c.me.branch.hr_enabled === false) redirect("/");
   const { me } = c;
   const { id } = await params;
   const sp = await searchParams;
   const sb = await supabaseServer();
-  const since = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
+  const since = todayLocal(new Date(Date.now() - 30 * 864e5));
   const [{ data: s }, { data: sal }, { data: balances }, { data: requests }, { data: types }, { data: att }, { data: pay }, { data: docs }] = await Promise.all([
     sb.from("staff").select("*").eq("id", id).maybeSingle(),
     sb.from("salaries").select("*").eq("staff_id", id).order("valid_from", { ascending: false }),
@@ -28,7 +29,7 @@ export default async function HrStaffPage({ params, searchParams }: { params: Pr
   ]);
   if (!s) notFound();
   const count = (st: string) => (att ?? []).filter((a) => a.status === st).length;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayLocal();
   return (
     <Shell ctx={c} title={`${s.staff_no} · ${s.full_name}`} back="/hr">
       <Flash sp={sp} />

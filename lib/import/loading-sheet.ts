@@ -1,3 +1,4 @@
+import { todayLocal } from "@/lib/format";
 import ExcelJS from "exceljs";
 import { createHash } from "node:crypto";
 import { toBags, toMinor } from "../money";
@@ -68,7 +69,11 @@ export function matchProduct(products: ImportProduct[], name: string, size: stri
 }
 
 /** Status for every row, from scratch. Used after parsing and after a person fixes a row. */
-export function validateRows(rows: ImportRow[], products: ImportProduct[]): ImportRow[] {
+/** Most rows a loading sheet may have: a truck carries a few dozen lines, never thousands. */
+export const MAX_ROWS = 500;
+const MAX_CELL = 200;
+
+export function validateRows(rows: ImportRow[], products: ImportProduct[], branchCurrency?: string): ImportRow[] {
   const seen = new Set<string>();
   return rows.map((r) => {
     const row = { ...r };
@@ -80,6 +85,8 @@ export function validateRows(rows: ImportRow[], products: ImportProduct[]): Impo
     if (!row.product_id) row.status = "unknown_product";
     else if (row.bags === null || row.bags <= 0) row.status = "bad_bags";
     else if (row.cost_minor === null) row.status = "bad_cost";
+    // a cost in another currency than the branch keeps (USD in Mogadishu) would be stored wrong
+    else if (branchCurrency && row.currency !== branchCurrency) row.status = "bad_cost";
     else {
       const key = `${row.product_id}|${norm(row.batch_no)}|${row.bags}`;
       row.status = !row.skip && seen.has(key) ? "duplicate" : "ok";
@@ -114,9 +121,11 @@ export async function parseLoadingSheet(
   }
 
   const rows: ImportRow[] = [];
+  let tooMany = false;
   ws.eachRow({ includeEmpty: false }, (row, n) => {
     if (n === 1) return;
-    const get = (c: string) => cellText(row.getCell(idx[c]).value);
+    if (rows.length >= MAX_ROWS) { tooMany = true; return; }
+    const get = (c: string) => cellText(row.getCell(idx[c]).value).slice(0, MAX_CELL);
     if (TEMPLATE_COLUMNS.every((c) => get(c) === "")) return;
     // a pre-filled product line where nobody typed bags or cost (opening stock sheet): not part of the load
     if (get("bags") === "" && get("cost_per_bag") === "") return;
@@ -139,7 +148,8 @@ export async function parseLoadingSheet(
       skip: false,
     });
   });
-  return { rows: validateRows(rows, products), headerError: null };
+  if (tooMany) return { rows: [], headerError: "too_many_rows" };
+  return { rows: validateRows(rows, products, branchCurrency), headerError: null };
 }
 
 /** The empty template to send to Nairobi, with one example row and a product list sheet. */
@@ -153,7 +163,7 @@ export async function buildTemplate(products: { import_name: string; bag_size_kg
   ws.views = [{ state: "frozen", ySplit: 1 }];
   if (sample) {
     // a filled-in truck for demos: upload it on the import screen
-    const today = new Date().toISOString().slice(0, 10);
+    const today = todayLocal();
     products.slice(0, 6).forEach((p, i) => ws.addRow({
       date_loaded: today, truck_plate: "KDC 882L", driver: "Samuel Mutua", waybill_ref: "WB-DEMO-31",
       product: p.import_name, bag_size_kg: Number(p.bag_size_kg), bags: [200, 150, 200, 100, 300, 150][i],
@@ -162,7 +172,7 @@ export async function buildTemplate(products: { import_name: string; bag_size_kg
   }
   if (opening) {
     // opening stock: one line per product; fill in bags and cost for what is in the store today
-    const today = new Date().toISOString().slice(0, 10);
+    const today = todayLocal();
     for (const p of products) ws.addRow({
       date_loaded: today, truck_plate: "OPENING STOCK", driver: "", waybill_ref: "START",
       product: p.import_name, bag_size_kg: Number(p.bag_size_kg), bags: "", batch_no: "", cost_per_bag: "", currency: opening.currency,

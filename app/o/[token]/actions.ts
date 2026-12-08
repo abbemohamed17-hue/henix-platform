@@ -2,6 +2,7 @@
 import { clientIp } from "@/lib/ip";
 import { redirect } from "next/navigation";
 import { back } from "@/lib/flash";
+import { publicError } from "@/lib/public-errors";
 import { toBags } from "@/lib/money";
 import { getT } from "@/lib/session";
 import { supabaseAdmin } from "@/lib/supabase/admin";
@@ -24,8 +25,8 @@ export async function submitOrder(f: FormData) {
     .map((id) => ({ product_id: id, bags: toBags(f.get(`bags_${id}`)) ?? 0 })).filter((l) => l.bags > 0);
   if (!lines.length) back(path, "err", t("public.nothing"));
   const { error } = await admin.rpc("public_submit_order", {
-    p_token: token, p_name: String(f.get("name") ?? ""), p_phone: String(f.get("phone") ?? ""), p_lines: lines,
+    p_token: token, p_name: String(f.get("name") ?? "").slice(0, 120), p_phone: String(f.get("phone") ?? "").slice(0, 40), p_lines: lines.slice(0, 30),
   });
-  if (error) back(path, "err", /expired/.test(error.message) ? t("public.expired") : error.message);
+  if (error) back(path, "err", /expired/.test(error.message) ? t("public.expired") : publicError(error.message));
   redirect(`${path}?ok=${encodeURIComponent(t("public.thanks"))}`);
 }

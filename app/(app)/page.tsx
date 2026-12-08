@@ -1,9 +1,10 @@
+import { todayLocal } from "@/lib/format";
 import { branchTitle } from "@/lib/branding";
 import Link from "next/link";
 import { MillLiveHome } from "./mill/home";
 import { ProductShowcase } from "@/components/ProductShowcase";
 import { greeting, Modules, NeedsAttention, type Attention } from "@/components/Modules";
-import { Money, Shell } from "@/components/Shell";
+import { Flash, Money, Shell } from "@/components/Shell";
 import { formatMinor } from "@/lib/money";
 import { opsAttention } from "@/lib/ops-attention";
 import { ctx, type Ctx } from "@/lib/session";
@@ -17,7 +18,7 @@ async function ControlCentre({ c, view }: { c: Ctx; view: Record<string, string>
   const { me } = c;
   const b = me.branch.id;
   const cur = me.branch.currency;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayLocal();
   const sells = me.role === "owner" || me.role === "sales_clerk";
   const monthStart = today.slice(0, 8) + "01";
   const [{ data: month }, { data: day }, { count: waiting }, { count: ready }, { data: stock }, { data: open }, { data: onWay }] = await Promise.all([
@@ -47,11 +48,13 @@ async function ControlCentre({ c, view }: { c: Ctx; view: Record<string, string>
   if (low.length) attn.push({ tag: `${low.length} low`, title: `Low stock: ${low.slice(0, 3).map((s) => s.name).join(", ")}${low.length > 3 ? "…" : ""}`, href: "/stock", action: "View stock" });
 
   const tab = ["overview", "operations", "finance"].includes(view.tab) ? view.tab : "overview";
-  const list = ["orders", "invoices", "expenses"].includes(view.list) ? view.list : tab === "finance" ? "invoices" : "orders";
+  const wanted = ["orders", "invoices", "expenses"].includes(view.list) ? view.list : tab === "finance" ? "invoices" : "orders";
+  // a role that may not see invoices or expenses gets the orders list, with matching headings
+  const list = (wanted === "invoices" && !sells) || (wanted === "expenses" && me.role !== "owner") ? "orders" : wanted;
   const showMoney = me.role === "owner" && tab !== "operations";
   const [recent, stockFilter] = [await (
-    list === "invoices" && sells ? sb.from("invoice_status").select("invoice_id, number, issued_on, total_minor, open_minor, is_void").eq("branch_id", b).order("issued_on", { ascending: false }).limit(8)
-    : list === "expenses" && me.role === "owner" ? sb.from("expenses").select("id, spent_on, category, description, amount_minor").eq("branch_id", b).order("spent_on", { ascending: false }).limit(8)
+    list === "invoices" ? sb.from("invoice_status").select("invoice_id, number, issued_on, total_minor, open_minor, is_void").eq("branch_id", b).order("issued_on", { ascending: false }).limit(8)
+    : list === "expenses" ? sb.from("expenses").select("id, spent_on, category, description, amount_minor").eq("branch_id", b).order("spent_on", { ascending: false }).limit(8)
     : sb.from("orders").select("id, number, status, channel, ordered_at, customers(name)").eq("branch_id", b).order("ordered_at", { ascending: false }).limit(8)
   ), view.stock === "low" ? "low" : "all"];
   const rows = (recent.data ?? []) as unknown as Record<string, unknown>[];
@@ -148,12 +151,14 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
   if (c.me.branch.kind === "mill") {
     return (
       <Shell ctx={c} title={c.t("home.ops", { branch: c.me.branch.name })} hideTitle>
+        <Flash sp={sp} />
         <MillLiveHome c={c} view={view} />
       </Shell>
     );
   }
   return (
     <Shell ctx={c} title={staff ? c.t("home.ops", { branch: c.me.branch.name }) : c.t("common.home")} hideTitle>
+      <Flash sp={sp} />
       {c.me.role === "accountant" && <div className="notice info">{c.t("common.read_only")}</div>}
       {c.me.role === "mechanic" ? (
         <><section className="hello"><p className="eyebrow">{c.me.branch.name}</p><h1>{greeting(c.me.full_name)}</h1></section>

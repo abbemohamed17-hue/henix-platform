@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Flash, Shell } from "@/components/Shell";
 import type { SP } from "@/lib/flash";
-import { fmtDate } from "@/lib/format";
+import { fmtDate , todayLocal } from "@/lib/format";
 import { millCtx } from "@/lib/mill";
 import { supabaseServer } from "@/lib/supabase/server";
 import { createBatch } from "../actions";
@@ -11,7 +11,7 @@ export default async function ProductionPage({ searchParams }: { searchParams: S
   const { me } = c;
   const sp = await searchParams;
   const sb = await supabaseServer();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayLocal();
   const [{ data: batches }, { data: products }, { data: recipes }] = await Promise.all([
     sb.from("batches").select("id, number, produced_on, bags_out, status, products(name, bag_size_kg), recipes(version)")
       .eq("branch_id", me.branch.id).order("created_at", { ascending: false }).limit(100),
@@ -23,7 +23,7 @@ export default async function ProductionPage({ searchParams }: { searchParams: S
   const hasRecipe = new Set((recipes ?? []).map((r) => r.product_id));
   const posted = list.filter((b) => b.status === "posted");
   const todayBags = posted.filter((b) => b.produced_on === today).reduce((a, b) => a + b.bags_out, 0);
-  const weekBags = posted.filter((b) => b.produced_on >= new Date(Date.now() - 6 * 864e5).toISOString().slice(0, 10)).reduce((a, b) => a + b.bags_out, 0);
+  const weekBags = posted.filter((b) => b.produced_on >= todayLocal(new Date(Date.now() - 6 * 864e5))).reduce((a, b) => a + b.bags_out, 0);
   const canMake = me.role === "owner" || me.role === "production_operator";
   return (
     <Shell ctx={c} title="Production batches" back="/">

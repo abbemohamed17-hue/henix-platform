@@ -7,6 +7,7 @@ import { normalizePhone, phoneToEmail } from "@/lib/phone";
 import { getT } from "@/lib/session";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { supabaseServer } from "@/lib/supabase/server";
+import { clientIp } from "@/lib/ip";
 
 export async function acceptInvite(formData: FormData) {
   const t = await getT();
@@ -18,6 +19,8 @@ export async function acceptInvite(formData: FormData) {
   if (password !== formData.get("password2")) back(path, "err", t("invite.password_mismatch"));
 
   const admin = supabaseAdmin();
+  const { data: ok } = await admin.rpc("rate_limit_hit", { p_key: `invite-ip:${await clientIp()}`, p_max: 10, p_window_seconds: 900 });
+  if (!ok) back(path, "err", "Too many tries. Wait 15 minutes and try again.");
   const { data: inv } = await admin.rpc("invite_preview", { p_token: token });
   if (!inv?.valid) back(path, "err", t("invite.invalid"));
 

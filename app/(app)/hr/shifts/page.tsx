@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { Flash, Shell } from "@/components/Shell";
 import { one, type SP } from "@/lib/flash";
 import { ctx } from "@/lib/session";
@@ -17,6 +18,7 @@ const DAY = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 export default async function ShiftsPage({ searchParams }: { searchParams: SP }) {
   const c = await ctx({ roles: ["owner", "hr"] });
   const { me } = c;
+  if (me.branch.hr_enabled === false) redirect("/");
   const sp = await searchParams;
   const start = monday(one(sp.week));
   const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(start); d.setUTCDate(d.getUTCDate() + i); return iso(d); });

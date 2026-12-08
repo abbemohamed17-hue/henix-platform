@@ -1,7 +1,9 @@
+import { SubmitButton } from "@/components/SubmitButton";
+import { RequestKey } from "@/components/RequestKey";
 import { redirect } from "next/navigation";
 import { Flash, Money, Shell } from "@/components/Shell";
 import { one, type SP } from "@/lib/flash";
-import { fmtDate } from "@/lib/format";
+import { fmtDate , todayLocal } from "@/lib/format";
 import { formatMinor } from "@/lib/money";
 import { ctx } from "@/lib/session";
 import { supabaseServer } from "@/lib/supabase/server";
@@ -81,6 +83,7 @@ export default async function PayPage({ searchParams }: { searchParams: SP }) {
           )}
           <h2>Record a payment</h2>
           <form action={recordPay} className="card grid2">
+            <RequestKey />
             <input type="hidden" name="back" value={`/hr/pay?month=${month}`} />
             <div><label>Person</label><select name="staff_id" required>
               {(names ?? []).map((n) => {
@@ -88,14 +91,14 @@ export default async function PayPage({ searchParams }: { searchParams: SP }) {
                 return <option key={n.id} value={n.id}>{n.staff_no} · {n.full_name}{s ? ` (agreed ${formatMinor(s.amount_minor, s.currency)})` : ""}</option>;
               })}
             </select></div>
-            <div><label>Paid on</label><input type="date" name="paid_on" defaultValue={new Date().toISOString().slice(0, 10)} /></div>
+            <div><label>Paid on</label><input type="date" name="paid_on" defaultValue={todayLocal()} /></div>
             <div><label>Period from</label><input type="date" name="from" defaultValue={from} required /></div>
             <div><label>Period to</label><input type="date" name="to" defaultValue={to} required /></div>
             <div><label>Gross ({cur})</label><input name="gross" inputMode="decimal" required /></div>
             <div><label>Deductions ({cur})</label><input name="deductions" inputMode="decimal" defaultValue="0" /></div>
             <div><label>How paid</label><select name="method"><option value="cash">Cash</option><option value="mobile_money">Mobile money</option><option value="bank">Bank</option></select></div>
             <div><label>Note</label><input name="note" placeholder="e.g. advance taken off" /></div>
-            <button className="btn" type="submit">Record payment</button>
+            <SubmitButton className="btn">Record payment</SubmitButton>
           </form>
           <p className="muted small">A recorded payment cannot be changed or deleted, so check the numbers before you press the button.</p>
         </>

@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/SubmitButton";
 import type { Metadata } from "next";
 import { ProductArt } from "@/components/ProductArt";
 import { LangSwitch, Logo, StatusSteps } from "@/components/Shell";
@@ -85,7 +86,7 @@ export default async function PublicOrder({ params, searchParams }: { params: Pr
       ))}
       <div className="field" style={{ marginTop: 14 }}><label>{t("public.your_name")}</label><input name="name" defaultValue={v.customer_name ?? ""} required /></div>
       <div className="field"><label>{t("public.your_phone")}</label><input name="phone" inputMode="tel" required /></div>
-      <button className="btn accent block" type="submit">{t("public.submit")}</button>
+      <SubmitButton className="btn accent block">{t("public.submit")}</SubmitButton>
       <div style={{ marginTop: 12 }}>{waHenix("Henix")}</div>
     </form>
   </main></>);

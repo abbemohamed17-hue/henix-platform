@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { Flash, Money, Shell } from "@/components/Shell";
 import type { SP } from "@/lib/flash";
-import { fmtDate } from "@/lib/format";
+import { fmtDate , todayLocal } from "@/lib/format";
 import { ctx } from "@/lib/session";
 import { supabaseServer } from "@/lib/supabase/server";
 import { cancelLeave, checkIn, checkOut, requestLeave } from "../hr/actions";
@@ -22,8 +22,8 @@ export default async function MyPage({ searchParams }: { searchParams: SP }) {
     );
   }
   const sb = await supabaseServer();
-  const today = new Date().toISOString().slice(0, 10);
-  const in14 = new Date(Date.now() + 14 * 864e5).toISOString().slice(0, 10);
+  const today = todayLocal();
+  const in14 = todayLocal(new Date(Date.now() + 14 * 864e5));
   const [{ data: balances }, { data: requests }, { data: types }, { data: att }, { data: shifts }, { data: pay }] = await Promise.all([
     sb.from("leave_balances").select("*").eq("staff_id", me.staff_id),
     sb.from("leave_requests").select("id, from_date, to_date, days, status, reason, decision_note, leave_types(name)").eq("staff_id", me.staff_id).order("from_date", { ascending: false }).limit(20),

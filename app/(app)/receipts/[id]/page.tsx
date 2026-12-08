@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/SubmitButton";
 import { StaffNoField } from "@/components/StaffNoField";
 import { notFound } from "next/navigation";
 import { Flash, Shell } from "@/components/Shell";
@@ -62,8 +63,8 @@ export default async function ReceiptPage({ params, searchParams }: { params: Pr
         {draft && (lines?.length ?? 0) > 0 && (
           <div className="row" style={{ marginTop: 12 }}>
             <StaffNoField label="Staff number of who counted (needed to post)" />
-            <button className="btn secondary" type="submit" name="then" value="save">{t("common.save")}</button>
-            <button className="btn accent" type="submit" name="then" value="post">{t("receipt.post")}</button>
+            <SubmitButton className="btn secondary" name="then" value="save">{t("common.save")}</SubmitButton>
+            <SubmitButton className="btn accent" name="then" value="post">{t("receipt.post")}</SubmitButton>
           </div>
         )}
       </form>
@@ -80,7 +81,7 @@ export default async function ReceiptPage({ params, searchParams }: { params: Pr
                 <div className="field"><label>{t("receipt.cost_per_bag")} ({me.branch.currency})</label><input name="cost" inputMode="decimal" /></div>
                 <div className="field"><label>{t("receipt.batch")}</label><input name="batch_no" /></div>
               </div>
-              <button className="btn" type="submit">{t("common.add")}</button>
+              <SubmitButton className="btn">{t("common.add")}</SubmitButton>
             </form>
           </div>
           {(lines ?? []).map((l) => (

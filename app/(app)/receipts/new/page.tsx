@@ -1,3 +1,4 @@
+import { todayLocal } from "@/lib/format";
 import { Flash, Shell } from "@/components/Shell";
 import type { SP } from "@/lib/flash";
 import { ctx } from "@/lib/session";
@@ -12,7 +13,7 @@ export default async function NewReceipt({ searchParams }: { searchParams: SP })
       <div className="card">
         <form action={newReceipt}>
           <div className="form-grid">
-            <div className="field"><label>{t("receipt.received_on")}</label><input type="date" name="received_on" defaultValue={new Date().toISOString().slice(0, 10)} /></div>
+            <div className="field"><label>{t("receipt.received_on")}</label><input type="date" name="received_on" defaultValue={todayLocal()} /></div>
             <div className="field"><label>{t("receipt.truck")}</label><input name="truck_plate" /></div>
             <div className="field"><label>{t("receipt.driver")}</label><input name="driver_name" /></div>
             <div className="field"><label>{t("receipt.waybill")}</label><input name="waybill_ref" /></div>

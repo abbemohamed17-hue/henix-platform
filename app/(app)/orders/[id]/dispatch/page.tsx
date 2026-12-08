@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/SubmitButton";
 import { StaffNoField } from "@/components/StaffNoField";
 import { notFound, redirect } from "next/navigation";
 import { Flash, Shell } from "@/components/Shell";
@@ -59,7 +60,7 @@ export default async function DispatchPage({ params, searchParams }: { params: P
             <div className="field"><label>{t("dispatch.driver_phone")}</label><input name="driver_phone" inputMode="tel" /></div>
           </div>
           <StaffNoField label="Staff number of who loaded the bags" />
-          <button className="btn accent block" type="submit">{t("dispatch.post")}</button>
+          <SubmitButton className="btn accent block">{t("dispatch.post")}</SubmitButton>
         </div>
       </form>
     </Shell>

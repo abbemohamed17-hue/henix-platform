@@ -1,3 +1,4 @@
+import { todayLocal } from "@/lib/format";
 import { branchTitle } from "@/lib/branding";
 import Link from "next/link";
 import { FactoryDashboard } from "@/components/Factory";
@@ -17,7 +18,7 @@ const REAL = new Set(["suppliers", "intake", "raw-store", "recipes", "production
 export async function MillLiveHome({ c, view = {} }: { c: Ctx; view?: Record<string, string> }) {
   const { me } = c;
   const sb = await supabaseServer();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayLocal();
   const money = me.role === "owner" || me.role === "accountant";
   const [{ data: today_d }, { count: pending }, { data: raw }, { data: owed }, { data: batches }] = await Promise.all([
     sb.from("deliveries").select("net_kg").eq("branch_id", me.branch.id).eq("received_on", today).neq("status", "rejected"),

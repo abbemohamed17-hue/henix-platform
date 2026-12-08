@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Flash, Money, Shell } from "@/components/Shell";
 import { one, type SP } from "@/lib/flash";
-import { fmtDate } from "@/lib/format";
+import { fmtDate , todayLocal } from "@/lib/format";
 import { kg, millCtx } from "@/lib/mill";
 import { supabaseServer } from "@/lib/supabase/server";
 import { addDelivery, cancelNotice, decideDelivery } from "../actions";
@@ -20,7 +20,7 @@ export default async function IntakePage({ searchParams }: { searchParams: SP })
   const sp = await searchParams;
   const show = one(sp.show) || "all";
   const sb = await supabaseServer();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayLocal();
   let q = sb.from("deliveries").select("*, suppliers(name), materials(name)").eq("branch_id", me.branch.id)
     .order("created_at", { ascending: false }).limit(100);
   if (show !== "all") q = q.eq("status", show);

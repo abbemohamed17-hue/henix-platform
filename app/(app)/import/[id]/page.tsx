@@ -1,3 +1,4 @@
+import { SubmitButton } from "@/components/SubmitButton";
 import { notFound } from "next/navigation";
 import { Flash, Shell } from "@/components/Shell";
 import { one, type SP } from "@/lib/flash";
@@ -86,11 +87,11 @@ export default async function ImportPreview({ params, searchParams }: { params: 
           {blocking.length > 0 && <div className="notice warn" style={{ width: "100%" }}>{t("import.blocked", { n: blocking.length })}</div>}
           <form action={createReceipt}>
             <input type="hidden" name="id" value={b.id} />
-            <button className="btn accent" type="submit" disabled={blocking.length > 0}>{t("import.create_receipt")}</button>
+            <SubmitButton className="btn accent" disabled={blocking.length> 0}>{t("import.create_receipt")}</SubmitButton>
           </form>
           <form action={discardImport}>
             <input type="hidden" name="id" value={b.id} />
-            <button className="btn secondary" type="submit">{t("import.discard")}</button>
+            <SubmitButton className="btn secondary">{t("import.discard")}</SubmitButton>
           </form>
         </div>
       )}

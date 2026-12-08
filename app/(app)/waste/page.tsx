@@ -15,7 +15,7 @@ const GRADES: [string, string][] = [
 
 /** Waste and loss: take lost bags or kg out of stock, with cause, quality class and who did it. */
 export default async function WastePage({ searchParams }: { searchParams: SP }) {
-  const c = await ctx({ roles: ["owner", "storekeeper", "production_operator", "accountant"], perm: "stock" });
+  const c = await ctx({ roles: ["owner", "storekeeper", "production_operator"], perm: "stock" });
   const { me } = c;
   const sb = await supabaseServer();
   const mill = me.branch.kind === "mill";
