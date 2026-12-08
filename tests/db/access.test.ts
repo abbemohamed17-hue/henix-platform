@@ -174,14 +174,14 @@ describe("accountant (phase 4)", () => {
 });
 
 describe("staff names", () => {
-  it("clerks and the accountant see who sold, never addresses or phones", () =>
+  it("clerks and the accountant see who sold, and their department, never addresses or phones", () =>
     inTx(async (c) => {
       const w = await makeWorld(c);
       for (const u of [w.clerk.id, w.acct.id]) {
         await as(c, u);
         const rows = await all<Record<string, unknown>>(c, "select * from staff_names");
         expect(rows.length).toBeGreaterThanOrEqual(4);
-        expect(Object.keys(rows[0]).sort()).toEqual(["branch_id", "full_name", "id", "staff_no"]);
+        expect(Object.keys(rows[0]).sort()).toEqual(["branch_id", "department", "full_name", "id", "is_active", "staff_no"]);
         expect(rows.every((r) => r.branch_id === w.mog)).toBe(true);
       }
     }));
