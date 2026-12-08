@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Icon } from "@/components/Icon";
 import { Shell } from "@/components/Shell";
 import { MILL_DEPTS } from "@/lib/departments";
 import { menuFor } from "@/lib/menu";
@@ -6,10 +7,10 @@ import { millCtx } from "@/lib/mill";
 
 const STAFF = ["owner", "storekeeper", "sales_clerk", "gate_clerk", "production_operator", "hr", "mechanic"] as const;
 
-const COMMON: { title: string; color: string; links: [string, string][] }[] = [
-  { title: "Report & logbooks", color: "#B3261E", links: [["/service", "🚨 Report a problem"], ["/log#write", "📓 Write in the logbook"], ["/log", "📖 Read the logbook"], ["/routines", "☑️ Daily checks"]] },
-  { title: "Reports & trends", color: "#1F5132", links: [["/mill/board", "📺 Morning board"], ["/reports", "📊 Reports"], ["/mill/trace", "🔎 Trace a bag"], ["/waste", "🗑️ Waste"]] },
-  { title: "Messages & safety", color: "#8A5A12", links: [["/mill/notices", "📣 Important messages"], ["/mill/notices#lock", "🔒 Lock an area"], ["/log?dept=safety", "🦺 Safety log"]] },
+const COMMON: { title: string; icon: string; color: string; links: [string, string][] }[] = [
+  { title: "Report & logbooks", icon: "siren", color: "#B3261E", links: [["/service", "Report a problem"], ["/log#write", "Write in the logbook"], ["/log", "Read the logbook"], ["/routines", "Daily checks"]] },
+  { title: "Reports & trends", icon: "trend", color: "#1F5132", links: [["/mill/board", "Morning board"], ["/reports", "Reports"], ["/mill/trace", "Trace a bag"], ["/waste", "Waste"]] },
+  { title: "Messages & safety", icon: "megaphone", color: "#8A5A12", links: [["/mill/notices", "Important messages"], ["/mill/notices#lock", "Lock an area"], ["/log?dept=safety", "Safety log"]] },
 ];
 
 /** Menu centre: everything in the mill, one click away, grouped by department in coloured blocks. */
@@ -30,7 +31,7 @@ export default async function CenterPage() {
       <div className="center-grid">
         {MILL_DEPTS.map((d) => (
           <section key={d.key} className="center-block" style={{ ["--dc" as string]: d.color }}>
-            <Link href={`/mill/dept/${d.key}`} className="center-title"><span>{d.icon}</span>{d.name}<em>→</em></Link>
+            <Link href={`/mill/dept/${d.key}`} className="center-title"><span className="ci"><Icon name={d.icon} size={18} /></span>{d.name}<em>→</em></Link>
             <div className="center-links">
               {deptLinks(d.links).map(([h, l]) => <Link key={h} href={h}>{l}</Link>)}
             </div>
@@ -38,7 +39,7 @@ export default async function CenterPage() {
         ))}
         {COMMON.map((g) => (
           <section key={g.title} className="center-block" style={{ ["--dc" as string]: g.color }}>
-            <p className="center-title">{g.title}</p>
+            <p className="center-title"><span className="ci"><Icon name={g.icon} size={18} /></span>{g.title}</p>
             <div className="center-links">
               {deptLinks(g.links).map(([h, l]) => <Link key={h} href={h}>{l}</Link>)}
             </div>

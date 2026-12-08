@@ -12,3 +12,6 @@ coverage/
 # Local tool config written by editor plugins (not project files)
 .claude/
 .claudeignore
+
+# Supabase CLI cache
+supabase/.temp/

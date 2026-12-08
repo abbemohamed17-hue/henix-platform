@@ -1,4 +1,5 @@
 import { Notices } from "@/components/Factory";
+import { Icon } from "@/components/Icon";
 import { Flash, Shell } from "@/components/Shell";
 import { StaffNoField } from "@/components/StaffNoField";
 import { boardNotices } from "@/lib/board";
@@ -78,7 +79,7 @@ export default async function NoticesPage({ searchParams }: { searchParams: SP }
           {lockouts.map((l) => (
             <form key={l.id} action={endLockout} className="reg-row">
               <input type="hidden" name="id" value={l.id} />
-              <span>🔒 <b>{l.area}</b> · {l.reason}</span>
+              <span className="ii"><Icon name="lock" size={14} /> <b>{l.area}</b> · {l.reason}</span>
               <input name="staff_no" required placeholder="Staff no." style={{ maxWidth: 120 }} />
               <button className="btn secondary" type="submit">Remove</button>
             </form>

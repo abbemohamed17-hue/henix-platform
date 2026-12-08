@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Icon } from "@/components/Icon";
 import { Suspense, type ReactNode } from "react";
 import { SideNav, type NavItem } from "./SideNav";
 import { META, menuFor } from "@/lib/menu";
@@ -45,7 +46,7 @@ export async function Shell({ ctx, title, children, back, hideTitle }: {
     ? (await (await supabaseServer()).from("orders").select("id", { count: "exact", head: true }).eq("branch_id", me.branch.id).eq("status", "new")).count ?? 0
     : 0;
   const items: NavItem[] = menuFor(me).map((m) => ({
-    href: m.href, label: t(m.key), icon: META[m.href]?.icon ?? "•", group: META[m.href]?.group ?? "Admin",
+    href: m.href, label: t(m.key), icon: META[m.href]?.icon ?? "grid", group: META[m.href]?.group ?? "Admin",
   }));
   const tabs = TAB_ORDER.filter((h) => items.some((m) => m.href === h)).slice(0, 3);
   const brand = <Link href="/" className="side-logo"><span className="side-mark"><Logo /></span><span><b>Henix</b><small>Feeds platform</small></span></Link>;
@@ -83,8 +84,8 @@ export async function Shell({ ctx, title, children, back, hideTitle }: {
           <form action="/search" className="top-search" role="search">
             <input name="q" placeholder="Search orders, customers, products…" aria-label="Search" />
           </form>
-          <Link href="/search" className="icon-btn search-mobile" aria-label="Search">🔍</Link>
-          <Link href="/#attention" className="icon-btn bell" aria-label={`Needs you now${alerts ? `: ${alerts} new orders` : ""}`}>🔔{alerts > 0 && <span className="bell-count">{alerts > 99 ? "99+" : alerts}</span>}</Link>
+          <Link href="/search" className="icon-btn search-mobile" aria-label="Search"><Icon name="search" size={18} /></Link>
+          <Link href="/#attention" className="icon-btn bell" aria-label={`Needs you now${alerts ? `: ${alerts} new orders` : ""}`}><Icon name="bell" size={18} />{alerts > 0 && <span className="bell-count">{alerts > 99 ? "99+" : alerts}</span>}</Link>
           {me.branches.length > 1 ? (
             <form action={setBranch} className="branch-switch">
               <select name="branch" defaultValue={me.branch.id} aria-label={t("common.branch")}>
