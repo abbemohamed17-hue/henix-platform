@@ -59,8 +59,8 @@ export async function Shell({ ctx, title, children, back, hideTitle }: {
   ].filter(([h]) => h.startsWith("/orders/new") ? items.some((m) => m.href === "/orders") : items.some((m) => m.href === h.split("#")[0]));
   const footer = (
     <>
-      <div className="me-chip"><span className="avatar">{me.full_name.slice(0, 1).toUpperCase()}</span>
-        <span><b>{me.full_name}</b><small>{t(`role.${me.role}` as never)}</small></span></div>
+      <Link href="/account" className="me-chip" title="My account"><span className="avatar">{me.full_name.slice(0, 1).toUpperCase()}</span>
+        <span><b>{me.full_name}</b><small>{t(`role.${me.role}` as never)}</small></span></Link>
       {me.branches.length > 1 && <BranchSwitch branches={switchList} current={me.branch.id} className="side-switch" />}
       <form action={logout}><button className="btn small secondary block" type="submit">{t("common.logout")}</button></form>
     </>
@@ -84,8 +84,8 @@ export async function Shell({ ctx, title, children, back, hideTitle }: {
           <Link href="/#attention" className="icon-btn bell" aria-label={`Needs you now${alerts ? `: ${alerts} new orders` : ""}`}><Icon name="bell" size={18} />{alerts > 0 && <span className="bell-count">{alerts > 99 ? "99+" : alerts}</span>}</Link>
           {me.branches.length > 1 ? <BranchSwitch branches={switchList} current={me.branch.id} className="branch-switch" /> : <span className="branch-pill">{branchTitle(me.branch)}</span>}
           <LangSwitch locale={locale} t={t} />
-          <span className="top-user"><span className="avatar">{me.full_name.slice(0, 1).toUpperCase()}</span>
-            <span className="top-user-text"><b>{me.full_name}</b><small>{t(`role.${me.role}` as never)}</small></span></span>
+          <Link href="/account" className="top-user" title="My account"><span className="avatar">{me.full_name.slice(0, 1).toUpperCase()}</span>
+            <span className="top-user-text"><b>{me.full_name}</b><small>{t(`role.${me.role}` as never)}</small></span></Link>
           <form action={logout} className="top-logout"><button className="btn small secondary" type="submit">{t("common.logout")}</button></form>
         </header>
         <main>

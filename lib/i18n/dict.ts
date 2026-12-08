@@ -51,6 +51,9 @@ export const en = {
   "login.inactive": "Your access has been turned off. Speak to the owner.",
   "login.demo_title": "Try the demo",
   "login.demo_hint": "One tap logs you in with demo data.",
+  "login.google": "Log in with Google",
+  "login.google_hint": "Works after you have connected Google under My account.",
+  "login.google_failed": "Google sign-in could not start. Try again.",
 
   "invite.title": "Accept invite",
   "invite.hello": "Welcome",
@@ -409,6 +412,9 @@ export const so: Record<DictKey, string> = {
   "login.demo_hint": "Hal taabasho ayaa ku gelinaysa xog tijaabo ah.",
   "login.failed": "Lambarka taleefanka ama furaha sirta waa khalad.",
   "login.inactive": "Galitaankaaga waa la xiray. La hadal milkiilaha.",
+  "login.google": "Ku gal Google",
+  "login.google_hint": "Waxay shaqaysaa marka aad Google ku xirto My account.",
+  "login.google_failed": "Google lama bilaabi karo. Isku day mar kale.",
 
   "invite.title": "Aqbal martiqaadka",
   "invite.hello": "Soo dhawoow",

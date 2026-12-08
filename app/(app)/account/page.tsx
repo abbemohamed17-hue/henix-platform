@@ -1,0 +1,41 @@
+import { Flash, Shell } from "@/components/Shell";
+import type { SP } from "@/lib/flash";
+import { googleEnabled } from "@/lib/google";
+import { ctx } from "@/lib/session";
+import { supabaseServer } from "@/lib/supabase/server";
+import { connectGoogle, disconnectGoogle } from "./actions";
+
+// "My account": how this person logs in. Open to every role.
+export default async function AccountPage({ searchParams }: { searchParams: SP }) {
+  const c = await ctx();
+  const sp = await searchParams;
+  const sb = await supabaseServer();
+  const { data } = await sb.auth.getUserIdentities();
+  const google = (data?.identities ?? []).find((i) => i.provider === "google");
+  const googleEmail = (google?.identity_data?.email as string | undefined) ?? null;
+  return (
+    <Shell ctx={c} title="My account" back="/">
+      <Flash sp={sp} />
+      <div className="card">
+        <h2>Phone number and password</h2>
+        <p className="muted">This is your main way in. It always keeps working.</p>
+      </div>
+      <div className="card">
+        <h2>Log in with Google</h2>
+        {!googleEnabled() ? (
+          <p className="muted">Google login is not switched on yet.</p>
+        ) : google ? (
+          <>
+            <p>Connected to <b>{googleEmail ?? "your Google account"}</b>. You can tap “Log in with Google” on the login page.</p>
+            <form action={disconnectGoogle}><button className="btn secondary" type="submit">Remove Google</button></form>
+          </>
+        ) : (
+          <>
+            <p className="muted">Connect your Google account once. After that you can log in with one tap, without typing your password. Only you can connect it, while you are logged in.</p>
+            <form action={connectGoogle}><button className="btn" type="submit">Connect Google</button></form>
+          </>
+        )}
+      </div>
+    </Shell>
+  );
+}
