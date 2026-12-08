@@ -442,6 +442,8 @@ th { color: #7b857b; }
 .k small { color: var(--muted); font-size: .78rem; }
 .oc-grid { display: grid; gap: 16px; margin-bottom: 22px; }
 .oc-grid .panel { margin-bottom: 0; }
+.oc-grid > * { min-width: 0; } /* a wide table must scroll inside its panel, not push the page sideways on a phone */
+.oc-grid { grid-template-columns: minmax(0, 1fr); }
 .oc-right { display: grid; gap: 16px; align-content: start; }
 @media (min-width: 1180px) { .oc-grid { grid-template-columns: 260px minmax(0, 1fr) 340px; align-items: start; } }
 @media (min-width: 720px) and (max-width: 1179px) { .oc-grid { grid-template-columns: 1fr 1fr; } .oc-main { grid-column: 1 / -1; order: 3; } }
