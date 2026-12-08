@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FactoryDashboard } from "@/components/Factory";
 import { Money } from "@/components/Shell";
 import { demoEnabled } from "@/lib/demo";
 import { SECTIONS } from "@/lib/demo-mill";
@@ -70,6 +71,8 @@ export async function MillLiveHome({ c, view = {} }: { c: Ctx; view?: Record<str
         <Link className="k" href="/mill/machines"><span className="k-label">Machines</span><span className={`k-tag ${down ? "red" : "green"}`}>{down ? `${down} stopped` : "all running"}</span><b className="num">{(mach ?? []).length}</b><small>in use</small></Link>
         {(money || me.role === "sales_clerk") && <Link className="k" href="/money?tab=invoices"><span className="k-label">Sold in Kenya</span><span className="k-tag green">today</span><b className="num"><Money minor={soldToday} currency={me.branch.currency} /></b><small>invoiced today</small></Link>}
       </div>
+
+      {me.role !== "accountant" && <FactoryDashboard c={c} />}
 
       <div className="oc-grid">
         <div className="panel oc-left">
