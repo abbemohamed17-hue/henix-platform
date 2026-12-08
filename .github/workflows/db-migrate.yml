@@ -28,10 +28,22 @@ jobs:
             echo "::error::Repository secret SUPABASE_DB_URL is not set; nothing was applied."
             exit 1
           fi
-          # check the shape first, so a malformed secret is never echoed by psql into the log
-          if [[ "$DB_URL" =~ [[:space:]] || "$DB_URL" == *"["* || "$DB_URL" == *"]"* || "$DB_URL" == *"%5B"* || "$DB_URL" == *"%5D"* \
-                || ! "$DB_URL" =~ ^postgres(ql)?://[^:/@]+:[^@]+@[^/]+/[^/]+$ ]]; then
-            echo "::error::SUPABASE_DB_URL does not look like postgresql://user:password@host:port/db (no brackets or spaces). Nothing was applied."
+          # trim surrounding whitespace (a pasted secret often ends with a line break), then check the
+          # shape and name the problem without ever printing the value
+          DB_URL="$(printf '%s' "$DB_URL" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+          problem=""
+          case "$DB_URL" in
+            *$'\n'*|*$'\r'*) problem="it has more than one line" ;;
+            *" "*|*$'\t'*) problem="it contains a space" ;;
+            *"["*|*"]"*|*"%5B"*|*"%5D"*) problem="it still has the [ ] brackets around the password" ;;
+            postgresql://*|postgres://*) ;;
+            *) problem="it does not start with postgresql://" ;;
+          esac
+          if [ -z "$problem" ] && [[ ! "$DB_URL" =~ ^postgres(ql)?://[^:/@]+:[^@]+@[^/@]+/[^/@]+$ ]]; then
+            problem="it is not in the form postgresql://USER:PASSWORD@HOST:PORT/DATABASE (an @ or / in the password must be written %40 or %2F)"
+          fi
+          if [ -n "$problem" ]; then
+            echo "::error::SUPABASE_DB_URL is not usable: $problem. Nothing was applied."
             exit 1
           fi
           base=$(tr -dc '0-9a-z' < supabase/migrations/.live-baseline)
