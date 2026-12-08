@@ -22,6 +22,7 @@ export default async function StockPage({ searchParams }: { searchParams: SP }) 
       )}
       {["owner", "storekeeper"].includes(me.role) && (
         <div className="row" style={{ marginBottom: 14 }}>
+          <Link className="btn" href="/stock/opening">+ Add stock</Link>
           <Link className="btn secondary" href="/stock/count">{t("menu.count")}</Link>
         </div>
       )}
