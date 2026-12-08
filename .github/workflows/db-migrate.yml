@@ -28,6 +28,12 @@ jobs:
             echo "::error::Repository secret SUPABASE_DB_URL is not set; nothing was applied."
             exit 1
           fi
+          # check the shape first, so a malformed secret is never echoed by psql into the log
+          if [[ "$DB_URL" =~ [[:space:]] || "$DB_URL" == *"["* || "$DB_URL" == *"]"* || "$DB_URL" == *"%5B"* || "$DB_URL" == *"%5D"* \
+                || ! "$DB_URL" =~ ^postgres(ql)?://[^:/@]+:[^@]+@[^/]+/[^/]+$ ]]; then
+            echo "::error::SUPABASE_DB_URL does not look like postgresql://user:password@host:port/db (no brackets or spaces). Nothing was applied."
+            exit 1
+          fi
           base=$(tr -dc '0-9a-z' < supabase/migrations/.live-baseline)
           applied=$(psql "$DB_URL" -At -v ON_ERROR_STOP=1 -c "select name from supabase_migrations.schema_migrations")
           for f in $(ls supabase/migrations/*.sql | sort); do
