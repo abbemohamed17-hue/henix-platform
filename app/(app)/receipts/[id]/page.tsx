@@ -18,7 +18,7 @@ export default async function ReceiptPage({ params, searchParams }: { params: Pr
   const sb = await supabaseServer();
   const [{ data: r }, { data: lines }, { data: products }] = await Promise.all([
     sb.from("receipts").select("*").eq("id", id).maybeSingle(),
-    sb.from("receipt_lines").select("*, products(name, name_so, bag_size_kg), finished_lots(lot_no)").eq("receipt_id", id).order("created_at"),
+    sb.from("receipt_lines").select("*, products(name, name_so, bag_size_kg), finished_lots!receipt_lines_finished_lot_id_fkey(lot_no)").eq("receipt_id", id).order("created_at"),
     sb.from("products").select("id, name, name_so").eq("is_active", true).order("name"),
   ]);
   if (!r) notFound();
