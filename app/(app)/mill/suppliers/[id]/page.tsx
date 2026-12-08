@@ -29,7 +29,7 @@ export default async function SupplierPage({ params, searchParams }: { params: P
   for (const p of (prices ?? []) as unknown as { material_id: string; price_per_kg_minor: number; currency: string; valid_from: string; materials: { name: string } | null }[]) {
     if (!latest.has(p.material_id)) latest.set(p.material_id, { name: p.materials?.name ?? "", price: p.price_per_kg_minor, currency: p.currency, from: p.valid_from });
   }
-  const statement = `Henix Feeds Ngong - statement for ${s.name}\nDelivered: ${formatMinor(s.delivered_minor, s.currency)}\nPaid: ${formatMinor(s.paid_minor, s.currency)}\nWe owe you: ${formatMinor(s.owed_minor, s.currency)}\n\nAll your deliveries and payments (link works 30 days):\n${signLink("supplier", id, `/supplier/${id}`)}`;
+  const statement = `Henix Feeds Nairobi - statement for ${s.name}\nDelivered: ${formatMinor(s.delivered_minor, s.currency)}\nPaid: ${formatMinor(s.paid_minor, s.currency)}\nWe owe you: ${formatMinor(s.owed_minor, s.currency)}\n\nAll your deliveries and payments (link works 30 days):\n${signLink("supplier", id, `/supplier/${id}`)}`;
   return (
     <Shell ctx={c} title={s.name} back="/mill/suppliers">
       <Flash sp={sp} />

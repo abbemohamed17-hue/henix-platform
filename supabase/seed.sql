@@ -3,7 +3,7 @@
 -- Product names and prices are sample figures: change them on the Products screen.
 insert into public.branches (code, name, kind, currency, whatsapp_number, is_active) values
   ('MOG', 'Mogadishu', 'sales', 'USD', null, true),
-  ('NGO', 'Ngong', 'mill', 'KES', null, false)
+  ('NGO', 'Nairobi', 'mill', 'KES', null, false)
 on conflict (code) do nothing;
 
 insert into public.products (name, name_so, bag_size_kg, import_name) values

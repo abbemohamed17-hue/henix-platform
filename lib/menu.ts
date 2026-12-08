@@ -32,7 +32,7 @@ export const MENU: Item[] = [
   { href: "/changes", key: "menu.changes", roles: ["owner"] },
 ];
 
-// Tiles of a mill branch (Ngong).
+// Tiles of a mill branch (Nairobi).
 export const MILL_MENU: Item[] = [
   { href: "/mill/intake", key: "menu.mill_intake", roles: ["owner", "storekeeper", "gate_clerk"], perm: "mill" },
   { href: "/mill/suppliers", key: "menu.mill_suppliers", roles: ["owner", "storekeeper", "gate_clerk"], perm: "mill" },

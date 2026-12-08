@@ -26,7 +26,7 @@ export default async function ImportPage({ searchParams }: { searchParams: SP })
         </ol>
       </div>
       <div className="card">
-        <p className="eyebrow">Truck from Ngong or a loading sheet</p>
+        <p className="eyebrow">Truck from Nairobi or a loading sheet</p>
         <form action={uploadSheet}>
           <div className="field">
             <label htmlFor="file">{t("import.choose_file")}</label>

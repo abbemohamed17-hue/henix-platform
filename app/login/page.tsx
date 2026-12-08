@@ -29,7 +29,7 @@ export default async function LoginPage({ searchParams }: { searchParams: SP }) 
         <div className="auth-brand"><Logo /><LangSwitch locale={locale} t={t} /></div>
         <p className="eyebrow">Henix business system</p>
         <h1>From the mill to the customer. Every bag counted, every sale paid.</h1>
-        <p>One system for Henix Group: the feed mill in Ngong, the sales branch in Mogadishu, and every branch that comes next. On the office PC and on every phone.</p>
+        <p>One system for Henix Group: the feed mill in Nairobi, the sales branch in Mogadishu, and every branch that comes next. On the office PC and on every phone.</p>
         <ol className="auth-chain" aria-label="How Henix works">
           {CHAIN.map(([icon, title, note]) => (
             <li key={title}><span><Icon name={icon} size={18} /></span><b>{title}</b><small>{note}</small></li>
