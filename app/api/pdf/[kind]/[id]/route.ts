@@ -59,7 +59,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ kind: st
       ...(adj.length ? [["Original total", formatMinor(inv.total_minor, inv.currency)] as [string, string]] : []),
       ...adj.map((x) => [`${x.kind === "void" ? "Cancelled" : "Correction"} ${x.number}`, formatMinor(x.amount_minor, inv.currency)] as [string, string]),
       ["Total", formatMinor(total, inv.currency)],
-      ...(pays ?? []).map((p) => [`Paid ${fmtDate(p.paid_on)} ${p.method}${p.reference ? " " + p.reference : ""}`, formatMinor(p.amount_minor, inv.currency)] as [string, string]),
+      ...(pays ?? []).map((p) => [`${Number(p.amount_minor) < 0 ? "Refunded" : "Paid"} ${fmtDate(p.paid_on)} ${p.method}${p.reference ? " " + p.reference : ""}`, formatMinor(p.amount_minor, inv.currency)] as [string, string]),
       ["Open", formatMinor(total - paid, inv.currency)],
     ],
     footer: "Henix Feeds · internal document, not a tax invoice",

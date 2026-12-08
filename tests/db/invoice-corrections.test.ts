@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { as, asAdmin, errorOf, inTx, one } from "./helpers";
+import { all, as, asAdmin, errorOf, inTx, one } from "./helpers";
 import { makeWorld, receive, type World } from "./world";
 import type pg from "pg";
 
@@ -48,15 +48,42 @@ describe("invoice corrections and cancelling", () => {
       expect(await errorOf(c, "select correct_invoice($1, 100, 'x')", [inv.invoice_id])).toMatch(/cancelled/);
     }));
 
-  it("an invoice with payments cannot be cancelled, and adjustments cannot be written or changed directly", () =>
+  it("a paid sale can be cancelled: the money is refunded and the bags come back", () =>
+    inTx(async (c) => {
+      const w = await makeWorld(c);
+      await receive(c, w, [{ product: w.dairy, bags: 20 }]);
+      await as(c, w.clerk.id);
+      const r = (await one<{ r: { order_id: string } }>(c, "select post_counter_sale($1, $2::jsonb, null, 'mobile_money') r", [w.mog, lines([w.dairy, 2])])).r;
+      const inv = await one<{ invoice_id: string }>(c, "select invoice_id from invoice_status where order_id = $1", [r.order_id]);
+      expect(await stock(c, w, w.dairy)).toBe(18);
+      await c.query("select void_invoice($1, 'wrong product', true)", [inv.invoice_id]);
+      expect(await stock(c, w, w.dairy)).toBe(20);
+      const s = await one<{ total_minor: string; paid_minor: string; open_minor: string; is_void: boolean }>(c, "select * from invoice_status where invoice_id = $1", [inv.invoice_id]);
+      expect(s).toMatchObject({ total_minor: "0", paid_minor: "0", open_minor: "0", is_void: true });
+      const pays = await all<{ amount_minor: string; method: string }>(c, "select amount_minor, method from customer_payments where invoice_id = $1 order by created_at", [inv.invoice_id]);
+      expect(pays.map((p) => [Number(p.amount_minor), p.method])).toEqual([[5000, "mobile_money"], [-5000, "mobile_money"]]);
+    }));
+
+  it("lowering a paid invoice refunds the difference", () =>
     inTx(async (c) => {
       const w = await makeWorld(c);
       await receive(c, w, [{ product: w.dairy, bags: 20 }]);
       await as(c, w.clerk.id);
       const r = (await one<{ r: { order_id: string } }>(c, "select post_counter_sale($1, $2::jsonb, null, 'cash') r", [w.mog, lines([w.dairy, 2])])).r;
       const inv = await one<{ invoice_id: string }>(c, "select invoice_id from invoice_status where order_id = $1", [r.order_id]);
-      expect(await errorOf(c, "select void_invoice($1, 'x', true)", [inv.invoice_id])).toMatch(/payments/);
-      expect(await errorOf(c, "select correct_invoice($1, 1000, 'x')", [inv.invoice_id])).toMatch(/already paid/);
+      await c.query("select correct_invoice($1, 4000, 'discount')", [inv.invoice_id]);
+      const s = await one<{ total_minor: string; paid_minor: string; open_minor: string }>(c, "select * from invoice_status where invoice_id = $1", [inv.invoice_id]);
+      expect(s).toMatchObject({ total_minor: "4000", paid_minor: "4000", open_minor: "0" });
+      expect(await errorOf(c, "select record_payment((select customer_id from invoices where id = $1), -100, 'cash', $1, null, null)", [inv.invoice_id])).toMatch(/more than zero/);
+    }));
+
+  it("adjustments cannot be written or changed directly", () =>
+    inTx(async (c) => {
+      const w = await makeWorld(c);
+      await receive(c, w, [{ product: w.dairy, bags: 20 }]);
+      await as(c, w.clerk.id);
+      const r = (await one<{ r: { order_id: string } }>(c, "select post_counter_sale($1, $2::jsonb, null, 'cash') r", [w.mog, lines([w.dairy, 2])])).r;
+      const inv = await one<{ invoice_id: string }>(c, "select invoice_id from invoice_status where order_id = $1", [r.order_id]);
       expect(await errorOf(c, "insert into invoice_adjustments (branch_id, invoice_id, number, kind, amount_minor, currency, reason) values ($1, $2, 'X', 'void', 0, 'USD', 'x')", [w.mog, inv.invoice_id])).not.toBeNull();
       await as(c, w.store.id);
       expect(await errorOf(c, "select correct_invoice($1, 4000, 'x')", [inv.invoice_id])).toMatch(/not allowed|not found/);
