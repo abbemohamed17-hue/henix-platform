@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Icon } from "@/components/Icon";
 import { notFound } from "next/navigation";
 import { Shell } from "@/components/Shell";
 import { deptStates } from "@/lib/board";
@@ -36,7 +37,7 @@ export default async function DeptPage({ params }: { params: Promise<{ key: stri
   return (
     <Shell ctx={c} title={d.name} back="/">
       <div className="dept-hero" style={{ ["--dc" as string]: d.color }}>
-        <span className="dept-icon" aria-hidden>{d.icon}</span>
+        <span className="dept-icon" aria-hidden><Icon name={d.icon} size={30} /></span>
         <div>
           <p className="eyebrow">Department · {c.me.branch.name}</p>
           <h1>{d.name}</h1>
@@ -87,10 +88,10 @@ export default async function DeptPage({ params }: { params: Promise<{ key: stri
           <section className="panel">
             <div className="panel-head"><b>Locked areas and open work</b></div>
             {s.lockouts.map((l) => (
-              <div key={l.id} className="reg-row"><span>🔒 <b>{l.area}</b> · {l.reason}</span><span className={`pill ${l.risk === "high" ? "bad" : "warn"}`}>{l.risk} risk</span></div>
+              <div key={l.id} className="reg-row"><span className="ii"><Icon name="lock" size={14} /> <b>{l.area}</b> · {l.reason}</span><span className={`pill ${l.risk === "high" ? "bad" : "warn"}`}>{l.risk} risk</span></div>
             ))}
             {myJobs.map((j) => (
-              <div key={j.id} className="reg-row"><span>🔧 {j.number} · {j.description}</span><span className="muted small">{j.due_on ? `due ${j.due_on}` : ""}</span></div>
+              <div key={j.id} className="reg-row"><span className="ii"><Icon name="wrench" size={14} /> {j.number} · {j.description}</span><span className="muted small">{j.due_on ? `due ${j.due_on}` : ""}</span></div>
             ))}
           </section>
         )}
@@ -111,7 +112,7 @@ export default async function DeptPage({ params }: { params: Promise<{ key: stri
       <h2 className="section-title" style={{ marginTop: 18 }}>Other departments</h2>
       <div className="dept-tabs">
         {MILL_DEPTS.filter((x) => x.key !== d.key).map((x) => (
-          <Link key={x.key} href={`/mill/dept/${x.key}`} style={{ ["--dc" as string]: x.color }}><span>{x.icon}</span>{x.name}</Link>
+          <Link key={x.key} href={`/mill/dept/${x.key}`} style={{ ["--dc" as string]: x.color }}><Icon name={x.icon} size={16} />{x.name}</Link>
         ))}
       </div>
     </Shell>

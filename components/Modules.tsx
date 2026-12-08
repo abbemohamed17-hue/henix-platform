@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Icon } from "@/components/Icon";
 import { GROUPS, META, menuFor } from "@/lib/menu";
 import type { Ctx } from "@/lib/session";
 
@@ -22,7 +23,7 @@ export function Modules({ c }: { c: Ctx }) {
             <div className="modules">
               {list.map((m) => (
                 <Link key={m.href + m.key} href={m.href} className="module">
-                  <span className="module-icon" aria-hidden>{META[m.href]?.icon ?? "•"}</span>
+                  <span className="module-icon" aria-hidden><Icon name={META[m.href]?.icon ?? "grid"} size={20} /></span>
                   <span className="module-text">
                     <b>{c.t(m.key)}</b>
                     {META[m.href] && <small>{META[m.href].desc}</small>}

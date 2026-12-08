@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { Icon } from "@/components/Icon";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -24,7 +25,7 @@ export function SideNav({ items, groups, tabs, brand, footer }: {
 
   const link = (m: NavItem) => (
     <Link key={m.href} href={m.href} className={`nav-item ${isActive(m.href, path, tab) ? "on" : ""}`}>
-      <span className="nav-icon" aria-hidden>{m.icon}</span><span>{m.label}</span>
+      <span className="nav-icon" aria-hidden><Icon name={m.icon} size={18} /></span><span>{m.label}</span>
     </Link>
   );
   const tabItems = tabs.map((h) => items.find((m) => m.href === h)).filter(Boolean) as NavItem[];
@@ -40,7 +41,7 @@ export function SideNav({ items, groups, tabs, brand, footer }: {
           <button type="button" className="side-close" aria-label="Close menu" onClick={() => setOpen(false)}>×</button>
         </div>
         <nav className="side-scroll">
-          {link({ href: "/", label: "Home", icon: "🏠", group: "" })}
+          {link({ href: "/", label: "Home", icon: "home", group: "" })}
           {groups.map(([g, title]) => {
             const list = items.filter((m) => m.group === g);
             if (!list.length) return null;
@@ -50,13 +51,13 @@ export function SideNav({ items, groups, tabs, brand, footer }: {
         <div className="side-foot">{footer}</div>
       </aside>
       <nav className="tabbar no-print" aria-label="Quick menu">
-        <Link href="/" className={`tab ${path === "/" ? "on" : ""}`}><span aria-hidden>🏠</span>Home</Link>
+        <Link href="/" className={`tab ${path === "/" ? "on" : ""}`}><Icon name="home" size={20} />Home</Link>
         {tabItems.map((m) => (
           <Link key={m.href} href={m.href} className={`tab ${isActive(m.href, path, tab) ? "on" : ""}`}>
-            <span aria-hidden>{m.icon}</span>{m.label.split(" ")[0]}
+            <Icon name={m.icon} size={20} />{m.label.split(" ")[0]}
           </Link>
         ))}
-        <button type="button" className="tab" onClick={() => setOpen(true)}><span aria-hidden>☰</span>Menu</button>
+        <button type="button" className="tab" onClick={() => setOpen(true)}><Icon name="menu" size={20} />Menu</button>
       </nav>
     </>
   );

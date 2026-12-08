@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Icon } from "@/components/Icon";
 import { BoardClock, BoardRefresh } from "@/components/BoardLive";
 import { HENIX_LOGO } from "@/components/Shell";
 import { loadBoard } from "@/lib/board";
@@ -34,12 +35,12 @@ export default async function BoardPage() {
         <div className="bd-alerts">
           {b.lockouts.map((l) => (
             <div key={l.id} className={`bd-alert lock risk-${l.risk}`}>
-              <b>🔒 {l.area} locked</b><span>{l.reason} · {label(l.risk)} risk · until {time(l.expected_end_at)}</span>
+              <b className="ii"><Icon name="lock" size={18} /> {l.area} locked</b><span>{l.reason} · {label(l.risk)} risk · until {time(l.expected_end_at)}</span>
             </div>
           ))}
           {b.messages.map((m) => (
             <div key={m.id} className={`bd-alert msg lvl-${m.level}`}>
-              <b>{m.level === "urgent" ? "⚠️ " : "📣 "}{m.title}</b>{m.body && <span>{m.body}</span>}
+              <b><Icon name={m.level === "urgent" ? "siren" : "megaphone"} size={18} /> {m.title}</b>{m.body && <span>{m.body}</span>}
             </div>
           ))}
         </div>
@@ -104,7 +105,7 @@ export default async function BoardPage() {
               <em>{formatMinor(w.loss, w.currency)}</em>
             </div>
           ))}
-          {!b.wasteTop.length && <p className="bd-muted">No waste registered. 👍</p>}
+          {!b.wasteTop.length && <p className="bd-muted">No waste registered.</p>}
         </section>
 
         <section className="bd-card bd-week">
@@ -114,7 +115,7 @@ export default async function BoardPage() {
               <div key={d.date} className={`bd-col ${d.date === b.today ? "today" : ""} ${d.date < b.today ? "past" : ""}`}>
                 <b>{dayName(d.date)}</b>
                 {d.batches.map((x) => <span key={x.id} className="bd-chip batch">{x.label}</span>)}
-                {d.trucks.map((x) => <span key={x.id} className="bd-chip truck">🚚 {x.label}</span>)}
+                {d.trucks.map((x) => <span key={x.id} className="bd-chip truck"><Icon name="truck" size={13} /> {x.label}</span>)}
               </div>
             ))}
           </div>

@@ -3,7 +3,8 @@ import { FactoryDashboard } from "@/components/Factory";
 import { Money } from "@/components/Shell";
 import { demoEnabled } from "@/lib/demo";
 import { SECTIONS } from "@/lib/demo-mill";
-import { greeting, Modules, NeedsAttention, type Attention } from "@/components/Modules";
+import { greeting, NeedsAttention, type Attention } from "@/components/Modules";
+import { Icon } from "@/components/Icon";
 import { kg, tonnes } from "@/lib/mill";
 import { opsAttention } from "@/lib/ops-attention";
 import type { Ctx } from "@/lib/session";
@@ -28,6 +29,11 @@ export async function MillLiveHome({ c, view = {} }: { c: Ctx; view?: Record<str
     ? await sb.from("invoice_status").select("total_minor, is_void").eq("branch_id", me.branch.id).eq("issued_on", today)
     : { data: [] as { total_minor: number; is_void: boolean }[] };
   const low = (raw ?? []).filter((r) => r.is_low && r.reorder_level_kg > 0);
+  const monthStart = today.slice(0, 8) + "01";
+  const [{ data: fin }, { data: loaded }] = await Promise.all([
+    sb.from("mill_stock_by_product").select("bags").eq("branch_id", me.branch.id),
+    sb.from("shipment_lines").select("bags, shipments!inner(date_loaded)").eq("branch_id", me.branch.id).gte("shipments.date_loaded", monthStart),
+  ]);
   const { data: mach } = await sb.from("machine_status").select("id, code, name, status, next_service_on").eq("branch_id", me.branch.id).eq("is_active", true);
   const attn: Attention[] = [];
   if (pending) attn.push({ tag: `${pending} waiting`, title: `${pending} deliver${pending > 1 ? "ies" : "y"} at the gate to accept or reject`, href: "/mill/intake?show=pending", action: "Decide", tone: "bad" });
@@ -64,13 +70,15 @@ export async function MillLiveHome({ c, view = {} }: { c: Ctx; view?: Record<str
         </nav>
       </div>
 
-      <div className="kpi5">
-        <Link className="k" href="/mill/intake"><span className="k-label">Received today</span><span className={`k-tag ${pending ? "amber" : "green"}`}>{pending ?? 0} to decide</span><b className="num">{kg(receivedKg)}</b><small>raw material in</small></Link>
-        <Link className="k" href="/mill/raw-store"><span className="k-label">Raw store</span><span className={`k-tag ${low.length ? "red" : "green"}`}>{low.length ? `${low.length} low` : "OK"}</span><b className="num">{tonnes((raw ?? []).reduce((a, r) => a + Number(r.kg), 0))}</b><small>{(raw ?? []).length} materials</small></Link>
-        <Link className="k" href="/mill/production"><span className="k-label">Produced today</span><span className="k-tag mint">bags</span><b className="num">{(batches ?? []).reduce((a, b) => a + b.bags_out, 0).toLocaleString("en-US")}</b><small>posted batches</small></Link>
-        <Link className="k" href="/mill/machines"><span className="k-label">Machines</span><span className={`k-tag ${down ? "red" : "green"}`}>{down ? `${down} stopped` : "all running"}</span><b className="num">{(mach ?? []).length}</b><small>in use</small></Link>
-        {(money || me.role === "sales_clerk") && <Link className="k" href="/money?tab=invoices"><span className="k-label">Sold in Kenya</span><span className="k-tag green">today</span><b className="num"><Money minor={soldToday} currency={me.branch.currency} /></b><small>invoiced today</small></Link>}
-      </div>
+
+      <FactoryFlow steps={[
+        { icon: "scale", label: "Gate", value: kg(receivedKg), note: pending ? `${pending} to decide` : "received today", href: "/mill/intake", warn: !!pending },
+        { icon: "wheat", label: "Raw store", value: tonnes((raw ?? []).reduce((a, r) => a + Number(r.kg), 0)), note: low.length ? `${low.length} low` : "in store", href: "/mill/raw-store", warn: low.length > 0 },
+        { icon: "factory", label: "Production", value: `${(batches ?? []).reduce((a, b) => a + b.bags_out, 0).toLocaleString("en-US")} bags`, note: "made today", href: "/mill/production" },
+        { icon: "warehouse", label: "Finished bags", value: `${(fin ?? []).reduce((a, f) => a + Number(f.bags), 0).toLocaleString("en-US")} bags`, note: "ready at the mill", href: "/mill/stock" },
+        { icon: "truck", label: "Trucks", value: `${(loaded ?? []).reduce((a, l) => a + Number(l.bags), 0).toLocaleString("en-US")} bags`, note: "sent this month", href: "/mill/cargo" },
+        { icon: "receipt", label: "Sales", value: money || me.role === "sales_clerk" ? <Money minor={soldToday} currency={me.branch.currency} /> : "Kenya", note: "sold in Kenya today", href: "/orders" },
+      ]} />
 
       {me.role !== "accountant" && <FactoryDashboard c={c} />}
 
@@ -115,7 +123,14 @@ export async function MillLiveHome({ c, view = {} }: { c: Ctx; view?: Record<str
           )}
         </div>
       </div>
-      <Modules c={c} />
+      <section className="section menu-cta">
+        <div>
+          <p className="eyebrow">Every screen</p>
+          <h2 className="section-title">All mill modules are in the menu centre</h2>
+          <p className="muted small" style={{ margin: 0 }}>Gate, store, production, machines, quality, trucks, safety and the office, grouped per department.</p>
+        </div>
+        <Link className="btn" href="/mill/center"><Icon name="grid" size={16} /> Open menu centre</Link>
+      </section>
       {demo.length > 0 && me.role === "owner" && (
         <>
           <h2>More (sample data, later phases)</h2>
@@ -125,5 +140,28 @@ export async function MillLiveHome({ c, view = {} }: { c: Ctx; view?: Record<str
         </>
       )}
     </>
+  );
+}
+
+type Step = { icon: string; label: string; value: React.ReactNode; note: string; href: string; warn?: boolean };
+
+/** The mill's value chain in one row: what came in, what is in store, what was made, what left on trucks, what was sold. */
+function FactoryFlow({ steps }: { steps: Step[] }) {
+  return (
+    <section className="section">
+      <p className="eyebrow">How the mill runs today</p>
+      <ol className="flow">
+        {steps.map((s) => (
+          <li key={s.label}>
+            <Link href={s.href} className={`flow-step ${s.warn ? "warn" : ""}`}>
+              <span className="flow-icon"><Icon name={s.icon} size={20} /></span>
+              <span className="flow-label">{s.label}</span>
+              <b className="num">{s.value}</b>
+              <small>{s.note}</small>
+            </Link>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }

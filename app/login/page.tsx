@@ -4,26 +4,42 @@ import { getLocale, getMe, getT } from "@/lib/session";
 import { one, type SP } from "@/lib/flash";
 import { demoLogin, login } from "./actions";
 import { DEMO_ACCOUNTS, DEMO_DEPTS, demoEnabled } from "@/lib/demo";
+import { Icon } from "@/components/Icon";
+
+const CHAIN: [string, string, string][] = [
+  ["scale", "Raw material in", "Weighed and accepted at the gate"],
+  ["factory", "Feed made", "Recipes, batches and lot numbers"],
+  ["truck", "Trucks out", "Loading sheet made for you"],
+  ["store", "Sold", "Counter, WhatsApp link and web shop"],
+  ["cash", "Money in", "Invoices, payments, what is owed"],
+];
+const FOR: [string, string, string][] = [
+  ["factory", "For the mill", "Intake, raw store, production, machines, safety and the morning board"],
+  ["store", "For the sales branch", "Stock from each truck, orders, the till, dispatch and invoices"],
+  ["shield", "For the owner", "Every branch on one screen. Each person sees only their job"],
+];
 
 export default async function LoginPage({ searchParams }: { searchParams: SP }) {
   if (await getMe()) redirect("/");
   const [t, locale, sp] = [await getT(), await getLocale(), await searchParams];
   return (
     <>
-      <header className="header">
-        <div className="header-row"><Logo /><LangSwitch locale={locale} t={t} /></div>
-      </header>
       <div className="auth">
       <section className="auth-hero">
+        <div className="auth-brand"><Logo /><LangSwitch locale={locale} t={t} /></div>
         <p className="eyebrow">Henix business system</p>
-        <h1>Every bag counted. Every sale paid.</h1>
-        <p>Stock, orders, the counter, invoices and money for every Henix branch, in one system on your phone.</p>
-        <ul className="auth-points">
-          <li>Trucks from Ngong posted into stock from the loading sheet</li>
-          <li>Customers order and follow their order on a private WhatsApp link</li>
-          <li>Invoices, payments and what each customer owes, always up to date</li>
-          <li>Each person sees only what their job needs</li>
-        </ul>
+        <h1>From the mill to the customer. Every bag counted, every sale paid.</h1>
+        <p>One system for Henix Group: the feed mill in Ngong, the sales branch in Mogadishu, and every branch that comes next. On the office PC and on every phone.</p>
+        <ol className="auth-chain" aria-label="How Henix works">
+          {CHAIN.map(([icon, title, note]) => (
+            <li key={title}><span><Icon name={icon} size={18} /></span><b>{title}</b><small>{note}</small></li>
+          ))}
+        </ol>
+        <div className="auth-cards">
+          {FOR.map(([icon, title, note]) => (
+            <div key={title} className="auth-card"><Icon name={icon} size={20} /><b>{title}</b><small>{note}</small></div>
+          ))}
+        </div>
       </section>
       <main className="auth-form">
         <div className="card">
