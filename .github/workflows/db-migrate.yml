@@ -28,13 +28,14 @@ jobs:
             echo "::error::Repository secret SUPABASE_DB_URL is not set; nothing was applied."
             exit 1
           fi
-          base=$(tr -dc '0-9' < supabase/migrations/.live-baseline)
+          base=$(tr -dc '0-9a-z' < supabase/migrations/.live-baseline)
           applied=$(psql "$DB_URL" -At -v ON_ERROR_STOP=1 -c "select name from supabase_migrations.schema_migrations")
           for f in $(ls supabase/migrations/*.sql | sort); do
             file=$(basename "$f"); name="${file%.sql}"
-            [[ "$file" =~ ^([0-9]{4})[a-z]?_[a-z0-9_]+\.sql$ ]] || { echo "skip odd name $file"; continue; }
-            num=${BASH_REMATCH[1]}
-            if [ "$((10#$num))" -le "$((10#$base))" ]; then continue; fi
+            [[ "$file" =~ ^([0-9]{4}[a-z]?)_[a-z0-9_]+\.sql$ ]] || { echo "skip odd name $file"; continue; }
+            prefix=${BASH_REMATCH[1]}
+            # same order as the file list: 0034 < 0034b < 0035
+            if [[ ! "$prefix" > "$base" ]]; then continue; fi
             if grep -qx "$name" <<<"$applied"; then echo "already applied: $name"; continue; fi
             echo "applying $name"
             version=$(date -u +%Y%m%d%H%M%S)
