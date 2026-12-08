@@ -26,7 +26,7 @@ export const MILL_DEPTS: Dept[] = [
     key: "production", name: "Production", icon: "🏭", color: "#1F5132",
     does: "Grinds, mixes, pellets and bags feed by recipe. Every batch gets a number and becomes a lot.",
     jobs: ["Plan and run batches by recipe", "Clean the mixer between feed types", "Check bag weights (10 per batch)", "Keep a sample of each batch"],
-    areas: /mill|mix|pellet|grind|hammer|bag|cool|boiler|line|production/i,
+    areas: /mill|mix|pellet|grind|hammer|bag|cool|boiler|line|production|utilit/i,
     links: [["/mill/production", "Batches"], ["/mill/recipes", "Recipes"], ["/mill/board", "Morning board"], ["/routines?dept=production", "Daily checks"], ["/log?dept=production", "Logbook"]],
   },
   {
