@@ -45,6 +45,7 @@ function cellText(v: ExcelJS.CellValue): string {
   if (v instanceof Date) return v.toISOString().slice(0, 10);
   if (typeof v === "object") {
     if ("result" in v && v.result !== undefined) return cellText(v.result as ExcelJS.CellValue);
+    if ("error" in v) return String(v.error); // formula error cell, e.g. #DIV/0!
     if ("text" in v) return String(v.text);
     if ("richText" in v) return v.richText.map((r) => r.text).join("");
   }

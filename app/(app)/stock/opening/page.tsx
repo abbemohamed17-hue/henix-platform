@@ -1,4 +1,6 @@
+import { RequestKey } from "@/components/RequestKey";
 import { Flash, Shell } from "@/components/Shell";
+import { SubmitButton } from "@/components/SubmitButton";
 import type { SP } from "@/lib/flash";
 import { pname } from "@/lib/format";
 import { ctx } from "@/lib/session";
@@ -23,6 +25,7 @@ export default async function OpeningStockPage({ searchParams }: { searchParams:
       <Flash sp={await searchParams} />
       <p className="muted">Type how many bags of each product are in the store <b>on top of</b> what the system already shows. Leave a product empty if nothing is added. You check the list and press Post on the next screen.</p>
       <form action={createStockReceipt} className="card">
+        <RequestKey />
         <div className="table-wrap">
           <table>
             <thead><tr><th>Product</th><th className="right">In the system now</th><th className="right">Bags to add</th></tr></thead>
@@ -37,7 +40,7 @@ export default async function OpeningStockPage({ searchParams }: { searchParams:
             </tbody>
           </table>
         </div>
-        <button className="btn accent" type="submit">Next: check and post</button>
+        <SubmitButton className="btn accent">Next: check and post</SubmitButton>
       </form>
     </Shell>
   );

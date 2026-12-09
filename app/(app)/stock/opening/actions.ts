@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { back } from "@/lib/flash";
 import { dbError } from "@/lib/i18n";
 import { toBags } from "@/lib/money";
+import { requestId } from "@/lib/request";
 import { ctx } from "@/lib/session";
 import { supabaseServer } from "@/lib/supabase/server";
 
@@ -22,17 +23,11 @@ export async function createStockReceipt(f: FormData) {
   }
   if (!lines.length) back("/stock/opening", "err", "Type the number of bags for at least one product.");
 
+  // header and lines in one database call, once per request key: a double tap or a failing line leaves nothing behind
   const sb = await supabaseServer();
-  const { data: rec, error } = await sb.from("receipts").insert({
-    branch_id: me.branch.id, truck_plate: "IN STORE", from_location: "Counted in store",
-    received_on: new Date().toISOString().slice(0, 10), note: "Stock in the store, typed by hand", source: "manual",
-  }).select("id").single();
+  const { data: id, error } = await sb.rpc("create_opening_receipt", {
+    p_branch: me.branch.id, p_lines: lines, p_request: requestId(f),
+  });
   if (error) back("/stock/opening", "err", dbError(t, error.message));
-
-  const { error: lineErr } = await sb.from("receipt_lines").insert(lines.map((l) => ({
-    receipt_id: rec.id, branch_id: me.branch.id, product_id: l.product_id,
-    bags_expected: l.bags, bags_received: l.bags, cost_per_bag_minor: 0, currency: me.branch.currency,
-  })));
-  if (lineErr) back("/stock/opening", "err", dbError(t, lineErr.message));
-  redirect(`/receipts/${rec.id}?ok=${encodeURIComponent("Check the numbers, type your staff number and press Post. Then the bags are in stock.")}`);
+  redirect(`/receipts/${id}?ok=${encodeURIComponent("Check the numbers, type your staff number and press Post. Then the bags are in stock.")}`);
 }
