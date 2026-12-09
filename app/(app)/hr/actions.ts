@@ -79,15 +79,20 @@ export async function addShift(f: FormData) {
   const p = path(f, "/hr/shifts");
   const staff = f.getAll("staff_id").map(String).filter(Boolean);
   if (!staff.length) back(p, "err", "Pick at least one person.");
-  const from = s(f, "date"), days = Math.max(1, Math.min(14, Number(s(f, "days") ?? 1)));
+  const from = s(f, "date"), days = Number(s(f, "days") ?? 1);
   if (!from) back(p, "err", "Pick a date.");
+  if (!Number.isInteger(days) || days < 1 || days > 14) back(p, "err", "Days must be a whole number from 1 to 14.");
+  const starts = s(f, "starts_at"), ends = s(f, "ends_at");
+  if (!starts || !ends) back(p, "err", "Type the start and end time.");
+  if (ends! <= starts!) back(p, "err", "The shift must end after it starts.");
   const rows = [];
   for (let i = 0; i < days; i++) {
     const d = new Date(from + "T00:00:00Z");
     d.setUTCDate(d.getUTCDate() + i);
     if (d.getUTCDay() === 5 && f.get("skip_friday") === "on") continue;
-    for (const id of staff) rows.push({ staff_id: id, date: d.toISOString().slice(0, 10), starts_at: s(f, "starts_at"), ends_at: s(f, "ends_at"), note: s(f, "note") });
+    for (const id of staff) rows.push({ staff_id: id, date: d.toISOString().slice(0, 10), starts_at: starts, ends_at: ends, note: s(f, "note") });
   }
+  if (!rows.length) back(p, "err", "No working day in that range, nothing added.");
   const { error } = await (await supabaseServer()).from("shifts").insert(rows);
   if (error) back(p, "err", dbError(t, error.message));
   done(p, `${rows.length} shifts added.`);
@@ -102,13 +107,19 @@ export async function removeShift(f: FormData) {
 }
 
 export async function setSalary(f: FormData) {
-  const { me, t } = await ctx({ roles: [...HR] });
+  const { t } = await ctx({ roles: [...HR] });
   const staff = s(f, "staff_id");
   const p = `/hr/staff/${staff}`;
   const amount = toMinor(String(f.get("amount") ?? ""));
   if (amount === null) back(p, "err", "Type the agreed salary.");
-  const { error } = await (await supabaseServer()).from("salaries").insert({
-    branch_id: me.branch.id, staff_id: staff, amount_minor: amount, currency: me.branch.currency,
+  const sb = await supabaseServer();
+  // the salary belongs to the staff member's branch and uses that branch's currency, not the viewer's
+  const { data: st } = await sb.from("staff").select("branch_id").eq("id", staff ?? "").maybeSingle();
+  if (!st) back(p, "err", "Staff member not found.");
+  const { data: br } = await sb.from("branches").select("currency").eq("id", st!.branch_id).maybeSingle();
+  if (!br) back(p, "err", "Branch not found.");
+  const { error } = await sb.from("salaries").insert({
+    branch_id: st!.branch_id, staff_id: staff, amount_minor: amount, currency: br!.currency,
     period: s(f, "period") ?? "month", valid_from: s(f, "valid_from") ?? undefined,
   });
   if (error) back(p, "err", dbError(t, error.message));
@@ -141,6 +152,10 @@ export async function uploadDoc(f: FormData) {
   const ext = (fl.name.split(".").pop() ?? "").toLowerCase();
   const TYPES: Record<string, string> = { pdf: "application/pdf", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png" };
   if (!TYPES[ext]) back(p, "err", "Upload a PDF, JPG or PNG file.");
+  const head = new Uint8Array(await fl.slice(0, 8).arrayBuffer());
+  const starts = (...b: number[]) => b.every((x, i) => head[i] === x);
+  const okMagic = ext === "pdf" ? starts(0x25, 0x50, 0x44, 0x46) : ext === "png" ? starts(0x89, 0x50, 0x4e, 0x47) : starts(0xff, 0xd8, 0xff);
+  if (!okMagic) back(p, "err", "The file content does not match a PDF, JPG or PNG file.");
   const sb = await supabaseServer();
   const { data: row, error } = await sb.from("staff_documents").insert({
     staff_id: staff, kind: s(f, "kind") ?? "other", title: s(f, "title") ?? fl.name, valid_until: s(f, "valid_until"),
@@ -153,6 +168,12 @@ export async function uploadDoc(f: FormData) {
     await sb.from("staff_documents").delete().eq("id", row!.id);
     back(p, "err", "The file could not be stored. Try again.");
   }
-  await sb.from("staff_documents").update({ storage_path: key }).eq("id", row!.id);
+  const { error: pe } = await sb.from("staff_documents").update({ storage_path: key }).eq("id", row!.id);
+  if (pe) {
+    // do not leave a file nobody can open: remove it and the empty row, then say what happened
+    await admin.storage.from("staff-docs").remove([key]);
+    await sb.from("staff_documents").delete().eq("id", row!.id);
+    back(p, "err", dbError(t, pe.message));
+  }
   done(p, "Document saved.");
 }
