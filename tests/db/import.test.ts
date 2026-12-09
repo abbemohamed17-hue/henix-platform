@@ -134,3 +134,35 @@ describe("loading sheet limits (quality pass)", () => {
     expect(big.headerError).toBe("too_many_rows");
   });
 });
+
+describe("import of a sheet that is already a receipt (rule 5)", () => {
+  it("is refused, whatever the case of the waybill; a different waybill still works", () =>
+    inTx(async (c) => {
+      const w = await makeWorld(c);
+      await as(c, w.store.id);
+      const rec = await one<{ id: string; number: string }>(c,
+        "insert into receipts (branch_id, waybill_ref, source) values ($1,'LS-NGO-2026-0001','transfer') returning id, number", [w.mog]);
+      const mk = async (waybill: string) => (await one<{ id: string }>(c,
+        "insert into import_batches (branch_id, file_name, file_hash, rows) values ($1,'x.xlsx',$2,$3) returning id",
+        [w.mog, waybill + Math.random(), JSON.stringify([{ line: 2, product_id: w.dairy, bags: 10, cost_minor: 1500, waybill_ref: waybill, status: "ok" }])])).id;
+      const dup = await mk(" ls-ngo-2026-0001 ");
+      const err = await errorOf(c, "select create_receipt_from_import($1)", [dup]);
+      expect(err).toMatch(/already receipt/);
+      expect(err).toContain(rec.number);
+      expect((await one<{ n: string }>(c, "select count(*) n from receipts where branch_id=$1", [w.mog])).n).toBe("1");
+      const fresh = await mk("LS-NGO-2026-0002");
+      expect((await one<{ id: string }>(c, "select create_receipt_from_import($1) id", [fresh])).id).toBeTruthy();
+    }));
+
+  it("a formula error cell reads as its error text, not [object Object]", async () => {
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet("s");
+    ws.addRow([...TEMPLATE_COLUMNS]);
+    ws.addRow(["2026-12-01", "KCX", "Ali", "WB-1", "Dairy Meal", 70, 5, "B1", 18, "USD"]);
+    ws.getCell("G2").value = { error: "#DIV/0!" } as ExcelJS.CellErrorValue;
+    const { rows } = await parseLoadingSheet(Buffer.from(await wb.xlsx.writeBuffer()),
+      [{ id: "p-dairy", import_name: "Dairy Meal", bag_size_kg: 70, name: "Dairy Meal 70kg" }]);
+    expect(rows[0].bags_raw).toBe("#DIV/0!");
+    expect(rows[0].status).toBe("bad_bags");
+  });
+});

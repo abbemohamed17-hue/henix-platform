@@ -9,6 +9,13 @@ import { ctx } from "@/lib/session";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { supabaseServer } from "@/lib/supabase/server";
 
+function headerErrorText(code: string): string {
+  if (code === "too_many_rows") return "at most 500 rows";
+  if (code === "not_xlsx") return "a real .xlsx Excel file (this one cannot be opened)";
+  if (code === "no_sheet" || code === "empty" || code === "file") return "a readable Excel file";
+  return code.replace("missing_column:", "the column ");
+}
+
 async function products() {
   const sb = await supabaseServer();
   const { data } = await sb.from("products").select("id, name, import_name, bag_size_kg").eq("is_active", true);
@@ -23,7 +30,7 @@ export async function uploadSheet(f: FormData) {
   if (!/\.xlsx$/i.test(file.name)) back("/import", "err", t("import.bad_file", { what: ".xlsx" }));
   const buf = Buffer.from(await file.arrayBuffer());
   const parsed = await parseLoadingSheet(buf, await products(), me.branch.currency);
-  if (parsed.headerError) back("/import", "err", t("import.bad_file", { what: parsed.headerError === "too_many_rows" ? "at most 500 rows" : parsed.headerError.replace("missing_column:", "") }));
+  if (parsed.headerError) back("/import", "err", t("import.bad_file", { what: headerErrorText(parsed.headerError) }));
 
   const hash = fileHash(buf);
   const sb = await supabaseServer();
@@ -67,7 +74,8 @@ export async function fixRow(f: FormData) {
 
 export async function toggleSkip(f: FormData) {
   const line = Number(f.get("line"));
-  await updateRows(String(f.get("id")), (rows) => rows.map((r) => (r.line === line ? { ...r, skip: !r.skip } : r)));
+  const skip = String(f.get("skip")) === "1"; // explicit target state, so a double tap cannot flip it back
+  await updateRows(String(f.get("id")), (rows) => rows.map((r) => (r.line === line ? { ...r, skip } : r)));
 }
 
 export async function createReceipt(f: FormData) {

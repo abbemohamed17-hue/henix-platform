@@ -149,6 +149,8 @@ export async function createRecipe(f: FormData) {
   if (!product || !lines.length) back("/mill/recipes", "err", "Pick the product and at least one material with kg per tonne.");
   if (lines.some((l) => !/^\d+(\.\d{1,2})?$/.test(l.kg) || Number(l.kg) <= 0)) back("/mill/recipes", "err", "Kg per tonne must be a number above 0.");
   if (new Set(lines.map((l) => l.m)).size !== lines.length) back("/mill/recipes", "err", "Each material only once per recipe.");
+  const totalKg = lines.reduce((a, l) => a + Math.round(Number(l.kg) * 100), 0) / 100;
+  if (Math.abs(totalKg - 1000) > 1) back("/mill/recipes", "err", `A recipe must add up to 1000 kg per tonne. This one adds up to ${totalKg} kg.`);
   const sb = await supabaseServer();
   const { data: prev } = await sb.from("recipes").select("version").eq("branch_id", me.branch.id).eq("product_id", product)
     .order("version", { ascending: false }).limit(1);

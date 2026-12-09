@@ -10,9 +10,10 @@ export default async function RawStorePage({ searchParams }: { searchParams: SP 
   const { me } = c;
   const sp = await searchParams;
   const sb = await supabaseServer();
-  const [{ data: stock }, { data: lots }] = await Promise.all([
+  const [{ data: stock }, { data: lots }, { data: negLots }] = await Promise.all([
     sb.from("raw_stock").select("*").eq("branch_id", me.branch.id).order("name"),
     sb.from("raw_by_delivery").select("*").eq("branch_id", me.branch.id).gt("kg_left", 0).order("received_on"),
+    sb.from("raw_by_delivery").select("*").eq("branch_id", me.branch.id).lt("kg_left", 0).order("received_on"),
   ]);
   const seeMoney = me.role === "owner" || me.role === "accountant";
   const total = (stock ?? []).reduce((a, x) => a + Number(x.kg), 0);
@@ -27,6 +28,9 @@ export default async function RawStorePage({ searchParams }: { searchParams: SP 
         {seeMoney && <div className="kpi"><small>Value at purchase price</small><b><Money minor={value} currency={me.branch.currency} /></b></div>}
         <div className="kpi"><small>Running low</small><b>{low.length}</b></div>
       </div>
+      {(negLots ?? []).map((l) => (
+        <div key={l.delivery_id} className="notice warn">⚠ Stock error: {l.material} delivery {l.number} shows {kg(l.kg_left)} left (below zero). More was used than was received. Check the production batches and the delivery weights.</div>
+      ))}
       {low.map((x) => <div key={x.material_id} className="notice warn">⚠ {x.name} is low: {kg(x.kg)} left (warning at {kg(x.reorder_level_kg)}).</div>)}
       <div className="card table-wrap">
         <table>
