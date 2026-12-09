@@ -26,7 +26,9 @@ export default async function CounterPage({ searchParams }: { searchParams: SP }
         {inv && (
           <div className="card">
             <div className="notice ok">{t("counter.done", { number: inv.number })}</div>
-            <p style={{ fontSize: "1.4rem" }}><b><Money minor={inv.total_minor} currency={inv.currency} /></b> {Number(inv.open_minor) > 0 && <span className="badge warn">{t("counter.credit")}</span>}</p>
+            <p style={{ fontSize: "1.4rem" }}><b><Money minor={inv.total_minor} currency={inv.currency} /></b> {Number(inv.open_minor) > 0 && (Number(inv.paid_minor) > 0
+              ? <span className="badge warn">Paid <Money minor={inv.paid_minor} currency={inv.currency} /> · left <Money minor={inv.open_minor} currency={inv.currency} /></span>
+              : <span className="badge warn">{t("counter.credit")}</span>)}</p>
             <div className="row">
               <Link className="btn secondary" href={`/invoices/${inv.invoice_id}?kind=receipt`}>Open receipt</Link>
               <Link className="btn secondary" href={`/invoices/${inv.invoice_id}`}>Open invoice</Link>

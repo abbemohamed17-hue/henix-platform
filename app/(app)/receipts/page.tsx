@@ -28,7 +28,7 @@ export default async function ReceiptsPage({ searchParams }: { searchParams: SP 
                 <td><Link href={`/receipts/${r.id}`}>{r.number}</Link></td>
                 <td>{fmtDate(r.received_on)}</td>
                 <td>{r.truck_plate}</td>
-                <td><span className={`badge ${r.status === "posted" ? "ok" : "warn"}`}>{r.status === "posted" ? t("receipt.posted") : t("receipt.draft")}</span></td>
+                <td><span className={`badge ${r.status === "posted" ? "ok" : "warn"}`}>{r.status === "posted" ? t("receipt.posted") : r.status === "cancelled" ? "Undone" : t("receipt.draft")}</span></td>
               </tr>
             ))}
           </tbody>

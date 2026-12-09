@@ -95,3 +95,27 @@ async function reportDifferences(id: string, branch: string, staffNo: string): P
   await sb.rpc("add_log", { p_branch: branch, p_category: "stock", p_body: `${what}: difference on arrival. ${text}. Counted by ${staffNo}.`, p_shift: null });
   return `${off.length} line${off.length > 1 ? "s" : ""}`;
 }
+
+/** Undo a posted stock entry typed by mistake: minus rows in the ledger, entry marked cancelled. */
+export async function cancelReceipt(f: FormData) {
+  const { t } = await ctx({ roles: ["owner", "storekeeper"] });
+  const id = String(f.get("receipt_id"));
+  const sb = await supabaseServer();
+  const { error } = await sb.rpc("cancel_receipt", { p_receipt: id, p_reason: String(f.get("reason") ?? "") });
+  if (error) back(`/receipts/${id}`, "err", dbError(t, error.message));
+  revalidatePath("/stock");
+  revalidatePath(`/receipts/${id}`);
+  back(`/receipts/${id}`, "ok", "Stock entry undone. The bags are taken out of stock; the entry stays in the history.");
+}
+
+/** A draft never touched stock, so it can be thrown away. */
+export async function deleteDraft(f: FormData) {
+  const { t } = await ctx({ roles: ["owner", "storekeeper"] });
+  const id = String(f.get("receipt_id"));
+  const sb = await supabaseServer();
+  await sb.from("receipt_lines").delete().eq("receipt_id", id);
+  const { error } = await sb.from("receipts").delete().eq("id", id).eq("status", "draft");
+  if (error) back(`/receipts/${id}`, "err", dbError(t, error.message));
+  revalidatePath("/receipts");
+  back("/receipts", "ok", "Draft thrown away.");
+}

@@ -16,7 +16,7 @@ delivery_stops: DELETE,INSERT,SELECT,UPDATE
 dispatch_lines: SELECT
 dispatches: SELECT
 downtime: SELECT
-expenses: DELETE,INSERT,SELECT,UPDATE
+expenses: INSERT,SELECT
 expenses_by_category: DELETE,INSERT,SELECT,UPDATE
 expenses_by_day: DELETE,INSERT,SELECT,UPDATE
 fault_reports: SELECT

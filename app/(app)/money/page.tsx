@@ -8,7 +8,7 @@ import { fmtDate , todayLocal } from "@/lib/format";
 import { moneyTabs } from "@/lib/menu";
 import { ctx } from "@/lib/session";
 import { supabaseServer } from "@/lib/supabase/server";
-import { addExpense } from "./actions";
+import { addExpense, cancelExpense, editExpense, undoPayment } from "./actions";
 
 const CATEGORIES = ["Transport", "Fuel", "Rent", "Wages", "Loading", "Phone and internet", "Repairs", "Other"];
 
@@ -29,6 +29,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: SP }) 
     tab === "expenses" ? sb.from("expenses").select("*").eq("branch_id", b).order("spent_on", { ascending: false }).limit(100) : null,
     tab === "invoices" ? sb.from("customers").select("id, name").eq("branch_id", b) : null,
   ]);
+  const undone = new Set((pay?.data ?? []).map((p) => p.reverses_payment_id).filter(Boolean));
   const cname = new Map((custs?.data ?? []).map((x) => [x.id, x.name]));
   return (
     <Shell ctx={c} title={t("money.title")} back="/">
@@ -55,11 +56,20 @@ export default async function MoneyPage({ searchParams }: { searchParams: SP }) 
         <div className="card table-wrap">
           {write && <p className="small muted">{t("money.add_payment")}: <Link href="/customers">{t("menu.customers")}</Link></p>}
           <table>
-            <thead><tr><th>#</th><th>{t("common.date")}</th><th>{t("orders.customer")}</th><th>{t("money.method")}</th><th>{t("invoice.number")}</th><th className="right">{t("common.amount")}</th></tr></thead>
+            <thead><tr><th>#</th><th>{t("common.date")}</th><th>{t("orders.customer")}</th><th>{t("money.method")}</th><th>{t("invoice.number")}</th><th className="right">{t("common.amount")}</th>{write && <th></th>}</tr></thead>
             <tbody>{(pay.data ?? []).map((p) => (
-              <tr key={p.id}><td className="small">{p.number}</td><td>{fmtDate(p.paid_on)}</td><td>{p.customers?.name}</td>
+              <tr key={p.id}><td className="small">{p.number}{undone.has(p.id) && <> <span className="badge warn">Undone</span></>}</td><td>{fmtDate(p.paid_on)}</td><td>{p.customers?.name}</td>
                 <td>{t(`method.${p.method}` as never)}{p.reference ? <div className="small muted">{p.reference}</div> : null}</td>
-                <td className="small">{p.invoices?.number}</td><td className="right"><Money minor={p.amount_minor} currency={p.currency} /></td></tr>))}</tbody>
+                <td className="small">{p.invoices?.number}</td><td className="right"><Money minor={p.amount_minor} currency={p.currency} /></td>
+                {write && <td>{Number(p.amount_minor) > 0 && !undone.has(p.id) && (
+                  <details><summary className="small">Undo</summary>
+                    <form action={undoPayment} style={{ minWidth: 220 }}>
+                      <input type="hidden" name="payment_id" value={p.id} />
+                      <p className="small muted">Typed by mistake? A minus row is added and the amount is open again. Nothing is deleted.</p>
+                      <div className="field"><label>Reason</label><input name="reason" required placeholder="Wrong customer, typed twice…" /></div>
+                      <SubmitButton className="btn small secondary">Undo payment</SubmitButton>
+                    </form></details>)}</td>}
+              </tr>))}</tbody>
           </table>
         </div>
       )}
@@ -82,9 +92,32 @@ export default async function MoneyPage({ searchParams }: { searchParams: SP }) 
             </div>
           )}
           <div className="card table-wrap"><table>
-            <thead><tr><th>{t("common.date")}</th><th>{t("money.category")}</th><th>{t("money.description")}</th><th className="right">{t("common.amount")}</th></tr></thead>
-            <tbody>{(exp.data ?? []).map((e) => (
-              <tr key={e.id}><td>{fmtDate(e.spent_on)}</td><td>{e.category}</td><td>{e.description}</td><td className="right"><Money minor={e.amount_minor} currency={e.currency} /></td></tr>))}</tbody>
+            <thead><tr><th>{t("common.date")}</th><th>{t("money.category")}</th><th>{t("money.description")}</th><th className="right">{t("common.amount")}</th>{write && <th></th>}</tr></thead>
+            <tbody>{(exp.data ?? []).map((e) => {
+              const mine = me.role === "owner" || e.created_by === me.id;
+              return (
+              <tr key={e.id} style={e.cancelled_at ? { opacity: 0.6 } : undefined}>
+                <td>{fmtDate(e.spent_on)}</td>
+                <td>{e.category}{e.cancelled_at && <> <span className="badge warn">Cancelled</span></>}</td>
+                <td>{e.description}{e.cancelled_at && <div className="small muted">Cancelled: {e.cancel_reason}</div>}</td>
+                <td className="right">{e.cancelled_at ? <s><Money minor={e.amount_minor} currency={e.currency} /></s> : <Money minor={e.amount_minor} currency={e.currency} />}</td>
+                {write && <td>{!e.cancelled_at && mine && (
+                  <details><summary className="small">Change</summary>
+                    <form action={editExpense} style={{ minWidth: 220 }}>
+                      <input type="hidden" name="expense_id" value={e.id} />
+                      <div className="field"><label>{t("common.date")}</label><input type="date" name="spent_on" defaultValue={e.spent_on} /></div>
+                      <div className="field"><label>{t("money.category")}</label><input name="category" list="cats" defaultValue={e.category} required /></div>
+                      <div className="field"><label>{t("money.description")}</label><input name="description" defaultValue={e.description ?? ""} /></div>
+                      <div className="field"><label>{t("common.amount")}</label><input name="amount" inputMode="decimal" defaultValue={(Number(e.amount_minor) / 100).toFixed(2)} required /></div>
+                      <SubmitButton className="btn small">{t("common.save")}</SubmitButton>
+                    </form>
+                    <form action={cancelExpense} style={{ marginTop: 10 }}>
+                      <input type="hidden" name="expense_id" value={e.id} />
+                      <div className="field"><label>Reason for cancelling</label><input name="reason" required placeholder="Typed twice, wrong branch…" /></div>
+                      <SubmitButton className="btn small secondary">Cancel expense</SubmitButton>
+                    </form></details>)}</td>}
+              </tr>);
+            })}</tbody>
           </table></div>
         </>
       )}
