@@ -173,3 +173,36 @@ test("the ledger agrees with itself after the whole flow", async () => {
     (select coalesce(sum(public.invoice_total(i.id)),0) from invoices i where i.customer_id = b.customer_id and not public.invoice_is_void(i.id))
     - (select coalesce(sum(amount_minor),0) from customer_payments p where p.customer_id = b.customer_id)`)).toBe(0);
 });
+
+test("owner makes a new easy password for a staff member who forgot theirs; it works and is audited", async ({ page, browser }) => {
+  const clerk = users.clerk as { id: string; email: string; staffId: string };
+  const auditBefore = await num("select count(*) from audit_log where action = 'password_reset' and row_id = $1", [clerk.id]);
+  await login(page, "owner");
+  await page.goto(`/staff/${clerk.staffId}`);
+  await page.getByRole("button", { name: "Make new password" }).click();
+  await expect(page.locator(".notice.ok")).toBeVisible();
+  const pw = (await page.locator("p", { hasText: /^[a-z]+-[a-z]+-\d{2}$/ }).first().innerText()).trim();
+  expect(pw).toMatch(/^[a-z]+-[a-z]+-\d{2}$/);
+  expect(page.url()).not.toContain(pw); // never in a URL
+  expect(await num("select count(*) from audit_log where action = 'password_reset' and row_id = $1", [clerk.id])).toBe(auditBefore + 1);
+  expect(JSON.stringify(await q("select new from audit_log where action = 'password_reset' and row_id = $1", [clerk.id]))).not.toContain(pw);
+
+  // the clerk logs in with it in a fresh browser
+  const ctx2 = await browser.newContext();
+  const p2 = await ctx2.newPage();
+  await p2.goto("/login");
+  await p2.fill('input[name="id"]', clerk.email);
+  await p2.fill('input[name="password"]', pw);
+  await Promise.all([p2.waitForURL((u) => !u.pathname.startsWith("/login")), p2.click('button[type="submit"]')]);
+  await ctx2.close();
+  // put the seeded password back: the attack scripts log in as every test user afterwards
+  const r = await fetch(`${process.env.SUPABASE_URL}/auth/v1/admin/users/${clerk.id}`, {
+    method: "PUT", headers: { apikey: process.env.SERVICE_KEY!, authorization: `Bearer ${process.env.SERVICE_KEY}`, "content-type": "application/json" },
+    body: JSON.stringify({ password: (users.clerk as { password: string }).password }),
+  });
+  expect(r.ok).toBe(true);
+
+  // the owner's own login has no such button (they use My account)
+  await page.goto(`/staff/${users.owner.staffId}`);
+  await expect(page.getByRole("button", { name: "Make new password" })).toHaveCount(0);
+});

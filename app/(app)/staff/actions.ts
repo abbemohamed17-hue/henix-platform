@@ -1,9 +1,12 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { back } from "@/lib/flash";
 import { dbError } from "@/lib/i18n";
 import { ctx } from "@/lib/session";
+import { supabaseAdmin } from "@/lib/supabase/admin";
 import { supabaseServer } from "@/lib/supabase/server";
+import { tempPassword } from "@/lib/temp-password";
 
 const s = (f: FormData, k: string) => {
   const v = String(f.get(k) ?? "").trim();
@@ -97,4 +100,35 @@ export async function saveBranchHr(f: FormData) {
   if (error) back("/users", "err", dbError(t, error.message));
   revalidatePath("/", "layout");
   back("/users", "ok", t("common.saved"));
+}
+
+/**
+ * Owner gives someone who forgot their password a new, easy temporary one (e.g. "maize-river-47").
+ * Not for your own login (use My account). The password is shown once on the staff page, never put in a URL,
+ * and the change is written to the audit log (without the password).
+ */
+export async function resetPassword(f: FormData) {
+  const { t, me } = await ctx({ roles: ["owner"] });
+  const staffId = String(f.get("staff_id") ?? "");
+  const to = `/staff/${staffId}`;
+  const sb = await supabaseServer();
+  // read through the owner's own access: the login must belong to this staff member
+  const { data: p } = await sb.from("profiles").select("id, branch_id").eq("staff_id", staffId).maybeSingle();
+  if (!p) back(to, "err", t("staff.reset_no_login"));
+  if (p.id === me.id) back(to, "err", t("staff.reset_self"));
+  const admin = supabaseAdmin();
+  const { data: ok } = await admin.rpc("rate_limit_hit", { p_key: `pw-reset:${me.id}`, p_max: 10, p_window_seconds: 3600 });
+  if (!ok) back(to, "err", t("staff.reset_too_many"));
+  const password = tempPassword();
+  const { error } = await admin.auth.admin.updateUserById(p.id, { password });
+  if (error) back(to, "err", t("staff.reset_failed"));
+  await admin.from("audit_log").insert({
+    actor_id: me.id, branch_id: p.branch_id, table_name: "auth.users", row_id: p.id,
+    action: "password_reset", new: { by: me.id, staff_id: staffId },
+  });
+  // shown once on the staff page for 10 minutes, only to this browser
+  (await cookies()).set("pw_reset", JSON.stringify({ staffId, password }), {
+    path: to, maxAge: 600, httpOnly: true, sameSite: "strict", secure: process.env.NODE_ENV === "production",
+  });
+  back(to, "ok", t("staff.reset_done"));
 }
