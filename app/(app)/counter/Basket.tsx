@@ -25,6 +25,7 @@ export function Basket({ products, customers, labels, action }: {
   const [requestKey] = useState(() => crypto.randomUUID()); // one key per basket: a double tap sells once
   const [method, setMethod] = useState("cash");
   const [customer, setCustomer] = useState("");
+  const [paid, setPaid] = useState(""); // part payment: empty = pays everything
   const lines = products.filter((p) => (bags[p.id] ?? 0) > 0);
   const total = useMemo(() => lines.reduce((a, p) => a + unit(p) * bags[p.id], 0), [lines, bags, price]); // eslint-disable-line react-hooks/exhaustive-deps
   const cur = products[0]?.currency ?? "USD";
@@ -79,6 +80,13 @@ export function Basket({ products, customers, labels, action }: {
               <option value="bank">{labels.bank}</option>
               {customer && <option value="credit">{labels.credit}</option>}
             </select></div>
+          {customer && method !== "credit" && (
+            <div className="field"><label>Paid now ({cur}) · empty = all</label>
+              <input name="paid" inputMode="decimal" value={paid} onChange={(e) => setPaid(e.target.value)} placeholder={(total / 100).toFixed(2)} />
+              {(() => { const p = toMinor(paid); return paid.trim() && p !== null && p < total
+                ? <span className="small badge warn">Left to pay: {fmt(total - p, cur)} (goes on the customer's balance)</span> : null; })()}
+            </div>
+          )}
           {(method === "mobile_money" || method === "bank") && (
             <div className="field"><label>{labels.reference}</label><input name="reference" /></div>
           )}

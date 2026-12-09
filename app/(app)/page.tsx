@@ -54,7 +54,7 @@ async function ControlCentre({ c, view }: { c: Ctx; view: Record<string, string>
   const showMoney = me.role === "owner" && tab !== "operations";
   const [recent, stockFilter] = [await (
     list === "invoices" ? sb.from("invoice_status").select("invoice_id, number, issued_on, total_minor, open_minor, is_void").eq("branch_id", b).order("issued_on", { ascending: false }).limit(8)
-    : list === "expenses" ? sb.from("expenses").select("id, spent_on, category, description, amount_minor").eq("branch_id", b).order("spent_on", { ascending: false }).limit(8)
+    : list === "expenses" ? sb.from("expenses").select("id, spent_on, category, description, amount_minor").eq("branch_id", b).is("cancelled_at", null).order("spent_on", { ascending: false }).limit(8)
     : sb.from("orders").select("id, number, status, channel, ordered_at, customers(name)").eq("branch_id", b).order("ordered_at", { ascending: false }).limit(8)
   ), view.stock === "low" ? "low" : "all"];
   const rows = (recent.data ?? []) as unknown as Record<string, unknown>[];

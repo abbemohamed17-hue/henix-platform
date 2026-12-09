@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { SubmitButton } from "@/components/SubmitButton";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PrintButton } from "@/components/PrintButton";
@@ -12,6 +13,7 @@ import { invoiceText } from "@/lib/orders";
 import { ctx } from "@/lib/session";
 import { supabaseServer } from "@/lib/supabase/server";
 import { correctInvoice, voidInvoice } from "./actions";
+import { undoPayment } from "../../money/actions";
 
 /** One invoice, shown as the paper document, with print, PDF, WhatsApp, correct and cancel. */
 export default async function InvoicePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SP }) {
@@ -24,7 +26,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
   const [{ data: inv }, { data: lines }, { data: pays }, { data: adjs }] = await Promise.all([
     sb.from("invoices").select("*, orders(number, channel), customers(name, phone, location), branches(name)").eq("id", id).maybeSingle(),
     sb.from("order_lines").select("bags, unit_price_minor, currency, products(name)").eq("order_id", st.order_id).order("created_at"),
-    sb.from("customer_payments").select("number, amount_minor, method, reference, paid_on").eq("invoice_id", id).order("created_at"),
+    sb.from("customer_payments").select("id, number, amount_minor, method, reference, paid_on, reverses_payment_id").eq("invoice_id", id).order("created_at"),
     sb.from("invoice_adjustments").select("*").eq("invoice_id", id).order("created_at"),
   ]);
   const i = inv as any;
@@ -32,6 +34,8 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
   const m = (v: number | string) => formatMinor(v, cur);
   const write = ["owner", "sales_clerk"].includes(c.me.role);
   const isVoid = !!st.is_void;
+  const undone = new Set((pays ?? []).map((p: any) => p.reverses_payment_id).filter(Boolean));
+  const undoable = (pays ?? []).filter((p: any) => Number(p.amount_minor) > 0 && !undone.has(p.id));
   const isReceipt = one(sp.kind) === "receipt";
   const pdfKind = isReceipt ? "receipt" : "invoice";
 
@@ -74,7 +78,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
             <div key={a.id}><span>{a.kind === "void" ? "Cancelled" : "Correction"} {a.number}: {a.reason}</span><b>{m(a.amount_minor)}</b></div>))}
           <div className="grand"><span>Total</span><b>{m(st.total_minor)}</b></div>
           {(pays ?? []).map((p: any) => (
-            <div key={p.number}><span>{Number(p.amount_minor) < 0 ? "Refunded" : "Paid"} {fmtDate(p.paid_on)} {p.method}{p.reference ? ` ${p.reference}` : ""}</span><b>{m(p.amount_minor)}</b></div>))}
+            <div key={p.number}><span>{p.reverses_payment_id ? "Payment undone" : Number(p.amount_minor) < 0 ? "Refunded" : "Paid"} {fmtDate(p.paid_on)} {p.method}{p.reference ? ` ${p.reference}` : ""}</span><b>{m(p.amount_minor)}</b></div>))}
           <div><span>Open</span><b>{m(st.open_minor)}</b></div>
         </div>
         <footer className="paper-foot">Henix Feeds · internal document, not a tax invoice</footer>
@@ -87,6 +91,21 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
           <p className="small muted" style={{ marginTop: 12 }}>Or send a link as a message:</p>
           <WaSend phone={i?.customers?.phone}
             text={invoiceText(c.t, i?.branches?.name ?? "", { id, number: st.number, total_minor: st.total_minor, currency: cur }, i?.orders?.number ?? "")} />
+        </div>
+      )}
+
+      {write && !isVoid && undoable.length > 0 && (
+        <div className="card no-print">
+          <h2>Undo a payment</h2>
+          <p className="small muted">Was a payment typed wrong (wrong amount, wrong customer, typed twice)? Undo it here and type it again correctly. A minus row is added; nothing is deleted.</p>
+          {undoable.map((p: any) => (
+            <form key={p.id} action={undoPayment} className="row" style={{ alignItems: "flex-end", gap: 8, marginBottom: 8 }}>
+              <input type="hidden" name="payment_id" value={p.id} />
+              <input type="hidden" name="back" value={`/invoices/${id}`} />
+              <div style={{ minWidth: 140 }}><b>{m(p.amount_minor)}</b><div className="small muted">{p.number} · {fmtDate(p.paid_on)}</div></div>
+              <div className="field" style={{ flex: 1, minWidth: 160 }}><label>Reason</label><input name="reason" required /></div>
+              <SubmitButton className="btn small secondary">Undo</SubmitButton>
+            </form>))}
         </div>
       )}
 

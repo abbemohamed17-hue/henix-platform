@@ -137,11 +137,15 @@ export async function counterSale(f: FormData) {
   lines = lines.filter((l) => Number.isInteger(l.bags) && l.bags > 0);
   if (!lines.length) back("/counter", "err", t("public.nothing"));
   const method = String(f.get("method"));
+  // part payment: empty = pays everything; only for a named customer (the rest goes on their balance)
+  const paidText = String(f.get("paid") ?? "").trim();
+  const paidNow = paidText && f.get("customer_id") ? toMinor(paidText) : null;
+  if (paidText && f.get("customer_id") && paidNow === null) back("/counter", "err", "Write the amount paid now, for example 50.00");
   const sb = await supabaseServer();
   const { data, error } = await sb.rpc("post_counter_sale", {
     p_branch: me.branch.id, p_lines: lines, p_customer: s(f, "customer_id"),
     p_method: method === "credit" ? null : method, p_reference: s(f, "reference"),
-    p_request: requestId(f),
+    p_request: requestId(f), p_paid_minor: paidNow,
   });
   if (error) back("/counter", "err", dbError(t, error.message));
   revalidatePath("/stock");
