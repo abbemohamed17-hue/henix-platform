@@ -18,6 +18,7 @@ dispatches: SELECT
 downtime: SELECT
 expenses: DELETE,INSERT,SELECT,UPDATE
 expenses_by_category: DELETE,INSERT,SELECT,UPDATE
+expenses_by_day: DELETE,INSERT,SELECT,UPDATE
 fault_reports: SELECT
 finished_lots: SELECT
 import_batches: DELETE,INSERT,SELECT,UPDATE
