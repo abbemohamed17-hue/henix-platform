@@ -37,7 +37,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   return (
     <Shell ctx={c} title={`${t("orders.number")} ${o.number}`} back="/orders">
       <Flash sp={await searchParams} />
-      {o.status !== "cancelled" ? <StatusSteps status={o.status} t={t} /> : <div className="notice warn">{t("status.cancelled")}</div>}
+      {o.status !== "cancelled" ? <StatusSteps status={o.status} t={t} /> : <div className="notice warn">{t("status.cancelled")}{o.cancel_reason ? `: ${o.cancel_reason}` : ""}</div>}
       <div className="card">
         <div className="row between">
           <div>
