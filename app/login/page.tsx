@@ -6,6 +6,7 @@ import { demoLogin, googleLogin, login } from "./actions";
 import { googleEnabled } from "@/lib/google";
 import { DEMO_ACCOUNTS, DEMO_DEPTS, demoEnabled } from "@/lib/demo";
 import { Icon } from "@/components/Icon";
+import { PasswordInput } from "@/components/PasswordInput";
 
 const CHAIN: [string, string, string][] = [
   ["scale", "Raw material in", "Weighed and accepted at the gate"],
@@ -53,7 +54,7 @@ export default async function LoginPage({ searchParams }: { searchParams: SP }) 
             </div>
             <div className="field">
               <label htmlFor="pw">{t("login.password")}</label>
-              <input id="pw" name="password" type="password" autoComplete="current-password" required />
+              <PasswordInput id="pw" name="password" autoComplete="current-password" required />
             </div>
             <button className="btn block" type="submit">{t("login.submit")}</button>
           </form>
