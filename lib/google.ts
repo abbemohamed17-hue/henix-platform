@@ -19,6 +19,16 @@ export async function siteOrigin() {
 /** Only same-site paths after the callback: never an open redirect. */
 export function safeNext(next: string | null | undefined): string {
   if (!next || !next.startsWith("/") || next.startsWith("//") || next.includes("\\")) return "/";
+  // tab, newline, spaces and other control characters are stripped by browsers: "/\t/evil.com" becomes "//evil.com"
+  for (const ch of next) {
+    const n = ch.codePointAt(0)!;
+    if (n <= 0x20 || (n >= 0x7f && n <= 0x9f)) return "/";
+  }
+  try {
+    if (new URL(next, "http://x").origin !== "http://x") return "/";
+  } catch {
+    return "/";
+  }
   return next;
 }
 

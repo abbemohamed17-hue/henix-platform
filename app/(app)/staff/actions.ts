@@ -23,7 +23,10 @@ export async function saveStaff(f: FormData) {
   const { data, error } = id
     ? await sb.from("staff").update(row).eq("id", id).select("id").single()
     : await sb.from("staff").insert({ staff_no: "", ...row }).select("id").single();
-  if (error) back(id ? `/staff/${id}` : "/staff", "err", dbError(t, error.message));
+  if (error) {
+    const msg = error.code === "23505" && /staff_no/.test(error.message) ? "This staff number is already used." : dbError(t, error.message);
+    back(id ? `/staff/${id}` : "/staff", "err", msg);
+  }
   revalidatePath("/staff");
   back(`/staff/${data.id}`, "ok", t("common.saved"));
 }
@@ -51,12 +54,17 @@ export async function inviteAccountant(f: FormData) {
 }
 
 export async function setActive(f: FormData) {
-  const { t } = await ctx({ roles: ["owner"] });
+  const { t, me } = await ctx({ roles: ["owner"] });
+  const to = String(f.get("back") ?? "/users");
+  const active = f.get("active");
+  const profileId = String(f.get("profile_id"));
+  if (active !== "0" && active !== "1") back(to, "err", t("err.generic", { what: "the data was not accepted" }));
+  if (profileId === me.id) back(to, "err", "You cannot switch off your own login.");
   const sb = await supabaseServer();
-  const { error } = await sb.from("profiles").update({ is_active: f.get("active") === "1" }).eq("id", String(f.get("profile_id")));
-  if (error) back(String(f.get("back") ?? "/users"), "err", dbError(t, error.message));
+  const { error } = await sb.from("profiles").update({ is_active: active === "1" }).eq("id", profileId);
+  if (error) back(to, "err", dbError(t, error.message));
   revalidatePath("/users");
-  back(String(f.get("back") ?? "/users"), "ok", t("common.saved"));
+  back(to, "ok", t("common.saved"));
 }
 
 export async function savePermissions(f: FormData) {
