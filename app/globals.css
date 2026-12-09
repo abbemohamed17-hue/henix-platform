@@ -711,3 +711,15 @@ a.me-chip, a.top-user { color: inherit; text-decoration: none; }
 .pw-eye { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; display: grid; place-items: center;
   background: transparent; border: 0; padding: 0; margin: 0; color: #5b6b62; cursor: pointer; border-radius: 8px; min-height: 0; box-shadow: none; }
 .pw-eye:hover, .pw-eye:focus-visible { color: #14532d; background: rgba(20, 83, 45, .08); }
+
+/* Install the app (PWA) */
+.install-page { max-width: 520px; margin: 0 auto; padding: 24px 16px 48px; }
+.install-head { display: flex; align-items: center; gap: 14px; margin-bottom: 8px; }
+.install-head img { border-radius: 14px; flex: none; }
+.install-head h1 { margin: 4px 0 0; font-size: 1.35rem; }
+.install-help { display: grid; gap: 10px; margin: 12px 0; }
+.install-steps { margin: 0; padding-left: 1.3em; display: grid; gap: 8px; }
+.install-more { margin: 14px 0; }
+.install-more summary { cursor: pointer; font-weight: 600; }
+.install-more h3 { margin: 14px 0 6px; font-size: 1rem; }
+.side-foot .install-link { margin-bottom: 8px; }

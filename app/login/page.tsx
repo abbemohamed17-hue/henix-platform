@@ -7,6 +7,7 @@ import { googleEnabled } from "@/lib/google";
 import { DEMO_ACCOUNTS, DEMO_DEPTS, demoEnabled } from "@/lib/demo";
 import { Icon } from "@/components/Icon";
 import { PasswordInput } from "@/components/PasswordInput";
+import { InstallCard } from "@/components/InstallApp";
 
 const CHAIN: [string, string, string][] = [
   ["scale", "Raw material in", "Weighed and accepted at the gate"],
@@ -68,6 +69,7 @@ export default async function LoginPage({ searchParams }: { searchParams: SP }) 
             </form>
           )}
         </div>
+        <InstallCard />
         {demoEnabled() && (
           <div className="card">
             <h2>{t("login.demo_title")}</h2>

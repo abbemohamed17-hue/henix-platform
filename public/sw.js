@@ -2,11 +2,11 @@
 // Screens and data are never cached: staff share phones, and a stale stock figure or balance is
 // worse than none. Only the offline page and the app's own static files (content-hashed, so
 // they never go stale) are kept.
-const CACHE = "henix-v1";
+const CACHE = "henix-v2";
 const OFFLINE = "/offline.html";
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll([OFFLINE, "/logo.svg", "/icon.svg"])).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll([OFFLINE, "/logo.svg", "/icon.svg", "/icons/icon-192.png"])).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (e) => {
