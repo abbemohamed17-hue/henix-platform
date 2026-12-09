@@ -1,4 +1,6 @@
 import { Flash, Shell } from "@/components/Shell";
+import { SubmitButton } from "@/components/SubmitButton";
+import { RequestKey } from "@/components/RequestKey";
 import type { SP } from "@/lib/flash";
 import { fmtDateTime } from "@/lib/format";
 import { ctx } from "@/lib/session";
@@ -25,6 +27,7 @@ export default async function ServicePage({ searchParams }: { searchParams: SP }
     <Shell ctx={c} title="Report a fault" back="/">
       <Flash sp={await searchParams} />
       <form action={reportIssue} className="card">
+        <RequestKey />
         <p className="eyebrow">Something broken?</p>
         <h2>Tell the mechanics what happened</h2>
         <div className="form-grid">
@@ -35,14 +38,14 @@ export default async function ServicePage({ searchParams }: { searchParams: SP }
               <select name="machine_id" defaultValue=""><option value="">— not a machine —</option>
                 {(machines ?? []).map((m) => <option key={m.id} value={m.id}>{m.code} · {m.name}</option>)}</select></div>
           )}
-          <div className="field"><label>Which one / where</label><input name="asset" placeholder="e.g. Truck KDA 123X, store 2 roof, 20 bags in aisle 3" /></div>
+          <div className="field"><label>Which one / where</label><input name="asset" maxLength={200} placeholder="e.g. Truck KDA 123X, store 2 roof, 20 bags in aisle 3" /></div>
           <div className="field"><label>How bad</label>
             <select name="severity" defaultValue="medium">{Object.entries(SEV).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
         </div>
-        <div className="field"><label>What is broken</label><textarea name="description" rows={2} required placeholder="e.g. Belt on the mixer is torn" /></div>
-        <div className="field"><label>What caused it (comment)</label><textarea name="cause" rows={2} placeholder="e.g. Forklift hit the pallet, bags fell and tore" /></div>
+        <div className="field"><label>What is broken</label><textarea name="description" rows={2} required maxLength={500} placeholder="e.g. Belt on the mixer is torn" /></div>
+        <div className="field"><label>What caused it (comment)</label><textarea name="cause" rows={2} maxLength={500} placeholder="e.g. Forklift hit the pallet, bags fell and tore" /></div>
         <label className="check"><input type="checkbox" name="stops" /> The machine is stopped now</label>
-        <button className="btn accent" type="submit">Send fault report</button>
+        <SubmitButton className="btn accent">Send fault report</SubmitButton>
       </form>
 
       <div className="card">
@@ -54,7 +57,7 @@ export default async function ServicePage({ searchParams }: { searchParams: SP }
             <div key={f.id} className="attn">
               <span className={`attn-tag ${f.status === "closed" ? "" : f.severity === "high" ? "bad" : ""}`} style={f.status === "closed" ? { background: "var(--ok-bg)", color: "var(--ok-text)" } : undefined}>
                 {f.status === "open" ? "Open" : f.status === "in_work" ? "In work" : "Fixed"}</span>
-              <div className="attn-body">
+              <div className="attn-body wrap">
                 <b>{f.number} · {m ? `${m.code} ${m.name}` : f.asset}</b>
                 <small>{f.description}{f.cause ? ` · Cause: ${f.cause}` : ""}</small>
                 <small>{CATEGORIES.find(([v]) => v === f.category)?.[1]} · {fmtDateTime(f.reported_at)}</small>

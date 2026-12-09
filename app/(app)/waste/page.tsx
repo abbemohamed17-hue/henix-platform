@@ -1,4 +1,6 @@
 import { Flash, Money, Shell } from "@/components/Shell";
+import { SubmitButton } from "@/components/SubmitButton";
+import { RequestKey } from "@/components/RequestKey";
 import type { SP } from "@/lib/flash";
 import { fmtDateTime } from "@/lib/format";
 import { ctx } from "@/lib/session";
@@ -38,6 +40,7 @@ export default async function WastePage({ searchParams }: { searchParams: SP }) 
       </div>
       {canWrite && (
         <form action={recordWaste} className="card">
+          <RequestKey />
           <p className="eyebrow">Record a loss</p>
           <h2>What was lost?</h2>
           <div className="form-grid">
@@ -47,13 +50,13 @@ export default async function WastePage({ searchParams }: { searchParams: SP }) 
                 <optgroup label="Bags of feed">{(products ?? []).map((p) => <option key={p.product_id} value={`finished|${p.product_id}`}>{p.name} ({p.bags} bags)</option>)}</optgroup>
                 {mill && <optgroup label="Raw material (kg)">{(raw ?? []).map((m) => <option key={m.material_id} value={`raw|${m.material_id}`}>{m.name} ({Number(m.kg).toLocaleString("en-US")} kg)</option>)}</optgroup>}
               </select></div>
-            <div className="field"><label>How many (bags, or kg for raw material)</label><input name="qty" inputMode="numeric" required /></div>
+            <div className="field"><label>How many (bags, or kg for raw material)</label><input name="qty" inputMode="numeric" required maxLength={7} /></div>
             <div className="field"><label>Cause</label><select name="cause">{CAUSES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
             <div className="field"><label>Quality class</label><select name="grade">{GRADES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
-            <div className="field"><label>Your staff number</label><input name="staff_no" required autoCapitalize="characters" placeholder="e.g. EMP-0007" /></div>
+            <div className="field"><label>Your staff number</label><input name="staff_no" required autoCapitalize="characters" placeholder="e.g. EMP-0007" maxLength={20} /></div>
           </div>
-          <div className="field"><label>What happened (comment)</label><input name="note" placeholder="e.g. Pallet fell from the forklift in aisle 3" /></div>
-          <button className="btn accent" type="submit">Record loss and take out of stock</button>
+          <div className="field"><label>What happened (comment)</label><input name="note" maxLength={300} placeholder="e.g. Pallet fell from the forklift in aisle 3" /></div>
+          <SubmitButton className="btn accent">Record loss and take out of stock</SubmitButton>
         </form>
       )}
       <div className="card">
@@ -68,7 +71,7 @@ export default async function WastePage({ searchParams }: { searchParams: SP }) 
               return (
                 <tr key={r.id}>
                   <td>{r.number}<div className="small muted">{fmtDateTime(r.recorded_at)}</div></td>
-                  <td>{p?.name ?? m?.name}{r.note && <div className="small muted">{r.note}</div>}</td>
+                  <td className="wrap">{p?.name ?? m?.name}{r.note && <div className="small muted">{r.note}</div>}</td>
                   <td className="right">{r.qty_bags ? `${r.qty_bags} bags` : `${Number(r.qty_kg).toLocaleString("en-US")} kg`}</td>
                   <td>{CAUSES.find(([v]) => v === r.cause)?.[1]}</td>
                   <td>{GRADES.find(([v]) => v === r.grade)?.[1].split(":")[0]}</td>

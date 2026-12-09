@@ -277,7 +277,7 @@ body { -webkit-font-smoothing: antialiased; letter-spacing: -.005em; }
 .scrim { position: fixed; inset: 0; background: rgba(10,20,12,.4); z-index: 35; }
 .topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 10px; height: 60px; padding: 0 16px 0 64px;
   background: rgba(255,255,255,.9); backdrop-filter: saturate(1.4) blur(10px); border-bottom: 1px solid var(--line); }
-.topbar-logo { flex: 1; } .topbar-logo .logo img { height: 28px; padding: 0; }
+.topbar-logo { flex: 1; min-width: 0; overflow: hidden; } .topbar-logo .logo img { height: 28px; padding: 0; }
 .branch-switch { display: flex; gap: 6px; align-items: center; }
 .branch-switch select { min-height: 38px; width: auto; border-radius: 999px; padding: 0 12px; font-weight: 700; color: var(--green); background: var(--green-soft); border-color: transparent; }
 .menu-btn { position: fixed; z-index: 30; top: 10px; left: 12px; width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--line); background: #fff;
@@ -370,8 +370,9 @@ th { color: #7b857b; }
 
 /* top bar: brand on phone, New, search, bell, user */
 .topbar { gap: 8px; }
-.topbar-brand { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; color: var(--ink); }
-.topbar-brand b { font-size: 1.1rem; letter-spacing: .02em; }
+.topbar-brand { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; min-width: 0; text-decoration: none; color: var(--ink); }
+.topbar-brand b { font-size: 1.1rem; letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wrap, .wrap * { overflow-wrap: anywhere; word-break: normal; }
 .new-menu { position: relative; }
 .new-menu summary { list-style: none; cursor: pointer; white-space: nowrap; }
 .new-menu summary::-webkit-details-marker { display: none; }

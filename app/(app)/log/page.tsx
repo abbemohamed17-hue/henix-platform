@@ -1,4 +1,6 @@
 import { Flash, Shell } from "@/components/Shell";
+import { SubmitButton } from "@/components/SubmitButton";
+import { RequestKey } from "@/components/RequestKey";
 import { one, type SP } from "@/lib/flash";
 import { DEPARTMENTS, deptLabel } from "@/lib/log-departments";
 import { ctx } from "@/lib/session";
@@ -46,6 +48,7 @@ export default async function LogPage({ searchParams }: { searchParams: SP }) {
       </div>
 
       <form action={addLog} className="card" id="write">
+        <RequestKey />
         <p className="eyebrow">Write in the logbook</p>
         <h2>What happened?</h2>
         <div className="form-grid">
@@ -58,8 +61,8 @@ export default async function LogPage({ searchParams }: { searchParams: SP }) {
             </select></div>
           <div className="field"><label>Shift</label><select name="shift" defaultValue=""><option value="">—</option><option value="day">Day</option><option value="night">Night</option></select></div>
         </div>
-        <div className="field"><textarea name="body" rows={3} required placeholder="e.g. Pellet mill 2 stopped 14:00–15:30, die changed. 40 bags Layers Mash produced on night shift." /></div>
-        <button className="btn accent" type="submit">Save in logbook</button>
+        <div className="field"><textarea name="body" rows={3} required maxLength={2000} placeholder="e.g. Pellet mill 2 stopped 14:00–15:30, die changed. 40 bags Layers Mash produced on night shift." /></div>
+        <SubmitButton className="btn accent">Save in logbook</SubmitButton>
         <p className="small muted" style={{ marginBottom: 0 }}>Entries cannot be changed or deleted afterwards. Write a new one to correct.</p>
       </form>
 
@@ -95,7 +98,7 @@ export default async function LogPage({ searchParams }: { searchParams: SP }) {
             return (
               <div key={r.id} className="attn">
                 <span className="attn-tag" style={{ background: "var(--green-soft)", color: "var(--green)" }}>{deptLabel(r.category)}</span>
-                <div className="attn-body"><span style={{ whiteSpace: "pre-wrap" }}>{r.body}</span>
+                <div className="attn-body wrap"><span style={{ whiteSpace: "pre-wrap" }}>{r.body}</span>
                   <small>{many ? `${code(r.branch_id)} · ` : ""}{new Date(r.written_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Nairobi" })}{r.shift ? ` · ${r.shift} shift` : ""}{st ? ` · ${st.staff_no} ${st.full_name}` : ""}</small></div>
               </div>
             );
