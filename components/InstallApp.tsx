@@ -1,40 +1,40 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { installKind, type InstallKind } from "@/lib/install";
 
 type PromptEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
 
 // Chrome fires beforeinstallprompt once, often before React has mounted: keep it at module level.
 let saved: PromptEvent | null = null;
+let installed = false;
+let version = 0;
 const listeners = new Set<() => void>();
+const changed = () => { version++; listeners.forEach((f) => f()); };
 if (typeof window !== "undefined") {
-  window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); saved = e as PromptEvent; listeners.forEach((f) => f()); });
-  window.addEventListener("appinstalled", () => { saved = null; listeners.forEach((f) => f()); });
+  window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); saved = e as PromptEvent; changed(); });
+  window.addEventListener("appinstalled", () => { saved = null; installed = true; changed(); });
 }
+const subscribe = (f: () => void) => { listeners.add(f); return () => { listeners.delete(f); }; };
 
 function useInstall() {
-  const [kind, setKind] = useState<InstallKind | null>(null);
-  const [canPrompt, setCanPrompt] = useState(false);
-  useEffect(() => {
-    const standalone = window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
-    setKind(installKind(navigator.userAgent, standalone));
-    const sync = () => setCanPrompt(!!saved);
-    const onInstalled = () => setKind("installed");
-    sync();
-    listeners.add(sync);
-    window.addEventListener("appinstalled", onInstalled);
-    return () => { listeners.delete(sync); window.removeEventListener("appinstalled", onInstalled); };
-  }, []);
+  // The version number changes whenever the install state changes; null on the server.
+  const v = useSyncExternalStore(subscribe, () => version, () => -1);
+  let kind: InstallKind | null = null;
+  if (v >= 0) {
+    const standalone = installed || window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
+    kind = installKind(navigator.userAgent, standalone);
+  }
   const install = async () => {
-    if (!saved) return;
-    await saved.prompt();
-    const { outcome } = await saved.userChoice;
-    if (outcome === "accepted") setKind("installed");
+    const p = saved;
+    if (!p) return;
+    await p.prompt();
+    const { outcome } = await p.userChoice;
+    if (outcome === "accepted") installed = true;
     saved = null;
-    setCanPrompt(false);
+    changed();
   };
-  return { kind, canPrompt, install };
+  return { kind, canPrompt: v >= 0 && !!saved, install };
 }
 
 /** Small "Install app" link for the side menu. Hidden once the app runs installed. */
