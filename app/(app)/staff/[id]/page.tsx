@@ -1,11 +1,12 @@
 import { appUrl } from "@/lib/format";
+import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { Flash, Shell } from "@/components/Shell";
 import { one, type SP } from "@/lib/flash";
 import { waLink } from "@/lib/phone";
 import { ctx } from "@/lib/session";
 import { supabaseServer } from "@/lib/supabase/server";
-import { saveStaff, sendInvite, setActive } from "../actions";
+import { resetPassword, saveStaff, sendInvite, setActive } from "../actions";
 import { StaffFields } from "../fields";
 
 export default async function StaffDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SP }) {
@@ -22,6 +23,12 @@ export default async function StaffDetail({ params, searchParams }: { params: Pr
   const { data: others } = await sb.from("staff").select("title");
   if (!s) notFound();
   const token = one(sp.invite);
+  let newPassword = "";
+  try {
+    const raw = (await cookies()).get("pw_reset")?.value;
+    const v = raw ? JSON.parse(raw) : null;
+    if (c.me.role === "owner" && v?.staffId === id && typeof v.password === "string") newPassword = v.password;
+  } catch { /* ignore a broken cookie */ }
   const inviteUrl = token ? `${appUrl()}/invite/${token}` : "";
   return (
     <Shell ctx={c} title={`${s.staff_no} · ${s.full_name}`} back="/staff">
@@ -53,7 +60,29 @@ export default async function StaffDetail({ params, searchParams }: { params: Pr
             <input type="hidden" name="back" value={`/staff/${s.id}`} />
             {profile.id !== c.me.id && <button className="btn secondary small" type="submit">{profile.is_active ? t("users.deactivate") : t("users.activate")}</button>}
           </form>
-        ) : (
+        ) : null}
+        {profile && profile.id !== c.me.id && (
+          <div style={{ marginTop: 12 }}>
+            {newPassword ? (
+              <>
+                <p className="small">{t("staff.reset_shown")}</p>
+                <p style={{ fontSize: "1.4rem", fontWeight: 700, letterSpacing: ".03em", userSelect: "all" }}>{newPassword}</p>
+                {s.phone && (
+                  <a className="btn wa" href={waLink(s.phone, t("staff.reset_message", { name: s.full_name, password: newPassword, url: appUrl() }))} target="_blank">
+                    {t("common.send_whatsapp")}
+                  </a>
+                )}
+              </>
+            ) : (
+              <form action={resetPassword}>
+                <p className="small">{t("staff.reset_help")}</p>
+                <input type="hidden" name="staff_id" value={s.id} />
+                <button className="btn secondary small" type="submit">{t("staff.reset_password")}</button>
+              </form>
+            )}
+          </div>
+        )}
+        {profile ? null : (
           <form action={sendInvite} className="row">
             <input type="hidden" name="staff_id" value={s.id} />
             <div style={{ minWidth: 200 }}>
