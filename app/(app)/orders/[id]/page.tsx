@@ -10,7 +10,7 @@ import { confirmationText, invoiceText, statusLinkUrl, total } from "@/lib/order
 import { waLink } from "@/lib/phone";
 import { ctx } from "@/lib/session";
 import { supabaseServer } from "@/lib/supabase/server";
-import { addLine, cancelOrder, confirmOrder, editLine, markDelivered, removeLine } from "../actions";
+import { addLine, confirmOrder, editLine, markDelivered, removeLine, removeOrder } from "../actions";
 
 export default async function OrderPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SP }) {
   const c = await ctx({ roles: ["owner", "sales_clerk", "storekeeper"], perm: "orders" });
@@ -91,11 +91,11 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
               <button className="btn secondary" type="submit">Add</button>
             </form>
           )}
-          <p className="small muted" style={{ marginTop: 10 }}>Wrong order altogether? Use the cancel button below.</p>
+          <p className="small muted" style={{ marginTop: 10 }}>Wrong order altogether? Use "Remove order" below.</p>
         </details>
       )}
       {sell && inv && !["new", "confirmed", "cancelled"].includes(o.status) && (
-        <p className="small muted no-print">Already sent out. To change the price or cancel the sale, open <Link href={`/invoices/${inv.invoice_id}`}>invoice {inv.number}</Link>.</p>
+        <p className="small muted no-print">Already sent out. To change the price, open <Link href={`/invoices/${inv.invoice_id}`}>invoice {inv.number}</Link>. Wrong order? Use "Remove order" below.</p>
       )}
       {short && <div className="notice warn">⚠ {t("orders.stock_warning")}</div>}
 
@@ -111,10 +111,27 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
           {showConfirmWa && url && (
             <a className="btn wa" target="_blank" href={waLink(o.customers?.phone, confirmationText(t, c.locale, o, branchName, lines ?? [], url))}>{t("orders.send_confirmation")}</a>
           )}
-          {["new", "confirmed"].includes(o.status) && (
-            <form action={cancelOrder}><input type="hidden" name="order_id" value={o.id} /><button className="btn secondary" type="submit">{t("orders.cancel")}</button></form>
-          )}
         </div>
+      )}
+
+      {sell && o.status !== "cancelled" && (
+        <details className="card no-print" style={{ marginBottom: 14 }}>
+          <summary style={{ cursor: "pointer", fontWeight: 600 }}>Remove order</summary>
+          <form action={removeOrder} style={{ marginTop: 10 }}>
+            <input type="hidden" name="order_id" value={o.id} />
+            <p className="small muted">
+              {["new", "confirmed"].includes(o.status)
+                ? "The order is cancelled and leaves the order list."
+                : "The sale is cancelled: the invoice is cancelled, any money paid is refunded and the bags go back to stock. It leaves the order list and the reports."}
+            </p>
+            <label>Why is it wrong?</label>
+            <input name="reason" required placeholder="e.g. wrong customer, typed twice" />
+            <label className="row" style={{ alignItems: "center", gap: 8, marginTop: 8 }}>
+              <input type="checkbox" name="confirm" value="yes" required style={{ width: "auto" }} /> Yes, remove order {o.number}
+            </label>
+            <button className="btn danger" type="submit" style={{ marginTop: 10 }}>Remove order</button>
+          </form>
+        </details>
       )}
 
       {dispatch && (

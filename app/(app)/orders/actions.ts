@@ -78,6 +78,21 @@ export async function setLinePrice(f: FormData) {
 
 export async function confirmOrder(f: FormData) { await orderRpc(f, "confirm_order", "status.confirmed"); }
 export async function cancelOrder(f: FormData) { await orderRpc(f, "cancel_order", "status.cancelled"); }
+
+/** One button for a wrong order: cancels it, or for a sale already sent out cancels the invoice,
+ *  refunds any money and puts the bags back in stock. Nothing is deleted from the ledger. */
+export async function removeOrder(f: FormData) {
+  const { t } = await ctx({ roles: [...SELL] });
+  const id = String(f.get("order_id"));
+  const path = `/orders/${id}`;
+  if (f.get("confirm") !== "yes") back(path, "err", "Tick the box to confirm that you want to remove this order.");
+  const sb = await supabaseServer();
+  const { error } = await sb.rpc("remove_order", { p_order: id, p_reason: String(f.get("reason") ?? "") });
+  if (error) back(path, "err", dbError(t, error.message));
+  revalidatePath(path);
+  revalidatePath("/orders");
+  back(path, "ok", "Order removed. Any money was refunded and the bags are back in stock.");
+}
 export async function markDelivered(f: FormData) { await orderRpc(f, "mark_delivered", "status.delivered"); }
 
 export async function postDispatch(f: FormData) {

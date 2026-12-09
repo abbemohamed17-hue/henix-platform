@@ -183,3 +183,37 @@ describe("invoice corrections and cancelling", () => {
       expect(await errorOf(c, "select record_payment($1, 3000, 'cash', $2, null, null)", [cust, inv.invoice_id])).toBeNull();
     }));
 });
+
+describe("remove a wrong order with one button", () => {
+  it("an open order is cancelled; a paid counter sale is refunded and the bags come back", () =>
+    inTx(async (c) => {
+      const w = await makeWorld(c);
+      await receive(c, w, [{ product: w.dairy, bags: 20 }]);
+      await as(c, w.clerk.id);
+      const r = (await one<{ r: { order_id: string } }>(c, "select post_counter_sale($1, $2::jsonb, null, 'cash') r", [w.mog, lines([w.dairy, 3])])).r;
+      expect(await stock(c, w, w.dairy)).toBe(17);
+      expect(await errorOf(c, "select remove_order($1, ' ')", [r.order_id])).toMatch(/reason/);
+      await c.query("select remove_order($1, 'wrong order')", [r.order_id]);
+      expect(await stock(c, w, w.dairy)).toBe(20);
+      expect((await one<{ s: string }>(c, "select status s from orders where id = $1", [r.order_id])).s).toBe("cancelled");
+      const s = await one<{ paid_minor: string; is_void: boolean }>(c, "select * from invoice_status where order_id = $1", [r.order_id]);
+      expect(s).toMatchObject({ paid_minor: "0", is_void: true });
+      expect(await errorOf(c, "select remove_order($1, 'again')", [r.order_id])).toMatch(/already cancelled/);
+
+      const { cust, order } = await creditSale(c, w, 1);
+      const open = (await one<{ id: string }>(c, "select create_order($1, $2, 'whatsapp', $3::jsonb) id", [w.mog, cust, lines([w.dairy, 2])])).id;
+      await c.query("select remove_order($1, 'typo')", [open]);
+      expect((await one<{ s: string }>(c, "select status s from orders where id = $1", [open])).s).toBe("cancelled");
+      await c.query("select remove_order($1, 'wrong customer')", [order]);
+      expect(await stock(c, w, w.dairy)).toBe(20);
+    }));
+
+  it("staff without selling rights cannot remove an order", () =>
+    inTx(async (c) => {
+      const w = await makeWorld(c);
+      await receive(c, w, [{ product: w.dairy, bags: 5 }]);
+      const { order } = await creditSale(c, w, 1);
+      await as(c, w.store.id);
+      expect(await errorOf(c, "select remove_order($1, 'x')", [order])).toMatch(/not allowed|permission/i);
+    }));
+});
