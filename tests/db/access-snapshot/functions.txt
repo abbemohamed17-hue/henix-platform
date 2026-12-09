@@ -71,6 +71,7 @@ record_salary_payment(uuid,date,date,bigint,bigint,payment_method,date,text,uuid
 record_waste(uuid,text,uuid,integer,text,text,text,text) [definer]
 record_waste(uuid,text,uuid,integer,text,text,text,text,uuid) [definer]
 reject_delivery(uuid,text) [definer]
+remove_order(uuid,text) [definer]
 remove_order_line(uuid) [definer]
 report_fault(uuid,text,text,boolean) [definer]
 report_issue(uuid,text,uuid,text,text,text,text,boolean) [definer]
