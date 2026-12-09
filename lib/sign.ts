@@ -14,6 +14,7 @@ export function signDoc(kind: string, id: string, days = 60) {
 
 export function verifyDoc(kind: string, id: string, exp: string | null, sig: string | null) {
   if (!exp || !sig || !secret()) return false;
+  if (!/^\d{1,15}$/.test(exp)) return false; // a whole number of seconds, nothing else
   if (Number(exp) < Date.now() / 1000) return false;
   const want = createHmac("sha256", secret()).update(`${kind}:${id}:${exp}`).digest("hex").slice(0, 32);
   return want.length === sig.length && timingSafeEqual(Buffer.from(want), Buffer.from(sig));

@@ -66,10 +66,17 @@ export async function getReport(id: ReportId, branchId: string, currency: string
         rows: (data ?? []).filter((r) => r.bags !== 0).map((r) => ({ product: r.product_name, bags: r.bags, value_minor: Number(r.value_minor) })) };
     }
     case "expenses": {
-      const { data } = await sb.from("expenses_by_category").select("*").eq("branch_id", branchId)
-        .gte("month", from.slice(0, 7) + "-01").lte("month", to).order("month");
+      // per day inside from..to (expenses_by_day: same access as expenses_by_category), summed per month and category
+      const { data } = await range(sb.from("expenses_by_day").select("*").eq("branch_id", branchId)).order("day");
+      const m = new Map<string, { month: string; category: string; total_minor: number }>();
+      for (const r of data ?? []) {
+        const month = String(r.day).slice(0, 7), k = `${month}|${r.category}`;
+        const cur = m.get(k) ?? { month, category: String(r.category), total_minor: 0 };
+        cur.total_minor += Number(r.total_minor);
+        m.set(k, cur);
+      }
       return { title: "reports.expenses", currency, cols: [{ key: "month", label: "common.date" }, { key: "category", label: "money.category" }, { key: "total_minor", label: "money.expenses", money: true }],
-        rows: (data ?? []).map((r) => ({ month: String(r.month).slice(0, 7), category: r.category, total_minor: Number(r.total_minor) })) };
+        rows: [...m.values()] };
     }
   }
 }

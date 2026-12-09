@@ -19,23 +19,25 @@ export async function GET(req: Request, { params }: { params: Promise<{ report: 
 
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet(t(rep.title).slice(0, 31));
-  ws.addRow([`Henix ${me.branch.name}`, t(rep.title), `${from} – ${to}`]);
+  // balances and stock value are the position right now: they ignore the date range, so say so
+  const asOf = report === "balances" || report === "stock_value";
+  ws.addRow([`Henix ${me.branch.name}`, t(rep.title), asOf ? `as of ${today}` : `${from} – ${to}`]);
   ws.addRow([]);
   ws.addRow(rep.cols.map((c) => t(c.label) + (c.money ? ` (${rep.currency})` : "")));
   ws.getRow(3).font = { bold: true };
   for (const r of rep.rows) {
     // money exported as a decimal number for the accountant's spreadsheet (from integer cents)
-    ws.addRow(rep.cols.map((c) => (c.money ? Number(r[c.key]) / 100 : c.num ? Number(r[c.key]) : r[c.key])));
+    ws.addRow(rep.cols.map((c) => (c.money ? Math.round(Number(r[c.key])) / 100 : c.num ? Number(r[c.key]) : r[c.key])));
   }
   rep.cols.forEach((c, i) => {
     ws.getColumn(i + 1).width = 18;
-    if (c.money) ws.getColumn(i + 1).numFmt = "#,##0.00";
+    if (c.money) ws.getColumn(i + 1).numFmt = "0.00";
   });
   const buf = await wb.xlsx.writeBuffer();
   return new Response(new Uint8Array(buf as ArrayBuffer), {
     headers: {
       "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      "content-disposition": `attachment; filename="henix-${me.branch.code}-${report}-${from}-${to}.xlsx"`,
+      "content-disposition": `attachment; filename="henix-${me.branch.code}-${report}-${asOf ? `as-of-${today}` : `${from}-${to}`}.xlsx"`,
     },
   });
 }
