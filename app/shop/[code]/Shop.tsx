@@ -1,4 +1,5 @@
 "use client";
+import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useMemo, useState } from "react";
 import { ProductArt } from "@/components/ProductArt";
 import { placeShopOrder, type ShopState } from "./actions";
@@ -20,10 +21,20 @@ export function Shop({ code, branch, products, refCode, whatsapp, texts = {} }: 
   const [open, setOpen] = useState(false);
   const [how, setHow] = useState<"delivery" | "pickup">("delivery");
   const [state, action, pending] = useActionState<ShopState, FormData>(placeShopOrder, {});
+  const router = useRouter();
+  const done = state.redirectTo;
 
   // oxlint-disable-next-line react/set-state-in-effect -- localStorage exists only after hydration
   useEffect(() => { try { setBasket(JSON.parse(localStorage.getItem(key) ?? "{}")); } catch { /* new basket */ } }, [key]);
   useEffect(() => { localStorage.setItem(key, JSON.stringify(basket)); }, [key, basket]);
+  // the order is placed: empty the saved basket so a new visit starts clean
+  useEffect(() => {
+    if (!done) return;
+    try { localStorage.removeItem(key); } catch { /* storage blocked */ }
+    // oxlint-disable-next-line react/set-state-in-effect -- runs once, after the server confirmed the order
+    setBasket({});
+    router.push(done);
+  }, [done, key, router]);
 
   const groups = useMemo(() => ["All", ...Array.from(new Set(products.map((p) => group(p.name))))], [products]);
   const shown = products.filter((p) => filter === "All" || group(p.name) === filter);

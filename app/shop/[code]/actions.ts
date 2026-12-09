@@ -1,11 +1,10 @@
 "use server";
-import { redirect } from "next/navigation";
 import { clientIp } from "@/lib/ip";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { publicError } from "@/lib/public-errors";
 import { isUuid } from "@/lib/request";
 
-export type ShopState = { error?: string };
+export type ShopState = { error?: string; redirectTo?: string };
 
 // A customer's basket from the public web shop. Runs on the server with the service key;
 // the database function checks the shop, the basket, prices and stock rules.
@@ -42,5 +41,6 @@ export async function placeShopOrder(_prev: ShopState, f: FormData): Promise<Sho
     p_lines: lines, p_details: parts.join(" · ").slice(0, 1000),
   });
   if (error || !token) return { error: publicError(error?.message) };
-  redirect(`/o/${token}?ok=${encodeURIComponent("Thank you! Your order is sent. Henix will call or WhatsApp you to confirm.")}`);
+  // the page clears the saved basket, then opens the order page
+  return { redirectTo: `/o/${token}?ok=${encodeURIComponent("Thank you! Your order is sent. Henix will call or WhatsApp you to confirm.")}` };
 }
