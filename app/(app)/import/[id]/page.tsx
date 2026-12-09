@@ -23,11 +23,18 @@ export default async function ImportPreview({ params, searchParams }: { params: 
   const rows = b.rows as ImportRow[];
   const blocking = blockingRows(rows);
   const editable = b.status === "parsed";
+  const wb = (rows.find((r) => !r.skip && r.waybill_ref)?.waybill_ref ?? "").trim();
+  const { data: existing } = editable && wb
+    ? await sb.from("receipts").select("id, number").eq("branch_id", b.branch_id).ilike("waybill_ref", wb.replace(/[\\%_]/g, "\\$&")).limit(1)
+    : { data: null };
   const first = rows.find((r) => !r.skip) ?? rows[0];
   return (
     <Shell ctx={c} title={`${t("import.preview")}: ${b.file_name}`} back="/import">
       <Flash sp={sp} />
       {one(sp.dup) && <div className="notice warn">{t("import.duplicate_file")}</div>}
+      {existing?.[0] && (
+        <div className="notice warn">This loading sheet {wb} is already receipt <a href={`/receipts/${existing[0].id}`}><b>{existing[0].number}</b></a>. Importing it again would double the stock, so the receipt cannot be created. Discard this import.</div>
+      )}
       {first && (
         <div className="card small">
           {t("receipt.truck")}: <b>{first.truck_plate}</b> · {t("receipt.driver")}: <b>{first.driver}</b> · {t("receipt.waybill")}: <b>{first.waybill_ref}</b> · {first.date_loaded}
@@ -71,6 +78,7 @@ export default async function ImportPreview({ params, searchParams }: { params: 
                         <form action={toggleSkip}>
                           <input type="hidden" name="id" value={b.id} />
                           <input type="hidden" name="line" value={r.line} />
+                          <input type="hidden" name="skip" value={r.skip ? "0" : "1"} />
                           <button className="btn small secondary" type="submit">{r.skip ? t("import.unskip") : t("import.skip")}</button>
                         </form>
                       </div>
@@ -87,7 +95,7 @@ export default async function ImportPreview({ params, searchParams }: { params: 
           {blocking.length > 0 && <div className="notice warn" style={{ width: "100%" }}>{t("import.blocked", { n: blocking.length })}</div>}
           <form action={createReceipt}>
             <input type="hidden" name="id" value={b.id} />
-            <SubmitButton className="btn accent" disabled={blocking.length> 0}>{t("import.create_receipt")}</SubmitButton>
+            <SubmitButton className="btn accent" disabled={blocking.length > 0 || !!existing?.[0]}>{t("import.create_receipt")}</SubmitButton>
           </form>
           <form action={discardImport}>
             <input type="hidden" name="id" value={b.id} />

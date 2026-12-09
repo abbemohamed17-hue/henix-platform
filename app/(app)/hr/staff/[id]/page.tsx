@@ -18,12 +18,15 @@ export default async function HrStaffPage({ params, searchParams }: { params: Pr
   const sp = await searchParams;
   const sb = await supabaseServer();
   const since = todayLocal(new Date(Date.now() - 30 * 864e5));
+  const { data: s0 } = await sb.from("staff").select("branch_id").eq("id", id).maybeSingle();
+  const sBranch = s0?.branch_id ?? me.branch.id;
+  const { data: sbr } = await sb.from("branches").select("currency").eq("id", sBranch).maybeSingle();
   const [{ data: s }, { data: sal }, { data: balances }, { data: requests }, { data: types }, { data: att }, { data: pay }, { data: docs }] = await Promise.all([
     sb.from("staff").select("*").eq("id", id).maybeSingle(),
     sb.from("salaries").select("*").eq("staff_id", id).order("valid_from", { ascending: false }),
     sb.from("leave_balances").select("*").eq("staff_id", id),
     sb.from("leave_requests").select("id, from_date, to_date, days, status, leave_types(name)").eq("staff_id", id).order("from_date", { ascending: false }).limit(10),
-    sb.from("leave_types").select("id, name").eq("branch_id", me.branch.id).eq("is_active", true).order("name"),
+    sb.from("leave_types").select("id, name").eq("branch_id", sBranch).eq("is_active", true).order("name"),
     sb.from("attendance").select("date, status").eq("staff_id", id).gte("date", since),
     sb.from("salary_payments").select("id, number, period_from, period_to, net_minor, currency, paid_on").eq("staff_id", id).order("paid_on", { ascending: false }).limit(12),
     sb.from("staff_documents").select("*").eq("staff_id", id).order("created_at", { ascending: false }),
@@ -45,7 +48,7 @@ export default async function HrStaffPage({ params, searchParams }: { params: Pr
       <h2>Agreed salary</h2>
       <form action={setSalary} className="card grid2">
         <input type="hidden" name="staff_id" value={s.id} />
-        <div><label>Amount ({me.branch.currency})</label><input name="amount" inputMode="decimal" required /></div>
+        <div><label>Amount ({sbr?.currency ?? me.branch.currency})</label><input name="amount" inputMode="decimal" required /></div>
         <div><label>Per</label><select name="period"><option value="month">Month</option><option value="week">Week</option><option value="day">Day</option></select></div>
         <div><label>From date</label><input type="date" name="valid_from" defaultValue={today} /></div>
         <button className="btn secondary" type="submit" style={{ alignSelf: "flex-end" }}>Save new salary</button>
@@ -82,7 +85,7 @@ export default async function HrStaffPage({ params, searchParams }: { params: Pr
           <div><label>Kind</label><select name="kind">{KINDS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
           <div><label>Title</label><input name="title" placeholder="e.g. Contract 2026" /></div>
           <div><label>Valid until (optional)</label><input type="date" name="valid_until" /></div>
-          <div><label>File (photo or PDF, max 10 MB)</label><input type="file" name="file" accept="image/*,application/pdf" required /></div>
+          <div><label>File (photo or PDF, max 4 MB)</label><input type="file" name="file" accept="image/*,application/pdf" required /></div>
           <button className="btn secondary" type="submit">Upload</button>
         </form>
       </div>

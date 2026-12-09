@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { as, asAdmin, errorOf, inTx, one } from "./helpers";
+import { as, asAdmin, errorOf, getPool, inTx, one } from "./helpers";
 import { makeWorld, user } from "./world";
 import type pg from "pg";
 
@@ -224,5 +224,74 @@ describe("truck from Ngong to Mogadishu", () => {
       expect(t.t.batch.number).toBe(old.lot_no);
       expect(t.t.inputs[0].supplier).toBe("Kiprono Farmers");
     });
+  });
+});
+
+describe("post_batch under concurrency", () => {
+  it("three batches of 7,000 kg on 16,000 kg posted at the same moment: exactly two succeed, nothing goes negative", async () => {
+    const pool = getPool();
+    const admin = await pool.connect();
+    const code = "Z" + String.fromCharCode(65 + Math.floor(Math.random() * 26)) + String.fromCharCode(65 + Math.floor(Math.random() * 26));
+    const ids: Record<string, string> = {};
+    const clients: pg.PoolClient[] = [];
+    try {
+      ids.branch = (await one<{ id: string }>(admin, "insert into branches (code, name, kind, currency) values ($1,'Concurrency mill','mill','KES') returning id", [code])).id;
+      const owner = await user(admin, { role: "owner", branch: null, name: "Conc owner", staffBranch: ids.branch });
+      ids.owner = owner.id; ids.staff = owner.staffId!;
+      ids.maize = (await one<{ id: string }>(admin, "insert into materials (name, kind) values ('Conc maize','grain') returning id")).id;
+      ids.product = (await one<{ id: string }>(admin, "insert into products (name, import_name, bag_size_kg) values ('Conc feed 70kg','Conc feed',70) returning id")).id;
+      const supplier = (await one<{ id: string }>(admin, "insert into suppliers (branch_id, name, kind) values ($1,'Conc trader','trader') returning id", [ids.branch])).id;
+      const del = (await one<{ id: string }>(admin,
+        "insert into deliveries (branch_id, supplier_id, material_id, gross_kg, tare_kg) values ($1,$2,$3,16000,0) returning id", [ids.branch, supplier, ids.maize])).id;
+      await admin.query("begin");
+      await as(admin, ids.owner);
+      await admin.query("select accept_delivery($1, 4000)", [del]);
+      const batches: string[] = [];
+      for (let i = 0; i < 3; i++) {
+        const b = (await one<{ id: string }>(admin, "select create_batch($1,$2,100,null) as id", [ids.branch, ids.product])).id; // 100 bags
+        await asAdmin(admin);
+        await admin.query("insert into batch_inputs (batch_id, branch_id, material_id, qty_kg) values ($1,$2,$3,7000)", [b, ids.branch, ids.maize]);
+        await as(admin, ids.owner);
+        batches.push(b);
+      }
+      await admin.query("commit");
+
+      for (let i = 0; i < 3; i++) {
+        const c = await pool.connect();
+        clients.push(c);
+      }
+      // every client opens its transaction first, then all three post together
+      for (const c of clients) { await c.query("begin"); await as(c, ids.owner); }
+      const results = await Promise.allSettled(clients.map(async (c, i) => {
+        try { await c.query("select post_batch($1)", [batches[i]]); await c.query("commit"); }
+        catch (e) { await c.query("rollback"); throw e; }
+      }));
+      expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(2);
+      const failed = results.filter((r): r is PromiseRejectedResult => r.status === "rejected");
+      expect(String(failed[0].reason)).toMatch(/not enough Conc maize/);
+      await asAdmin(admin);
+      const left = await one<{ kg: string }>(admin, "select coalesce(sum(qty_kg),0) as kg from stock_moves where delivery_id=$1", [del]);
+      expect(Number(left.kg)).toBe(2000);
+      const neg = await one<{ n: string }>(admin, "select count(*) as n from raw_by_delivery where branch_id=$1 and kg_left < 0", [ids.branch]);
+      expect(Number(neg.n)).toBe(0);
+    } finally {
+      for (const c of clients) { await c.query("rollback").catch(() => {}); c.release(); }
+      // committed fixture: remove it (replica role skips the append-only and FK triggers)
+      await admin.query("rollback").catch(() => {});
+      await asAdmin(admin);
+      await admin.query("set session_replication_role = replica");
+      if (ids.branch) {
+        const tabs = await admin.query("select table_name from information_schema.columns where table_schema='public' and column_name='branch_id' and table_name in (select table_name from information_schema.tables where table_schema='public' and table_type='BASE TABLE')");
+        for (const t of tabs.rows) await admin.query(`delete from public."${t.table_name}" where branch_id=$1`, [ids.branch]);
+        await admin.query("delete from public.branches where id=$1", [ids.branch]);
+      }
+      if (ids.owner) await admin.query("delete from profiles where id=$1", [ids.owner]);
+      if (ids.staff) await admin.query("delete from staff where id=$1", [ids.staff]);
+      if (ids.owner) await admin.query("delete from auth.users where id=$1", [ids.owner]);
+      if (ids.maize) await admin.query("delete from materials where id=$1", [ids.maize]);
+      if (ids.product) await admin.query("delete from products where id=$1", [ids.product]);
+      await admin.query("set session_replication_role = origin");
+      admin.release();
+    }
   });
 });

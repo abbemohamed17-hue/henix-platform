@@ -124,3 +124,47 @@ describe("HR pay records", () => {
     });
   });
 });
+
+describe("HR fixes (0046)", () => {
+  it("a document path can be set once, then never changed", async () => {
+    await inTx(async (c) => {
+      const h = await hr(c);
+      await as(c, h.hrUser.id);
+      const id = (await one<{ id: string }>(c, "insert into staff_documents (staff_id, kind, title) values ($1,'contract','C') returning id", [h.clerk.staffId])).id;
+      await c.query("update staff_documents set storage_path='a/b/c.pdf' where id=$1", [id]);
+      expect(await errorOf(c, "update staff_documents set storage_path='x/y/z.pdf' where id=$1", [id])).toMatch(/cannot be changed/);
+      expect(await errorOf(c, "update staff_documents set storage_path=null where id=$1", [id])).toMatch(/cannot be changed/);
+    });
+  });
+
+  it("salary currency and branch follow the staff member", async () => {
+    await inTx(async (c) => {
+      const h = await hr(c);
+      await asAdmin(c);
+      const ngoStaff = (await one<{ id: string }>(c, "select id from staff where branch_id=$1 limit 1", [h.ngo])).id;
+      expect(await errorOf(c, "insert into salaries (staff_id, branch_id, amount_minor, currency) values ($1,$2,100,'USD')", [ngoStaff, h.mog])).toMatch(/currency must be/);
+      await c.query("insert into salaries (staff_id, branch_id, amount_minor, currency) values ($1,$2,100,'KES')", [ngoStaff, h.ngo]);
+      expect(await errorOf(c, "insert into salaries (staff_id, branch_id, amount_minor, currency) values ($1,$2,100,'KES')", [h.clerk.staffId, h.mog])).toMatch(/currency must be/);
+      expect(await errorOf(c, "insert into salary_payments (staff_id, branch_id, period_from, period_to, gross_minor, deductions_minor, net_minor, currency, method, paid_on) values ($1,$2,'2026-11-01','2026-11-30',10,0,10,'KES','cash','2026-11-30')", [h.clerk.staffId, h.mog])).toMatch(/currency must be/);
+    });
+  });
+
+  it("pay is capped and cannot be dated in the future", async () => {
+    await inTx(async (c) => {
+      const h = await hr(c);
+      await as(c, h.hrUser.id);
+      expect(await errorOf(c, "select record_salary_payment($1,'2026-11-01','2026-11-30',9223372036854775807,0,'cash')", [h.clerk.staffId])).toMatch(/too large/);
+      expect(await errorOf(c, "select record_salary_payment($1,'2026-11-01','2026-11-30',1000,0,'cash', current_date + 5)", [h.clerk.staffId])).toMatch(/future/);
+      await c.query("select record_salary_payment($1,'2026-11-01','2026-11-30',1000000000,0,'cash', current_date + 1)", [h.clerk.staffId]);
+    });
+  });
+
+  it("a shift cannot end before it starts", async () => {
+    await inTx(async (c) => {
+      const h = await hr(c);
+      await as(c, h.hrUser.id);
+      expect(await errorOf(c, "insert into shifts (staff_id, date, starts_at, ends_at) values ($1,'2026-12-14','17:00','08:00')", [h.clerk.staffId])).toMatch(/shifts_end_after_start/);
+      await c.query("insert into shifts (staff_id, date, starts_at, ends_at) values ($1,'2026-12-14','08:00','17:00')", [h.clerk.staffId]);
+    });
+  });
+});

@@ -2,6 +2,7 @@
 import { useMemo, useState } from "react";
 import { SubmitButton } from "@/components/SubmitButton";
 import { ProductArt } from "@/components/ProductArt";
+import { toMinor } from "@/lib/money";
 
 type P = { id: string; name: string; kg: number; price_minor: number; currency: string; available: number; stockWord: string; low: boolean };
 type L = Record<string, string>;
@@ -18,8 +19,8 @@ export function Basket({ products, customers, labels, action }: {
   const unit = (p: P) => {
     const v = price[p.id];
     if (v === undefined || v.trim() === "") return p.price_minor;
-    const n = Math.round(Number(v.replace(",", ".")) * 100);
-    return Number.isFinite(n) && n >= 0 ? Math.min(n, p.price_minor) : p.price_minor;
+    const n = toMinor(v); // integer maths on the text, never float cents
+    return n !== null ? Math.min(n, p.price_minor) : p.price_minor;
   };
   const [requestKey] = useState(() => crypto.randomUUID()); // one key per basket: a double tap sells once
   const [method, setMethod] = useState("cash");

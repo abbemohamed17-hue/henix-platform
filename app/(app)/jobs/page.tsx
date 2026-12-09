@@ -1,4 +1,5 @@
 import { Flash, Shell } from "@/components/Shell";
+import { SubmitButton } from "@/components/SubmitButton";
 import type { SP } from "@/lib/flash";
 import { fmtDateTime } from "@/lib/format";
 import { ctx } from "@/lib/session";
@@ -41,14 +42,14 @@ export default async function JobsPage({ searchParams }: { searchParams: SP }) {
           const f = j.fault_reports as unknown as { number: string; asset: string | null; cause: string | null } | null;
           return (
             <details key={j.id} className="card">
-              <summary><b>{j.number}</b> · {m ? `${m.code} ${m.name}` : f?.asset} — {j.description}
+              <summary className="wrap"><b>{j.number}</b> · {m ? `${m.code} ${m.name}` : f?.asset} — {j.description}
                 <div className="small muted">{j.assigned_to ? who.get(j.assigned_to) : "Not assigned"}{j.due_on ? ` · due ${j.due_on}` : ""}{f?.cause ? ` · Cause: ${f.cause}` : ""}</div></summary>
               <form action={closeJob} className="form-grid" style={{ marginTop: 10 }}>
                 <input type="hidden" name="order_id" value={j.id} />
                 <div className="field"><label>Hours worked</label><input name="hours" inputMode="decimal" /></div>
                 <div className="field"><label>Parts cost ({me.branch.currency})</label><input name="parts" inputMode="decimal" /></div>
-                <div className="field" style={{ gridColumn: "1 / -1" }}><label>What was done</label><input name="note" placeholder="e.g. New belt fitted, tested 10 min" /></div>
-                <button className="btn" type="submit">Mark as fixed</button>
+                <div className="field" style={{ gridColumn: "1 / -1" }}><label>What was done</label><input name="note" maxLength={500} placeholder="e.g. New belt fitted, tested 10 min" /></div>
+                <SubmitButton className="btn">Mark as fixed</SubmitButton>
               </form>
             </details>
           );
@@ -60,7 +61,7 @@ export default async function JobsPage({ searchParams }: { searchParams: SP }) {
         <h2 className="section-title">Open faults</h2>
         {!open?.length && <p className="muted">No open faults.</p>}
         {(open as unknown as Fault[] ?? []).map((f) => (
-          <div key={f.id} className="card">
+          <div key={f.id} className="card wrap">
             <b>{f.number} · {f.machines ? `${f.machines.code} ${f.machines.name}` : f.asset}</b> {f.severity === "high" && <span className="badge warn">High</span>}
             <div>{f.description}</div>
             {f.cause && <div className="small muted">Cause: {f.cause}</div>}
@@ -73,7 +74,7 @@ export default async function JobsPage({ searchParams }: { searchParams: SP }) {
                   {mechanics.map((s) => <option key={s.id} value={s.id}>{s.staff_no} {s.full_name}{s.title ? ` · ${s.title}` : ""}</option>)}
                 </select></div>
               <div><label>Due</label><input name="due" type="date" /></div>
-              <button className="btn secondary" type="submit">{mine ? "I take it" : "Create job"}</button>
+              <SubmitButton className="btn secondary">{mine ? "I take it" : "Create job"}</SubmitButton>
             </form>
           </div>
         ))}

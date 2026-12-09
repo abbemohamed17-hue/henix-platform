@@ -51,7 +51,7 @@ export default async function StaffDetail({ params, searchParams }: { params: Pr
             <input type="hidden" name="profile_id" value={profile.id} />
             <input type="hidden" name="active" value={profile.is_active ? "0" : "1"} />
             <input type="hidden" name="back" value={`/staff/${s.id}`} />
-            <button className="btn secondary small" type="submit">{profile.is_active ? t("users.deactivate") : t("users.activate")}</button>
+            {profile.id !== c.me.id && <button className="btn secondary small" type="submit">{profile.is_active ? t("users.deactivate") : t("users.activate")}</button>}
           </form>
         ) : (
           <form action={sendInvite} className="row">

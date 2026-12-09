@@ -25,6 +25,7 @@ export async function acceptInvite(formData: FormData) {
   if (!inv?.valid) back(path, "err", t("invite.invalid"));
 
   const phone = inv.role === "accountant" ? null : normalizePhone(String(formData.get("phone") ?? ""));
+  if (phone && !/^\+\d{9,15}$/.test(phone)) back(path, "err", "Type your phone number with country code, e.g. +252 61 234 5678.");
   const email = inv.role === "accountant" ? String(inv.email).toLowerCase() : phoneToEmail(phone!);
 
   const { data: created, error } = await admin.auth.admin.createUser({

@@ -28,6 +28,7 @@ describe("Google landing: only invited, active logins get in", () => {
 describe("safeNext: no open redirect after Google", () => {
   it.each([
     [null, "/"], ["", "/"], ["https://evil.example", "/"], ["//evil.example", "/"], ["/\\evil.example", "/"],
+    ["/\t/evil.example", "/"], ["/\n/evil.example", "/"], ["/\r/evil.example", "/"], ["/ /evil.example", "/"],
     ["/orders", "/orders"], ["/orders?x=1", "/orders?x=1"],
   ])("%s -> %s", (input, out) => expect(safeNext(input)).toBe(out));
 });

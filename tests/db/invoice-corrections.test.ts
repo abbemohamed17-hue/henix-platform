@@ -106,4 +106,80 @@ describe("invoice corrections and cancelling", () => {
       expect(await errorOf(c, "delete from invoice_adjustments")).toMatch(/append-only/);
       expect(Number((await one<{ n: number }>(c, "select count(*) n from audit_log where table_name = 'invoice_adjustments'")).n)).toBeGreaterThan(0);
     }));
+
+  it("every sales report total equals the sum of invoice totals after corrections and cancellations", () =>
+    inTx(async (c) => {
+      const w = await makeWorld(c);
+      await receive(c, w, [{ product: w.dairy, bags: 40 }]);
+      const a = await creditSale(c, w, 4); // 100.00
+      await creditSale(c, w, 2); // 50.00
+      const d = await creditSale(c, w, 1); // 25.00, cancelled below
+      await c.query("select correct_invoice($1, 3, 'nearly free')", [a.inv.invoice_id]);
+      await c.query("select correct_invoice($1, 12000, 'price up')", [a.inv.invoice_id]);
+      await c.query("select void_invoice($1, 'wrong', true)", [d.inv.invoice_id]);
+      await as(c, w.owner.id);
+      const want = Number((await one<{ s: string }>(c, "select sum(total_minor) s from invoice_status where branch_id = $1", [w.mog])).s);
+      expect(want).toBe(12000 + 5000);
+      for (const v of ["sales_by_day", "sales_by_product", "sales_by_staff", "sales_by_channel", "sales_lines"]) {
+        const col = v === "sales_lines" ? "amount_minor" : "total_minor";
+        expect(Number((await one<{ s: string }>(c, `select sum(${col}) s from ${v} where branch_id = $1`, [w.mog])).s), v).toBe(want);
+      }
+      const day = Number((await one<{ s: string }>(c, "select sum(sales_minor) s from daily_overview where branch_id = $1", [w.mog])).s);
+      expect(day).toBe(want);
+      const prod = await all<{ product_name: string; total_minor: string; bags: number }>(c, "select product_name, sum(total_minor) total_minor, sum(bags) bags from sales_by_product where branch_id = $1 group by 1 order by 1", [w.mog]);
+      expect(prod.map((p) => [p.product_name, Number(p.total_minor), Number(p.bags)])).toContainEqual(["Correction", 2000, 0]);
+    }));
+
+  it("the credit check follows the same balance as customer_balances (a cancelled sale frees the credit)", () =>
+    inTx(async (c) => {
+      const w = await makeWorld(c);
+      await receive(c, w, [{ product: w.dairy, bags: 40 }]);
+      await as(c, w.clerk.id);
+      const cust = (await one<{ id: string }>(c, "select create_customer($1, 'Limit Farm', null, null, 10000) as id", [w.mog])).id;
+      const sell = async (bags: number) => {
+        const o = (await one<{ id: string }>(c, "select create_order($1, $2, 'whatsapp', $3::jsonb) id", [w.mog, cust, lines([w.dairy, bags])])).id;
+        await c.query("select confirm_order($1)", [o]);
+        await c.query("select post_dispatch($1)", [o]);
+        return (await one<{ id: string }>(c, "select id from invoices where order_id = $1", [o])).id;
+      };
+      const inv = await sell(3); // 75.00 of a 100.00 limit
+      const o2 = (await one<{ id: string }>(c, "select create_order($1, $2, 'whatsapp', $3::jsonb) id", [w.mog, cust, lines([w.dairy, 4])])).id;
+      expect(await errorOf(c, "select confirm_order($1)", [o2])).toMatch(/credit limit/);
+      await c.query("select void_invoice($1, 'wrong', true)", [inv]);
+      expect(Number((await one<{ b: string }>(c, "select balance_minor b from customer_balances where customer_id = $1", [cust])).b)).toBe(0);
+      expect(await errorOf(c, "select confirm_order($1)", [o2])).toBeNull(); // 100.00 fits again
+    }));
+
+  it("a correction re-derives the order status like a payment does", () =>
+    inTx(async (c) => {
+      const w = await makeWorld(c);
+      await receive(c, w, [{ product: w.dairy, bags: 40 }]);
+      await as(c, w.clerk.id);
+      const status = async (order: string) => (await one<{ s: string }>(c, "select status s from orders where id = $1", [order])).s;
+      // paid sale corrected up: money is open again
+      const r = (await one<{ r: { order_id: string } }>(c, "select post_counter_sale($1, $2::jsonb, null, 'cash') r", [w.mog, lines([w.dairy, 2])])).r;
+      const inv = (await one<{ invoice_id: string }>(c, "select invoice_id from invoice_status where order_id = $1", [r.order_id])).invoice_id;
+      expect(await status(r.order_id)).toBe("paid");
+      await c.query("select correct_invoice($1, 7000, 'price up')", [inv]);
+      expect(await status(r.order_id)).not.toBe("paid");
+      // and corrected down to what was paid: paid again
+      await c.query("select correct_invoice($1, 5000, 'back')", [inv]);
+      expect(await status(r.order_id)).toBe("paid");
+      // credit sale, part paid, corrected down to the amount paid
+      const { cust, order, inv: i2 } = await creditSale(c, w, 4); // 100.00
+      await c.query("select record_payment($1, 6000, 'cash', $2, null, null)", [cust, i2.invoice_id]);
+      expect(await status(order)).not.toBe("paid");
+      await c.query("select correct_invoice($1, 6000, 'discount')", [i2.invoice_id]);
+      expect(await status(order)).toBe("paid");
+    }));
+
+  it("one payment has a hard maximum of 10,000,000.00; normal overpayment is allowed", () =>
+    inTx(async (c) => {
+      const w = await makeWorld(c);
+      await receive(c, w, [{ product: w.dairy, bags: 20 }]);
+      const { cust, inv } = await creditSale(c, w, 1); // 25.00
+      expect(await errorOf(c, "select record_payment($1, 1000000001, 'cash', $2, null, null)", [cust, inv.invoice_id])).toMatch(/too large/);
+      expect(await errorOf(c, "select record_payment($1, 9000000000000000, 'cash', $2, null, null)", [cust, inv.invoice_id])).toMatch(/too large/);
+      expect(await errorOf(c, "select record_payment($1, 3000, 'cash', $2, null, null)", [cust, inv.invoice_id])).toBeNull();
+    }));
 });

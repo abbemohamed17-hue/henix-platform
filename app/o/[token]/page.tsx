@@ -33,9 +33,9 @@ export default async function PublicOrder({ params, searchParams }: { params: Pr
       <div className="header-row"><div><Logo /><div className="branch">{v?.branch.name ?? ""}</div></div><LangSwitch locale={locale} t={t} /></div>
     </header>
   );
-  const waHenix = (text: string) => (
-    <a className="btn wa block" target="_blank" href={waLink(v?.branch.whatsapp, text)}>{t("public.message_henix")}</a>
-  );
+  const waHenix = (text: string) => (v?.branch.whatsapp?.replace(/\D/g, "")
+    ? <a className="btn wa block" target="_blank" href={waLink(v.branch.whatsapp, text)}>{t("public.message_henix")}</a>
+    : null);
 
   if (!allowed) return (<>{header}<main style={{ maxWidth: 560 }}><div className="notice warn">{t("public.too_many")}</div></main></>);
   if (!v || v.state === "expired") {
