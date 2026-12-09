@@ -10,6 +10,7 @@ export const metadata: Metadata = {
   description: "Henix Feeds: stock, sales and money",
   manifest: "/manifest.webmanifest",
   appleWebApp: { capable: true, title: "Henix", statusBarStyle: "default" },
+  icons: { icon: [{ url: "/icon.svg", type: "image/svg+xml" }, { url: "/icons/icon-192.png", sizes: "192x192" }], apple: "/icons/apple-touch-icon.png" },
 };
 export const viewport: Viewport = { themeColor: "#1F5132", width: "device-width", initialScale: 1 };
 

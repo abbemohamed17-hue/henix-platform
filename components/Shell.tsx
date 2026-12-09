@@ -5,6 +5,7 @@ import { SideNav, type NavItem } from "./SideNav";
 import { META, menuFor } from "@/lib/menu";
 import { logout, setLocale } from "@/app/actions/common";
 import { BranchSwitch } from "./BranchSwitch";
+import { InstallLink } from "./InstallApp";
 import { branchRole, branchShort, branchTitle } from "@/lib/branding";
 import type { Me } from "@/lib/session";
 import { SOMALI_ENABLED, type Locale, type T } from "@/lib/i18n";
@@ -62,6 +63,7 @@ export async function Shell({ ctx, title, children, back, hideTitle }: {
       <Link href="/account" className="me-chip" title="My account"><span className="avatar">{me.full_name.slice(0, 1).toUpperCase()}</span>
         <span><b>{me.full_name}</b><small>{t(`role.${me.role}` as never)}</small></span></Link>
       {me.branches.length > 1 && <BranchSwitch branches={switchList} current={me.branch.id} className="side-switch" />}
+      <InstallLink className="btn small secondary block install-link" />
       <form action={logout}><button className="btn small secondary block" type="submit">{t("common.logout")}</button></form>
     </>
   );
