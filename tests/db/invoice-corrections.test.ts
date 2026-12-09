@@ -203,8 +203,9 @@ describe("remove a wrong order with one button", () => {
       const { cust, order } = await creditSale(c, w, 1);
       const open = (await one<{ id: string }>(c, "select create_order($1, $2, 'whatsapp', $3::jsonb) id", [w.mog, cust, lines([w.dairy, 2])])).id;
       await c.query("select remove_order($1, 'typo')", [open]);
-      expect((await one<{ s: string }>(c, "select status s from orders where id = $1", [open])).s).toBe("cancelled");
+      expect(await one(c, "select status, cancel_reason from orders where id = $1", [open])).toMatchObject({ status: "cancelled", cancel_reason: "typo" });
       await c.query("select remove_order($1, 'wrong customer')", [order]);
+      expect((await one<{ r: string }>(c, "select cancel_reason r from orders where id = $1", [order])).r).toBe("wrong customer");
       expect(await stock(c, w, w.dairy)).toBe(20);
     }));
 
