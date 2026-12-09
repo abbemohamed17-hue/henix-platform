@@ -4,6 +4,7 @@ import { SOMALI_ENABLED } from "@/lib/i18n";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { one, type SP } from "@/lib/flash";
 import { acceptInvite } from "./actions";
+import { PasswordInput } from "@/components/PasswordInput";
 
 export const dynamic = "force-dynamic";
 
@@ -38,11 +39,11 @@ export default async function InvitePage({ params, searchParams }: { params: Pro
                 )}
                 <div className="field">
                   <label htmlFor="pw">{t("invite.set_password")}</label>
-                  <input id="pw" name="password" type="password" minLength={8} autoComplete="new-password" required />
+                  <PasswordInput id="pw" name="password" minLength={8} autoComplete="new-password" required />
                 </div>
                 <div className="field">
                   <label htmlFor="pw2">{t("invite.password_again")}</label>
-                  <input id="pw2" name="password2" type="password" minLength={8} autoComplete="new-password" required />
+                  <PasswordInput id="pw2" name="password2" minLength={8} autoComplete="new-password" required />
                 </div>
                 {SOMALI_ENABLED && <div className="field">
                   <label htmlFor="lang">{t("invite.language")}</label>
