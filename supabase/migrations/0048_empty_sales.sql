@@ -3,6 +3,7 @@
 -- Runs ONLY on the production database and ONLY if the sales data is exactly what was reviewed on 2026-12-09:
 -- one counter sale ORD-MOG-2026-0001 (10 bags, USD 350 paid cash), its dispatch, invoice and payment,
 -- and the auto-created Walk-in customer. Anything else (a new sale made since) stops the migration.
+-- Keeps real customers (staff started adding them 2026-12-09) with their customer pages.
 -- Keeps: received stock (receipts, lots, receipt stock moves), expenses, products, prices, staff, logins, settings.
 -- A copy of every removed row is kept in schema sales_backup_20261209. Rows are deleted one by one,
 -- so the audit triggers record each deletion in audit_log.
@@ -26,7 +27,8 @@ begin
   if (select count(*) from public.orders) <> 1 or not exists (select 1 from public.orders where id = v_order)
      or (select count(*) from public.invoices) <> 1 or (select count(*) from public.customer_payments) <> 1
      or (select count(*) from public.dispatches) <> 1 or (select count(*) from public.invoice_adjustments) <> 0
-     or (select count(*) from public.customers) <> 1 or (select count(*) from public.customers where not is_walk_in) <> 0
+     or (select count(*) from public.customers where is_walk_in) <> 1
+     or exists (select 1 from public.orders o join public.customers c on c.id = o.customer_id where not c.is_walk_in)
      or (select count(*) from public.stock_moves where reason <> 'receipt') <> 1 then
     raise exception 'empty sales stopped: sales data differs from the reviewed state of 2026-12-09';
   end if;
@@ -35,16 +37,15 @@ begin
   revoke all on schema sales_backup_20261209 from public, anon, authenticated;
   create table sales_backup_20261209.orders as select * from public.orders;
   create table sales_backup_20261209.order_lines as select * from public.order_lines;
-  create table sales_backup_20261209.order_links as select * from public.order_links;
+  create table sales_backup_20261209.order_links as select * from public.order_links where order_id is not null;
   create table sales_backup_20261209.dispatches as select * from public.dispatches;
   create table sales_backup_20261209.dispatch_lines as select * from public.dispatch_lines;
   create table sales_backup_20261209.delivery_stops as select * from public.delivery_stops;
   create table sales_backup_20261209.invoices as select * from public.invoices;
   create table sales_backup_20261209.invoice_adjustments as select * from public.invoice_adjustments;
   create table sales_backup_20261209.customer_payments as select * from public.customer_payments;
-  create table sales_backup_20261209.customers as select * from public.customers;
-  create table sales_backup_20261209.customer_pages as select * from public.customer_pages;
-  create table sales_backup_20261209.stock_moves as select * from public.stock_moves where reason <> 'receipt';
+  create table sales_backup_20261209.customers as select * from public.customers where is_walk_in;
+    create table sales_backup_20261209.stock_moves as select * from public.stock_moves where reason <> 'receipt';
   create table sales_backup_20261209.doc_numbers as select * from public.doc_numbers;
 
   for i in 1 .. array_length(guards, 1) loop
@@ -58,11 +59,10 @@ begin
   delete from public.invoices;
   delete from public.dispatch_lines;
   delete from public.dispatches;
-  delete from public.order_links;
+  delete from public.order_links where order_id is not null;
   delete from public.order_lines;
   delete from public.orders;
-  delete from public.customer_pages;
-  delete from public.customers;
+  delete from public.customers where is_walk_in;
   -- numbering starts again at 0001 for orders, delivery notes, invoices and payments
   delete from public.doc_numbers where doc_type in ('ORD', 'DN', 'INV', 'PAY');
 
