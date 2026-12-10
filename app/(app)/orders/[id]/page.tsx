@@ -10,7 +10,8 @@ import { confirmationText, invoiceText, statusLinkUrl, total } from "@/lib/order
 import { waLink } from "@/lib/phone";
 import { ctx } from "@/lib/session";
 import { supabaseServer } from "@/lib/supabase/server";
-import { addLine, confirmOrder, editLine, markDelivered, removeLine, removeOrder } from "../actions";
+import { QtyInput } from "@/components/QtyInput";
+import { addLine, confirmOrder, correctSale, editDetails, editLine, markDelivered, removeLine, removeOrder } from "../actions";
 
 export default async function OrderPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SP }) {
   const c = await ctx({ roles: ["owner", "sales_clerk", "storekeeper"], perm: "orders" });
@@ -30,6 +31,13 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const { data: addable } = sell && ["new", "confirmed"].includes(o.status)
     ? await sb.from("stock_available").select("product_id, name").eq("branch_id", o.branch_id).order("name")
     : { data: [] as { product_id: string; name: string }[] };
+  const { data: customers } = sell && ["new", "confirmed"].includes(o.status)
+    ? await sb.from("customers").select("id, name").eq("branch_id", o.branch_id).eq("is_active", true).order("name").limit(500)
+    : { data: [] as { id: string; name: string }[] };
+  const [{ data: correctedBy }, { data: corrects }] = await Promise.all([
+    sb.from("orders").select("id, number").eq("corrects_order_id", id).maybeSingle(),
+    o.corrects_order_id ? sb.from("orders").select("id, number").eq("id", o.corrects_order_id).maybeSingle() : Promise.resolve({ data: null }),
+  ]);
   const short = o.status === "new" && (lines ?? []).some((l) => (avail?.find((a) => a.product_id === l.product_id)?.available_bags ?? 0) < l.bags);
   const branchName = o.branches?.name ?? me.branch.name;
   const showConfirmWa = sell && ["confirmed", "loaded", "delivered"].includes(o.status);
@@ -38,6 +46,8 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
     <Shell ctx={c} title={`${t("orders.number")} ${o.number}`} back="/orders">
       <Flash sp={await searchParams} />
       {o.status !== "cancelled" ? <StatusSteps status={o.status} t={t} /> : <div className="notice warn">{t("status.cancelled")}{o.cancel_reason ? `: ${o.cancel_reason}` : ""}</div>}
+      {correctedBy && <div className="notice info">Corrected by order <Link href={`/orders/${correctedBy.id}`}>{correctedBy.number}</Link>.</div>}
+      {corrects && <div className="notice info">This order corrects <Link href={`/orders/${corrects.id}`}>{corrects.number}</Link>. Change what was wrong, then confirm and send it out again.</div>}
       <div className="card">
         <div className="row between">
           <div>
@@ -62,14 +72,25 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
       </div>
       {sell && (o.status === "new" || o.status === "confirmed") && (
         <details className="card no-print">
-          <summary><b>Change the order</b> <span className="muted small">(bags, price, add or remove a product)</span></summary>
+          <summary><b>Change the order</b> <span className="muted small">(customer, bags, price, add or remove a product)</span></summary>
+          <form action={editDetails} style={{ marginTop: 12 }}>
+            <input type="hidden" name="order_id" value={id} />
+            <div className="form-grid">
+              <div className="field"><label>{t("orders.customer")}</label>
+                <select name="customer_id" defaultValue={o.customer_id}>
+                  {(customers ?? []).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                </select></div>
+              <div className="field"><label>{t("common.note")}</label><input name="note" defaultValue={o.note ?? ""} maxLength={500} /></div>
+            </div>
+            <button className="btn secondary" type="submit">{t("common.save")}</button>
+          </form>
           {(lines ?? []).map((l) => (
             <div key={l.id} style={{ marginTop: 12, borderTop: "1px solid var(--line, #e5e7eb)", paddingTop: 10 }}>
               <div><b>{pname(l.products, c.locale)}</b> <span className="small muted">· list price <Money minor={l.list_price_minor} currency={l.currency} /></span></div>
               <form action={editLine} className="row" style={{ alignItems: "flex-end", marginTop: 6 }}>
                 <input type="hidden" name="order_id" value={id} />
                 <input type="hidden" name="line_id" value={l.id} />
-                <div style={{ width: 90 }}><label>{t("common.bags")}</label><input name="bags" inputMode="numeric" defaultValue={l.bags} required /></div>
+                <div><label>{t("common.bags")}</label><QtyInput name="bags" defaultValue={l.bags} min={1} max={100000} label={t("common.bags")} /></div>
                 <div style={{ width: 120 }}><label>Price per bag</label><input name="price" inputMode="decimal" defaultValue={(Number(l.unit_price_minor) / 100).toFixed(2)} required /></div>
                 <button className="btn secondary" type="submit">{t("common.save")}</button>
               </form>
@@ -87,15 +108,27 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
               <input type="hidden" name="order_id" value={id} />
               <div style={{ flex: 1, minWidth: 160 }}><label>Add a product</label>
                 <select name="product_id" required>{(addable ?? []).map((p) => <option key={p.product_id} value={p.product_id}>{p.name}</option>)}</select></div>
-              <div style={{ width: 90 }}><label>{t("common.bags")}</label><input name="bags" inputMode="numeric" defaultValue={1} required /></div>
+              <div><label>{t("common.bags")}</label><QtyInput name="bags" defaultValue={1} min={1} max={100000} label={t("common.bags")} /></div>
               <button className="btn secondary" type="submit">Add</button>
             </form>
           )}
           <p className="small muted" style={{ marginTop: 10 }}>Wrong order altogether? Use "Remove order" below.</p>
         </details>
       )}
-      {sell && inv && !["new", "confirmed", "cancelled"].includes(o.status) && (
-        <p className="small muted no-print">Already sent out. To change the price, open <Link href={`/invoices/${inv.invoice_id}`}>invoice {inv.number}</Link>. Wrong order? Use "Remove order" below.</p>
+      {sell && inv && !inv.is_void && !correctedBy && !["new", "confirmed", "cancelled"].includes(o.status) && (
+        <details className="card no-print">
+          <summary><b>Correct this sale</b> <span className="muted small">(wrong bags, product, price or customer)</span></summary>
+          <p className="small muted" style={{ marginTop: 8 }}>
+            Invoice {inv.number} is cancelled, any money paid is given back and the bags go back to stock. A new order opens
+            with the same customer, products and prices. Change what was wrong there, then confirm and send it out again.
+            Nothing is deleted: the old invoice stays in the history marked cancelled.
+          </p>
+          <form action={correctSale}>
+            <input type="hidden" name="order_id" value={o.id} />
+            <div className="field"><label>What was wrong?</label><input name="reason" required placeholder="e.g. 15 bags, not 50" /></div>
+            <button className="btn accent" type="submit">Correct this sale</button>
+          </form>
+        </details>
       )}
       {short && <div className="notice warn">⚠ {t("orders.stock_warning")}</div>}
 

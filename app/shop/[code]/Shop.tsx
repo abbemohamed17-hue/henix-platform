@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useMemo, useState } from "react";
 import { ProductArt } from "@/components/ProductArt";
+import { QtyInput } from "@/components/QtyInput";
 import { placeShopOrder, type ShopState } from "./actions";
 
 export type ShopProduct = { id: string; name: string; bag_size_kg: number; price_minor: number; currency: string; stock: "in" | "low" | "out" };
@@ -69,11 +70,7 @@ export function Shop({ code, branch, products, refCode, whatsapp, texts = {} }: 
               <div className="shop-price">{money(p.price_minor, p.currency)} <small>/ {Number(p.bag_size_kg)} kg bag</small></div>
               {p.stock !== "out" && (n === 0
                 ? <button type="button" className="btn accent block" onClick={() => set(p.id, 1)}>Add to basket</button>
-                : <div className="qty">
-                    <button type="button" onClick={() => set(p.id, n - 1)} aria-label="Less">−</button>
-                    <input inputMode="numeric" value={n} onChange={(e) => set(p.id, Number(e.target.value))} aria-label="Bags" />
-                    <button type="button" onClick={() => set(p.id, n + 1)} aria-label="More">+</button>
-                  </div>)}
+                : <QtyInput value={n} onChange={(x) => set(p.id, x)} label={`Bags of ${p.name}`} quick />)}
             </div>
           );
         })}
@@ -96,11 +93,7 @@ export function Shop({ code, branch, products, refCode, whatsapp, texts = {} }: 
             {items.map((p) => (
               <div className="row between basket-line" key={p.id}>
                 <span>{p.name}</span>
-                <span className="qty small-qty">
-                  <button type="button" onClick={() => set(p.id, basket[p.id] - 1)}>−</button>
-                  <b>{basket[p.id]}</b>
-                  <button type="button" onClick={() => set(p.id, basket[p.id] + 1)}>+</button>
-                </span>
+                <QtyInput value={basket[p.id]} onChange={(x) => set(p.id, x)} label={`Bags of ${p.name}`} small />
                 <b>{money(basket[p.id] * p.price_minor, cur)}</b>
               </div>
             ))}

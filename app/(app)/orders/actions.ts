@@ -192,3 +192,31 @@ export async function addLine(f: FormData) {
   revalidatePath(`/orders/${id}`);
   back(`/orders/${id}`, "ok", "Product added to the order.");
 }
+
+/** Customer and note of an order that is not sent out yet. Another customer = confirm again (credit check). */
+export async function editDetails(f: FormData) {
+  const { t } = await ctx({ roles: [...SELL] });
+  const id = String(f.get("order_id"));
+  const sb = await supabaseServer();
+  const { error } = await sb.rpc("edit_order_details", {
+    p_order: id, p_customer: String(f.get("customer_id") ?? "") || null, p_note: String(f.get("note") ?? ""),
+  });
+  if (error) back(`/orders/${id}`, "err", dbError(t, error.message));
+  revalidatePath(`/orders/${id}`);
+  revalidatePath("/orders");
+  back(`/orders/${id}`, "ok", t("common.saved"));
+}
+
+/** A sale already sent out: cancel the invoice (money and bags back) and open a corrected copy. */
+export async function correctSale(f: FormData) {
+  const { t } = await ctx({ roles: [...SELL] });
+  const id = String(f.get("order_id"));
+  const from = String(f.get("from") ?? "") === "invoice" ? `/invoices/${String(f.get("invoice_id"))}` : `/orders/${id}`;
+  const sb = await supabaseServer();
+  const { data, error } = await sb.rpc("correct_sale", { p_order: id, p_reason: String(f.get("reason") ?? "") });
+  if (error || !data) back(from, "err", dbError(t, error?.message ?? ""));
+  revalidatePath("/orders");
+  revalidatePath("/stock");
+  revalidatePath("/money");
+  back(`/orders/${data}`, "ok", "The old invoice is cancelled and the bags are back in stock. Change this new order, then confirm and send it out.");
+}

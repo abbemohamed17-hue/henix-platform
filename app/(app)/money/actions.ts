@@ -7,19 +7,25 @@ import { toMinor } from "@/lib/money";
 import { requestId } from "@/lib/request";
 import { ctx } from "@/lib/session";
 import { supabaseServer } from "@/lib/supabase/server";
+import { supabaseAdmin } from "@/lib/supabase/admin";
 
 export async function addExpense(f: FormData) {
   const { me, t } = await ctx({ roles: ["owner", "sales_clerk"] });
   const amount = toMinor(String(f.get("amount") ?? ""));
   if (!amount) back("/money?tab=expenses", "err", t("err.generic", { what: t("common.amount") }));
   const sb = await supabaseServer();
-  const { error } = await sb.from("expenses").upsert({
+  const { data: added, error } = await sb.from("expenses").upsert({
     branch_id: me.branch.id, spent_on: String(f.get("spent_on") || todayLocal()),
     category: String(f.get("category") ?? "").trim(), description: String(f.get("description") ?? "").trim() || null,
     amount_minor: amount, currency: me.branch.currency, request_id: requestId(f),
-  }, { onConflict: "request_id", ignoreDuplicates: true });
+  }, { onConflict: "request_id", ignoreDuplicates: true }).select("id, branch_id");
   if (error) back("/money?tab=expenses", "err", dbError(t, error.message));
   revalidatePath("/money");
+  const photo = f.get("photo");
+  if (added?.[0] && photo instanceof File && photo.size > 0) {
+    const err = await storeExpensePhoto(added[0].id, added[0].branch_id, photo);
+    if (err) back("/money?tab=expenses", "err", `Expense saved, but the photo was not: ${err} Add it with "Change".`);
+  }
   back("/money?tab=expenses", "ok", t("common.saved"));
 }
 
@@ -60,4 +66,45 @@ export async function undoPayment(f: FormData) {
   revalidatePath("/money");
   revalidatePath(path);
   back(path, "ok", `Payment undone (${data}). The amount is open again on the customer's balance.`);
+}
+
+const PHOTO_TYPES: Record<string, string> = { jpg: "image/jpeg", png: "image/png", pdf: "application/pdf" };
+
+/** Store the receipt photo of an expense (private bucket, server key) and save its key. Returns an error text or null. */
+async function storeExpensePhoto(expenseId: string, branchId: string, file: File): Promise<string | null> {
+  if (file.size > 4.5 * 1024 * 1024) return "the photo is larger than 4.5 MB.";
+  const head = new Uint8Array(await file.slice(0, 8).arrayBuffer());
+  const starts = (...b: number[]) => b.every((x, i) => head[i] === x);
+  const ext = starts(0xff, 0xd8, 0xff) ? "jpg" : starts(0x89, 0x50, 0x4e, 0x47) ? "png" : starts(0x25, 0x50, 0x44, 0x46) ? "pdf" : null;
+  if (!ext) return "use a JPG or PNG photo, or a PDF.";
+  const key = `${branchId}/${expenseId}.${ext}`;
+  const sb = await supabaseServer();
+  // the database checks first that this person may change this expense (own expense, not cancelled)
+  const { data: old } = await sb.from("expenses").select("receipt_photo_path").eq("id", expenseId).maybeSingle();
+  const check = await sb.rpc("set_expense_photo", { p_expense: expenseId, p_path: old?.receipt_photo_path ?? null });
+  if (check.error) return dbErrorText(check.error.message);
+  const admin = supabaseAdmin();
+  const up = await admin.storage.from("expense-photos").upload(key, file, { contentType: PHOTO_TYPES[ext], upsert: true });
+  if (up.error) return "it could not be stored. Try again.";
+  const { error } = await sb.rpc("set_expense_photo", { p_expense: expenseId, p_path: key });
+  if (error) { await admin.storage.from("expense-photos").remove([key]); return dbErrorText(error.message); }
+  if (old?.receipt_photo_path && old.receipt_photo_path !== key) await admin.storage.from("expense-photos").remove([old.receipt_photo_path]);
+  return null;
+}
+const dbErrorText = (m: string) => (/only the owner/.test(m) ? "only the owner can change an expense written by someone else." : /cancelled/.test(m) ? "this expense is cancelled." : "not allowed.");
+
+/** Add or replace the receipt photo of an expense. */
+export async function setExpensePhoto(f: FormData) {
+  await ctx({ roles: ["owner", "sales_clerk"] });
+  const path = "/money?tab=expenses";
+  const id = String(f.get("expense_id"));
+  const photo = f.get("photo");
+  if (!(photo instanceof File) || photo.size === 0) back(path, "err", "Choose a photo first.");
+  const sb = await supabaseServer();
+  const { data: e } = await sb.from("expenses").select("id, branch_id").eq("id", id).maybeSingle();
+  if (!e) back(path, "err", "Expense not found.");
+  const err = await storeExpensePhoto(e!.id, e!.branch_id, photo as File);
+  if (err) back(path, "err", `The photo was not saved: ${err}`);
+  revalidatePath("/money");
+  back(path, "ok", "Photo saved.");
 }

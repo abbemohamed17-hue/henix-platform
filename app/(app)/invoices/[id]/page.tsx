@@ -14,6 +14,7 @@ import { PaymentForm } from "@/components/PaymentForm";
 import { ctx } from "@/lib/session";
 import { supabaseServer } from "@/lib/supabase/server";
 import { correctInvoice, setInvoiceTerms, voidInvoice } from "./actions";
+import { correctSale } from "../../orders/actions";
 import { undoPayment } from "../../money/actions";
 
 /** One invoice, shown as the paper document, with print, PDF, WhatsApp, correct and cancel. */
@@ -35,6 +36,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
   const m = (v: number | string) => formatMinor(v, cur);
   const write = ["owner", "sales_clerk"].includes(c.me.role);
   const isVoid = !!st.is_void;
+  const { data: correctedBy } = await sb.from("orders").select("id, number").eq("corrects_order_id", st.order_id).maybeSingle();
   const undone = new Set((pays ?? []).map((p: any) => p.reverses_payment_id).filter(Boolean));
   const undoable = (pays ?? []).filter((p: any) => Number(p.amount_minor) > 0 && !undone.has(p.id));
   const isReceipt = one(sp.kind) === "receipt";
@@ -156,6 +158,21 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
             <div className="field"><label>New total ({cur})</label><input name="new_total" inputMode="decimal" placeholder={(Number(st.total_minor) / 100).toFixed(2)} required /></div>
             <div className="field"><label>Reason</label><input name="reason" placeholder="For example: price was wrong" required /></div>
             <button className="btn accent" type="submit">Save correction</button>
+          </form>
+        </div>
+      )}
+
+      {correctedBy && <div className="notice info no-print">This sale was corrected by order <Link href={`/orders/${correctedBy.id}`}>{correctedBy.number}</Link>.</div>}
+      {write && !isVoid && !correctedBy && (
+        <div className="card no-print">
+          <h2>Correct this sale</h2>
+          <p className="small muted">Wrong bags, product or customer? This invoice is cancelled (money back, bags back in stock) and a new order opens with the same lines. Change it there, confirm and send it out again. The old invoice stays in the history.</p>
+          <form action={correctSale}>
+            <input type="hidden" name="order_id" value={st.order_id} />
+            <input type="hidden" name="invoice_id" value={id} />
+            <input type="hidden" name="from" value="invoice" />
+            <div className="field"><label>What was wrong?</label><input name="reason" required placeholder="e.g. 15 bags, not 50" /></div>
+            <button className="btn accent" type="submit">Correct this sale</button>
           </form>
         </div>
       )}
