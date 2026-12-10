@@ -147,7 +147,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
               <SharePdf url={`/api/pdf/invoice/${inv.invoice_id}`} filename={inv.number} label="Send invoice PDF (WhatsApp)" />
               <p className="small muted" style={{ marginTop: 12 }}>Or send a link as a message:</p>
               <WaSend label="Send invoice link on WhatsApp" phone={o.customers?.phone}
-                text={invoiceText(t, branchName, { id: inv.invoice_id, number: inv.number, total_minor: inv.total_minor, currency: inv.currency }, o.number)} />
+                text={invoiceText(t, branchName, { id: inv.invoice_id, number: inv.number, total_minor: inv.total_minor, currency: inv.currency, paid_minor: inv.paid_minor, open_minor: inv.open_minor, due_on: inv.due_on, is_void: inv.is_void }, o.number)} />
             </div>
           )}
         </div>

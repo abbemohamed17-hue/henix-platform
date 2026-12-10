@@ -148,6 +148,9 @@ export async function counterSale(f: FormData) {
     p_request: requestId(f), p_paid_minor: paidNow,
   });
   if (error) back("/counter", "err", dbError(t, error.message));
+  // money left on the invoice: when must the rest be paid (7, 14 or 30 days)
+  const terms = Number(f.get("terms_days") ?? 0);
+  if (terms > 0 && data?.invoice_id) await sb.rpc("set_invoice_terms", { p_invoice: data.invoice_id, p_days: terms });
   revalidatePath("/stock");
   redirect(`/counter?done=${data.order_id}`);
 }

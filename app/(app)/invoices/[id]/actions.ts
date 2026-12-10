@@ -30,3 +30,16 @@ export async function voidInvoice(f: FormData) {
   revalidatePath(path);
   back(path, "ok", `Invoice cancelled (${data}).`);
 }
+
+export async function setInvoiceTerms(f: FormData) {
+  const { t } = await ctx({ roles: ["owner", "sales_clerk"] });
+  const id = String(f.get("invoice_id"));
+  const path = `/invoices/${id}`;
+  const days = Number(f.get("terms_days"));
+  const sb = await supabaseServer();
+  const { data, error } = await sb.rpc("set_invoice_terms", { p_invoice: id, p_days: days });
+  if (error) back(path, "err", dbError(t, error.message));
+  revalidatePath(path);
+  revalidatePath("/money");
+  back(path, "ok", days === 0 ? "Payment terms: on the spot." : `Payment terms: ${days} days. Due ${data}.`);
+}

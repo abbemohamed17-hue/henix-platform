@@ -87,6 +87,15 @@ export function Basket({ products, customers, labels, action }: {
                 ? <span className="small badge warn">Left to pay: {fmt(total - p, cur)} (goes on the customer's balance)</span> : null; })()}
             </div>
           )}
+          {customer && (method === "credit" || (() => { const p = toMinor(paid); return paid.trim() !== "" && p !== null && p < total; })()) && (
+            <div className="field"><label>Pay the rest within</label>
+              <select name="terms_days" defaultValue="7">
+                <option value="0">On the spot</option>
+                <option value="7">7 days</option>
+                <option value="14">14 days</option>
+                <option value="30">30 days</option>
+              </select></div>
+          )}
           {(method === "mobile_money" || method === "bank") && (
             <div className="field"><label>{labels.reference}</label><input name="reference" /></div>
           )}

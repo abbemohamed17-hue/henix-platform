@@ -42,11 +42,12 @@ export default async function MoneyPage({ searchParams }: { searchParams: SP }) 
       </div>
       {inv && (
         <div className="card table-wrap"><table>
-          <thead><tr><th>{t("invoice.number")}</th><th>{t("common.date")}</th><th>{t("orders.customer")}</th><th className="right">{t("common.total")}</th><th className="right">{t("invoice.open")}</th></tr></thead>
+          <thead><tr><th>{t("invoice.number")}</th><th>{t("common.date")}</th><th>{t("orders.customer")}</th><th>Due</th><th className="right">{t("common.total")}</th><th className="right">{t("invoice.open")}</th></tr></thead>
           <tbody>{(inv.data ?? []).map((i) => (
             <tr key={i.invoice_id}>
               <td><Link href={`/invoices/${i.invoice_id}`}>{i.number}</Link>{i.is_void && <> <span className="badge warn">Cancelled</span></>}</td><td>{fmtDate(i.issued_on)}</td>
               <td>{write ? <Link href={`/customers/${i.customer_id}`}>{cname.get(i.customer_id)}</Link> : cname.get(i.customer_id) ?? ""}</td>
+              <td className="nowrap">{i.is_void || Number(i.open_minor) <= 0 ? "" : <>{fmtDate(i.due_on ?? i.issued_on)}{i.is_overdue && <> <span className="badge bad">Overdue</span></>}</>}</td>
               <td className="right"><Money minor={i.total_minor} currency={i.currency} /></td>
               <td className="right">{i.is_void ? "—" : Number(i.open_minor) > 0 ? <span className="badge warn"><Money minor={i.open_minor} currency={i.currency} /></span> : <span className="badge ok">{t("invoice.paid")}</span>}</td>
             </tr>))}</tbody>
