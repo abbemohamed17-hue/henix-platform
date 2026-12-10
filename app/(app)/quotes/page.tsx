@@ -1,3 +1,4 @@
+import { QtyInput } from "@/components/QtyInput";
 import Link from "next/link";
 import { SubmitButton } from "@/components/SubmitButton";
 import { Flash, Money, Shell } from "@/components/Shell";
@@ -55,9 +56,9 @@ export default async function QuotesPage({ searchParams }: { searchParams: SP })
                 return (
                   <tr key={p.id}>
                     <td>{pname(p, c.locale)}<div className="muted small"><Money minor={price.price_minor} currency={price.currency} /></div></td>
-                    <td style={{ width: 90 }}>
+                    <td style={{ width: 150 }}>
                       <input type="hidden" name="product_id" value={p.id} />
-                      <input name={`bags_${p.id}`} inputMode="numeric" placeholder="0" aria-label={t("common.bags")} />
+                      <QtyInput name={`bags_${p.id}`} label={t("common.bags")} max={100000} />
                     </td>
                     <td style={{ width: 110 }}>
                       <input name={`price_${p.id}`} inputMode="decimal" placeholder={(Number(price.price_minor) / 100).toFixed(2)} aria-label="Price per bag" />

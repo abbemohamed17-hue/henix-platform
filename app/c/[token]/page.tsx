@@ -1,3 +1,4 @@
+import { QtyInput } from "@/components/QtyInput";
 import { SubmitButton } from "@/components/SubmitButton";
 import { RequestKey } from "@/components/RequestKey";
 import type { Metadata } from "next";
@@ -72,7 +73,7 @@ export default async function CustomerHome({ params, searchParams }: { params: P
               </div>
               {p.stock !== "out" && (<>
                 <input type="hidden" name="product_id" value={p.id} />
-                <input name={`bags_${p.id}`} inputMode="numeric" placeholder="0" aria-label={`Bags of ${p.name}`} style={{ width: 70 }} />
+                <QtyInput name={`bags_${p.id}`} label={`Bags of ${p.name}`} />
               </>)}
             </div>
           ))}

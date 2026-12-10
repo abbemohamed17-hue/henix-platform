@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { SubmitButton } from "@/components/SubmitButton";
 import { StaffNoField } from "@/components/StaffNoField";
 import { notFound } from "next/navigation";
@@ -7,7 +8,7 @@ import { fmtDate, pname } from "@/lib/format";
 import { formatMinor } from "@/lib/money";
 import { ctx } from "@/lib/session";
 import { supabaseServer } from "@/lib/supabase/server";
-import { addLine, cancelReceipt, deleteDraft, removeLine, saveLines } from "../actions";
+import { addLine, cancelReceipt, correctReceipt, deleteDraft, removeLine, saveLines } from "../actions";
 
 const plain = (minor: number) => (minor / 100).toFixed(2); // display only, input goes back through toMinor
 
@@ -22,11 +23,17 @@ export default async function ReceiptPage({ params, searchParams }: { params: Pr
     sb.from("products").select("id, name, name_so").eq("is_active", true).order("name"),
   ]);
   if (!r) notFound();
+  const [{ data: correctedBy }, { data: corrects }] = await Promise.all([
+    sb.from("receipts").select("id, number").eq("corrects_receipt_id", id).maybeSingle(),
+    r.corrects_receipt_id ? sb.from("receipts").select("id, number").eq("id", r.corrects_receipt_id).maybeSingle() : Promise.resolve({ data: null }),
+  ]);
   const draft = r.status === "draft" && me.role !== "accountant";
   const sum = (k: "bags_expected" | "bags_received") => (lines ?? []).reduce((a, l) => a + (l[k] ?? 0), 0);
   return (
     <Shell ctx={c} title={`${t("receipt.title")} ${r.number}`} back="/receipts">
       <Flash sp={await searchParams} />
+      {correctedBy && <div className="notice info">Corrected by <Link href={`/receipts/${correctedBy.id}`}>{correctedBy.number ?? "a new draft"}</Link>.</div>}
+      {corrects && <div className="notice info">This entry corrects <Link href={`/receipts/${corrects.id}`}>{corrects.number}</Link>.</div>}
       <div className="card">
         <div className="row between">
           <div className="small">
@@ -97,10 +104,14 @@ export default async function ReceiptPage({ params, searchParams }: { params: Pr
         <div className="card">
           <h3>Undo this stock entry</h3>
           <p className="small muted">Typed by mistake (wrong product, wrong number, entered twice)? Undo takes these bags out of stock again with new rows in the stock book. It works only while none of these bags are sold. Then enter the right numbers as a new entry.</p>
-          <form action={cancelReceipt}>
+          <form action={correctReceipt}>
             <input type="hidden" name="receipt_id" value={r.id} />
-            <div className="field"><label>Reason</label><input name="reason" required placeholder="Entered twice, wrong product…" /></div>
-            <SubmitButton className="btn secondary">Undo stock entry</SubmitButton>
+            <div className="field"><label>What was wrong?</label><input name="reason" required placeholder="Wrong number of bags, wrong product…" /></div>
+            <div className="row">
+              <SubmitButton className="btn accent">Undo and correct</SubmitButton>
+              <SubmitButton className="btn secondary" formAction={cancelReceipt}>Only undo (entered twice)</SubmitButton>
+            </div>
+            <p className="small muted">"Undo and correct" opens a new draft with the same lines, so you only fix the wrong number and post again.</p>
           </form>
         </div>
       )}

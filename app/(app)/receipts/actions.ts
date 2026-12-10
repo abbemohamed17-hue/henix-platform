@@ -108,6 +108,18 @@ export async function cancelReceipt(f: FormData) {
   back(`/receipts/${id}`, "ok", "Stock entry undone. The bags are taken out of stock; the entry stays in the history.");
 }
 
+/** Undo a posted entry and open a draft with the same lines, to fix and post again. */
+export async function correctReceipt(f: FormData) {
+  const { t } = await ctx({ roles: ["owner", "storekeeper"] });
+  const id = String(f.get("receipt_id"));
+  const sb = await supabaseServer();
+  const { data, error } = await sb.rpc("correct_receipt", { p_receipt: id, p_reason: String(f.get("reason") ?? "") });
+  if (error || !data) back(`/receipts/${id}`, "err", dbError(t, error?.message ?? ""));
+  revalidatePath("/stock");
+  revalidatePath("/receipts");
+  back(`/receipts/${data}`, "ok", "The old entry is undone. Fix the numbers in this new draft, then post it.");
+}
+
 /** A draft never touched stock, so it can be thrown away. */
 export async function deleteDraft(f: FormData) {
   const { t } = await ctx({ roles: ["owner", "storekeeper"] });

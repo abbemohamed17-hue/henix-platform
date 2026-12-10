@@ -2,6 +2,7 @@
 import { useMemo, useState } from "react";
 import { SubmitButton } from "@/components/SubmitButton";
 import { ProductArt } from "@/components/ProductArt";
+import { QtyInput } from "@/components/QtyInput";
 import { toMinor } from "@/lib/money";
 
 type P = { id: string; name: string; kg: number; price_minor: number; currency: string; available: number; stockWord: string; low: boolean };
@@ -56,11 +57,7 @@ export function Basket({ products, customers, labels, action }: {
                 <input inputMode="decimal" style={{ maxWidth: 140, minHeight: 36 }} value={price[p.id] ?? (p.price_minor / 100).toFixed(2)}
                   onChange={(e) => setPrice((x) => ({ ...x, [p.id]: e.target.value }))} /></label>
             </div>
-            <div className="qty">
-              <button type="button" onClick={() => set(p.id, bags[p.id] - 1)} aria-label="-">−</button>
-              <input inputMode="numeric" value={bags[p.id]} onChange={(e) => set(p.id, Number(e.target.value))} aria-label={labels.bags} />
-              <button type="button" onClick={() => set(p.id, bags[p.id] + 1)} aria-label="+">+</button>
-            </div>
+            <QtyInput value={bags[p.id]} onChange={(x) => set(p.id, x)} label={labels.bags} max={Math.max(p.available, 1)} quick />
           </div>
         ))}
         <div className="row between" style={{ fontSize: "1.2rem", margin: "10px 0" }}><b>{labels.total}</b><b>{fmt(total, cur)}</b></div>

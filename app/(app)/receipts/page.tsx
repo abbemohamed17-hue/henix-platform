@@ -8,12 +8,18 @@ import { supabaseServer } from "@/lib/supabase/server";
 export default async function ReceiptsPage({ searchParams }: { searchParams: SP }) {
   const c = await ctx({ roles: ["owner", "storekeeper"], perm: "stock" });
   const { t, me } = c;
+  const sp = await searchParams;
+  const showUndone = sp.cancelled === "1";
   const sb = await supabaseServer();
-  const { data } = await sb.from("receipts").select("id, number, received_on, truck_plate, status, source")
+  let q = sb.from("receipts").select("id, number, received_on, truck_plate, status, source")
     .eq("branch_id", me.branch.id).order("status").order("created_at", { ascending: false }).limit(50);
+  if (!showUndone) q = q.neq("status", "cancelled");
+  const [{ data }, { count: undone }] = await Promise.all([
+    q, sb.from("receipts").select("id", { count: "exact", head: true }).eq("branch_id", me.branch.id).eq("status", "cancelled"),
+  ]);
   return (
     <Shell ctx={c} title={t("receipt.title")} back="/">
-      <Flash sp={await searchParams} />
+      <Flash sp={sp} />
       {me.role !== "accountant" && (
         <div className="row" style={{ marginBottom: 14 }}>
           <Link className="btn" href="/import">{t("menu.import")}</Link>
@@ -25,7 +31,7 @@ export default async function ReceiptsPage({ searchParams }: { searchParams: SP 
           <tbody>
             {(data ?? []).map((r) => (
               <tr key={r.id}>
-                <td><Link href={`/receipts/${r.id}`}>{r.number}</Link></td>
+                <td><Link href={`/receipts/${r.id}`}>{r.number ?? t("receipt.draft")}</Link></td>
                 <td>{fmtDate(r.received_on)}</td>
                 <td>{r.truck_plate}</td>
                 <td><span className={`badge ${r.status === "posted" ? "ok" : "warn"}`}>{r.status === "posted" ? t("receipt.posted") : r.status === "cancelled" ? "Undone" : t("receipt.draft")}</span></td>
@@ -34,6 +40,11 @@ export default async function ReceiptsPage({ searchParams }: { searchParams: SP 
           </tbody>
         </table>
         {!data?.length && <p className="muted">{t("common.none")}</p>}
+        {(undone ?? 0) > 0 && (
+          <p className="small" style={{ marginTop: 10 }}>
+            {showUndone ? <Link href="/receipts">Hide undone entries</Link> : <Link href="/receipts?cancelled=1">Show undone entries ({undone})</Link>}
+          </p>
+        )}
       </div>
     </Shell>
   );

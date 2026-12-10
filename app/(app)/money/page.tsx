@@ -8,7 +8,8 @@ import { fmtDate , todayLocal } from "@/lib/format";
 import { moneyTabs } from "@/lib/menu";
 import { ctx } from "@/lib/session";
 import { supabaseServer } from "@/lib/supabase/server";
-import { addExpense, cancelExpense, editExpense, undoPayment } from "./actions";
+import { addExpense, cancelExpense, editExpense, setExpensePhoto, undoPayment } from "./actions";
+import { PhotoInput } from "@/components/PhotoInput";
 
 const CATEGORIES = ["Transport", "Fuel", "Rent", "Wages", "Loading", "Phone and internet", "Repairs", "Other"];
 
@@ -21,14 +22,31 @@ export default async function MoneyPage({ searchParams }: { searchParams: SP }) 
   const tab = (["invoices", "payments", "expenses"] as const).find((x) => x === one(sp.tab) && tabs[x])
     ?? (tabs.invoices ? "invoices" : tabs.payments ? "payments" : "expenses");
   const write = ["owner", "sales_clerk"].includes(me.role);
+  const showCancelled = one(sp.cancelled) === "1";
   const sb = await supabaseServer();
   const b = me.branch.id;
+  let invQ = sb.from("invoice_status").select("*").eq("branch_id", b).order("issued_on", { ascending: false }).limit(100);
+  if (!showCancelled) invQ = invQ.eq("is_void", false);
+  let expQ = sb.from("expenses").select("*").eq("branch_id", b).order("spent_on", { ascending: false }).limit(100);
+  if (!showCancelled) expQ = expQ.is("cancelled_at", null);
   const [inv, pay, exp, custs] = await Promise.all([
-    tab === "invoices" ? sb.from("invoice_status").select("*").eq("branch_id", b).order("issued_on", { ascending: false }).limit(100) : null,
+    tab === "invoices" ? invQ : null,
     tab === "payments" ? sb.from("customer_payments").select("*, customers(name), invoices(number)").eq("branch_id", b).order("paid_on", { ascending: false }).limit(100) : null,
-    tab === "expenses" ? sb.from("expenses").select("*").eq("branch_id", b).order("spent_on", { ascending: false }).limit(100) : null,
+    tab === "expenses" ? expQ : null,
     tab === "invoices" ? sb.from("customers").select("id, name").eq("branch_id", b) : null,
   ]);
+  const { count: cancelledCount } = tab === "invoices"
+    ? await sb.from("invoice_status").select("invoice_id", { count: "exact", head: true }).eq("branch_id", b).eq("is_void", true)
+    : tab === "expenses"
+      ? await sb.from("expenses").select("id", { count: "exact", head: true }).eq("branch_id", b).not("cancelled_at", "is", null)
+      : { count: 0 };
+  const toggle = (cancelledCount ?? 0) > 0 && (
+    <p className="small" style={{ marginTop: 10 }}>
+      {showCancelled
+        ? <Link href={`/money?tab=${tab}`}>Hide cancelled</Link>
+        : <Link href={`/money?tab=${tab}&cancelled=1`}>Show cancelled ({cancelledCount})</Link>}
+    </p>
+  );
   const undone = new Set((pay?.data ?? []).map((p) => p.reverses_payment_id).filter(Boolean));
   const cname = new Map((custs?.data ?? []).map((x) => [x.id, x.name]));
   return (
@@ -51,7 +69,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: SP }) 
               <td className="right"><Money minor={i.total_minor} currency={i.currency} /></td>
               <td className="right">{i.is_void ? "—" : Number(i.open_minor) > 0 ? <span className="badge warn"><Money minor={i.open_minor} currency={i.currency} /></span> : <span className="badge ok">{t("invoice.paid")}</span>}</td>
             </tr>))}</tbody>
-        </table></div>
+        </table>{toggle}</div>
       )}
       {pay && (
         <div className="card table-wrap">
@@ -88,6 +106,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: SP }) 
                   <div className="field"><label>{t("money.description")}</label><input name="description" /></div>
                   <div className="field"><label>{t("common.amount")} ({me.branch.currency})</label><input name="amount" inputMode="decimal" required /></div>
                 </div>
+                <PhotoInput />
                 <SubmitButton className="btn accent">{t("money.add_expense")}</SubmitButton>
               </form>
             </div>
@@ -100,7 +119,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: SP }) 
               <tr key={e.id} style={e.cancelled_at ? { opacity: 0.6 } : undefined}>
                 <td>{fmtDate(e.spent_on)}</td>
                 <td>{e.category}{e.cancelled_at && <> <span className="badge warn">Cancelled</span></>}</td>
-                <td>{e.description}{e.cancelled_at && <div className="small muted">Cancelled: {e.cancel_reason}</div>}</td>
+                <td>{e.description}{e.receipt_photo_path && <> <a className="small" href={`/money/photo/${e.id}`} target="_blank" rel="noreferrer">📷 Receipt</a></>}{e.cancelled_at && <div className="small muted">Cancelled: {e.cancel_reason}</div>}</td>
                 <td className="right">{e.cancelled_at ? <s><Money minor={e.amount_minor} currency={e.currency} /></s> : <Money minor={e.amount_minor} currency={e.currency} />}</td>
                 {write && <td>{!e.cancelled_at && mine && (
                   <details><summary className="small">Change</summary>
@@ -112,6 +131,11 @@ export default async function MoneyPage({ searchParams }: { searchParams: SP }) 
                       <div className="field"><label>{t("common.amount")}</label><input name="amount" inputMode="decimal" defaultValue={(Number(e.amount_minor) / 100).toFixed(2)} required /></div>
                       <SubmitButton className="btn small">{t("common.save")}</SubmitButton>
                     </form>
+                    <form action={setExpensePhoto} style={{ marginTop: 10 }}>
+                      <input type="hidden" name="expense_id" value={e.id} />
+                      <PhotoInput label={e.receipt_photo_path ? "Replace the receipt photo" : "Add a receipt photo"} />
+                      <SubmitButton className="btn small secondary">Save photo</SubmitButton>
+                    </form>
                     <form action={cancelExpense} style={{ marginTop: 10 }}>
                       <input type="hidden" name="expense_id" value={e.id} />
                       <div className="field"><label>Reason for cancelling</label><input name="reason" required placeholder="Typed twice, wrong branch…" /></div>
@@ -119,7 +143,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: SP }) 
                     </form></details>)}</td>}
               </tr>);
             })}</tbody>
-          </table></div>
+          </table>{toggle}</div>
         </>
       )}
     </Shell>
