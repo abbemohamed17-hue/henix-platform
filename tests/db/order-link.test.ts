@@ -19,7 +19,7 @@ describe("order link (phase 3)", () => {
       expect(open.state).toBe("open");
       const text = JSON.stringify(open);
       expect(text).not.toMatch(/\b137\b/);    // stock quantity
-      expect(text).not.toContain("1777");     // cost price
+      expect(text).not.toMatch(/(?<![0-9a-f-])1777(?![0-9a-f-])/i); // cost price (not inside a random id)
       expect(text).not.toMatch(/"bags"|cost|lot/);
       const prods = open.products as { id: string; stock: string; price_minor: number }[];
       expect(prods.find((p) => p.id === w.dairy)).toMatchObject({ stock: "in", price_minor: 2500 });
