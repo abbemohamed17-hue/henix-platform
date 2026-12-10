@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { logActivity } from "@/app/actions/activity";
 import { decideLanding, safeNext } from "@/lib/google";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { supabaseServer } from "@/lib/supabase/server";
@@ -41,6 +42,7 @@ export async function GET(req: NextRequest) {
     createdAt: user.created_at ?? null,
   });
 
+  if (landing.kind === "ok" && !linking) await logActivity("login", { how: "google" });
   if (landing.kind === "ok") return linking ? to("/account", "Google is connected. Next time you can log in with Google.", "ok") : to(next);
 
   await sb.auth.signOut();

@@ -4,6 +4,7 @@ import { Flash, Shell } from "@/components/Shell";
 import { one, type SP } from "@/lib/flash";
 import { appUrl, fmtDate } from "@/lib/format";
 import { waLink } from "@/lib/phone";
+import { LoggedLink } from "@/components/LoggedLink";
 import { ctx } from "@/lib/session";
 import { supabaseServer } from "@/lib/supabase/server";
 import { revokeLink, shareLink } from "./actions";
@@ -56,7 +57,7 @@ export default async function LinksPage({ searchParams }: { searchParams: SP }) 
                   <td>{l.order_id ? <span className="badge ok">{t("links.used")}</span> : expired ? <span className="badge">{t("links.expired")}</span> : <span className="badge warn">{t("links.open")}</span>}</td>
                   <td>{t("links.expires")} {fmtDate(l.expires_at)}</td>
                   <td className="row">
-                    {!expired && !l.order_id && <a className="btn small wa" target="_blank" href={waLink(l.customers?.phone, msg(l.token))}>WhatsApp</a>}
+                    {!expired && !l.order_id && <LoggedLink className="btn small wa" what="WhatsApp: order link" href={waLink(l.customers?.phone, msg(l.token))}>WhatsApp</LoggedLink>}
                     {!expired && (
                       <form action={revokeLink}><input type="hidden" name="id" value={l.id} />
                         <button className="btn small secondary" type="submit">{t("links.revoke")}</button></form>

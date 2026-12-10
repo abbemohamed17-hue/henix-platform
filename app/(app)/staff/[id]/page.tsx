@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Flash, Shell } from "@/components/Shell";
 import { one, type SP } from "@/lib/flash";
 import { waLink } from "@/lib/phone";
+import { LoggedLink } from "@/components/LoggedLink";
 import { ctx } from "@/lib/session";
 import { supabaseServer } from "@/lib/supabase/server";
 import { resetPassword, saveStaff, sendInvite, setActive } from "../actions";
@@ -36,9 +37,9 @@ export default async function StaffDetail({ params, searchParams }: { params: Pr
       {token && (
         <div className="card">
           <p className="small" style={{ wordBreak: "break-all" }}>{inviteUrl}</p>
-          <a className="btn wa" href={waLink(s.phone, t("staff.invite_message", { name: s.full_name, url: inviteUrl }))} target="_blank">
+          <LoggedLink className="btn wa" what="WhatsApp: staff invite link" href={waLink(s.phone, t("staff.invite_message", { name: s.full_name, url: inviteUrl }))}>
             {t("common.send_whatsapp")}
-          </a>
+          </LoggedLink>
         </div>
       )}
       <div className="card">
@@ -68,9 +69,9 @@ export default async function StaffDetail({ params, searchParams }: { params: Pr
                 <p className="small">{t("staff.reset_shown")}</p>
                 <p style={{ fontSize: "1.4rem", fontWeight: 700, letterSpacing: ".03em", userSelect: "all" }}>{newPassword}</p>
                 {s.phone && (
-                  <a className="btn wa" href={waLink(s.phone, t("staff.reset_message", { name: s.full_name, password: newPassword, url: appUrl() }))} target="_blank">
+                  <LoggedLink className="btn wa" what="WhatsApp: new password to staff" href={waLink(s.phone, t("staff.reset_message", { name: s.full_name, password: newPassword, url: appUrl() }))}>
                     {t("common.send_whatsapp")}
-                  </a>
+                  </LoggedLink>
                 )}
               </>
             ) : (

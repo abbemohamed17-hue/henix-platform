@@ -9,6 +9,7 @@ import { clientIp } from "@/lib/ip";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { supabaseServer } from "@/lib/supabase/server";
 import { googleEnabled, siteOrigin } from "@/lib/google";
+import { logActivity } from "@/app/actions/activity";
 
 export async function login(formData: FormData) {
   const t = await getT();
@@ -35,6 +36,7 @@ export async function login(formData: FormData) {
     await sb.auth.signOut();
     back("/login", "err", t("login.inactive"));
   }
+  await logActivity("login", { how: "password" });
   redirect("/");
 }
 
