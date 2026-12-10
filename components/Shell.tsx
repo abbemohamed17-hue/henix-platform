@@ -36,7 +36,7 @@ export function LangSwitch({ locale, t }: { locale: "so" | "en"; t: T }) {
 }
 
 const GROUP_TITLES: [string, string][] = [
-  ["Sell", "Selling"], ["Stock", "Stock"], ["Mill", "Mill"], ["Ops", "Daily operations"], ["Money", "Money"], ["People", "People"], ["Admin", "Settings"],
+  ["Sell", "Sales"], ["Stock", "Stock"], ["Mill", "Mill"], ["Ops", "Daily operations"], ["Money", "Money"], ["People", "People"], ["Admin", "Settings"],
 ];
 const TAB_ORDER = ["/counter", "/mill/intake", "/orders", "/money?tab=invoices", "/mill/production", "/stock", "/jobs", "/receipts", "/log", "/me"];
 
