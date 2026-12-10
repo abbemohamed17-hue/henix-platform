@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { logShare } from "@/app/actions/activity";
 
 /** Shares the PDF file itself (not a link) through the phone's share sheet, so WhatsApp gets a
  *  document the customer opens with one tap. The PDF is fetched when the page opens: iPhone
@@ -28,9 +29,11 @@ export function SharePdf({ url, filename, text, label = "Send PDF on WhatsApp" }
       navigator.share({ files: [f], ...(text ? { text } : {}) }).catch((e) => {
         if (e?.name !== "AbortError") setMsg("Sharing did not start. Use Open PDF, then the share button in the PDF.");
       });
+      void logShare(`PDF: ${filename}`, location.pathname);
       return;
     }
     window.open(URL.createObjectURL(f), "_blank");
+    void logShare(`PDF opened: ${filename}`, location.pathname);
     setMsg("PDF opened. Use the share button there to send it on WhatsApp.");
   }
 

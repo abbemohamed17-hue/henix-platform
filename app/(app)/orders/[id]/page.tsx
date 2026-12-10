@@ -8,6 +8,7 @@ import type { SP } from "@/lib/flash";
 import { fmtDateTime, pname } from "@/lib/format";
 import { confirmationText, invoiceText, statusLinkUrl, total } from "@/lib/orders";
 import { waLink } from "@/lib/phone";
+import { LoggedLink } from "@/components/LoggedLink";
 import { ctx } from "@/lib/session";
 import { supabaseServer } from "@/lib/supabase/server";
 import { addLine, confirmOrder, editLine, markDelivered, removeLine, removeOrder } from "../actions";
@@ -109,7 +110,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
             <form action={markDelivered}><input type="hidden" name="order_id" value={o.id} /><button className="btn" type="submit">{t("orders.delivered")}</button></form>
           )}
           {showConfirmWa && url && (
-            <a className="btn wa" target="_blank" href={waLink(o.customers?.phone, confirmationText(t, c.locale, o, branchName, lines ?? [], url))}>{t("orders.send_confirmation")}</a>
+            <LoggedLink className="btn wa" what="WhatsApp: order confirmation" href={waLink(o.customers?.phone, confirmationText(t, c.locale, o, branchName, lines ?? [], url))}>{t("orders.send_confirmation")}</LoggedLink>
           )}
         </div>
       )}

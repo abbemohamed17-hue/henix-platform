@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { supabaseServer } from "@/lib/supabase/server";
 import { SOMALI_ENABLED } from "@/lib/i18n";
+import { logActivity } from "./activity";
 
 export async function setLocale(formData: FormData) {
   const locale = SOMALI_ENABLED && formData.get("locale") === "so" ? "so" : "en";
@@ -15,7 +16,9 @@ export async function setLocale(formData: FormData) {
 }
 
 export async function setBranch(formData: FormData) {
-  (await cookies()).set("branch", String(formData.get("branch") ?? ""), { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
+  const branch = String(formData.get("branch") ?? "");
+  (await cookies()).set("branch", branch, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
+  await logActivity("branch_switch", {}, branch);
   revalidatePath("/", "layout");
   redirect("/");
 }

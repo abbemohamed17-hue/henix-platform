@@ -55,6 +55,7 @@ invoice_is_void(uuid) [definer]
 invoice_total(uuid) [definer]
 leave_days(date,date)
 local_today()
+log_activity(text,uuid,jsonb) [definer]
 make_customer_page(uuid,boolean) [definer]
 mark_delivered(uuid) [definer]
 normalize_phone(text)
