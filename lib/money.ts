@@ -50,3 +50,7 @@ export function toBags(input: unknown): number | null {
   const n = Number(s);
   return Number.isSafeInteger(n) && n <= MAX_BAGS ? n : null;
 }
+
+/** Payment terms an invoice can have, in days. 0 = pay on the spot. */
+export const TERMS = [0, 7, 14, 30] as const;
+export const termsLabel = (days: number | null | undefined) => (!days ? "On the spot" : `${days} days`);

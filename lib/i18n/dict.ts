@@ -118,6 +118,7 @@ export const en = {
   "menu.count": "Stock count",
   "menu.customers": "Customers",
   "menu.orders": "Orders",
+  "menu.quotes": "Quotes",
   "menu.counter": "Sell",
   "menu.links": "Order links",
   "menu.shop": "Web shop",
@@ -261,6 +262,8 @@ export const en = {
   "invoice.open": "Open",
   "invoice.paid": "Paid",
   "invoice.message": "Henix {branch}: invoice {number} for order {order}. Total {total}. Download: {url}",
+  "invoice.message_paid": "Henix {branch}: invoice {number} for order {order}. Total {total}. Paid in full, thank you! Download: {url}",
+  "invoice.message_open": "Henix {branch}: invoice {number} for order {order}. Total {total}. Paid so far {paid}. Left to pay: {open}, due {due}. When you pay, give the code {number} as the reference. Download: {url}",
   "receiptpdf.message": "Henix {branch}: thank you. Receipt {number}, total {total}. Download: {url}",
 
   "counter.title": "Sell",
@@ -488,6 +491,7 @@ export const so: Record<DictKey, string> = {
   "menu.count": "Tirinta kaydka",
   "menu.customers": "Macaamiil",
   "menu.orders": "Dalabyo",
+  "menu.quotes": "Qiimeyn",
   "menu.counter": "Iibka miiska",
   "menu.links": "Xiriirada dalabka",
   "menu.shop": "Dukaanka internetka",
@@ -631,6 +635,8 @@ export const so: Record<DictKey, string> = {
   "invoice.open": "Furan",
   "invoice.paid": "La bixiyay",
   "invoice.message": "Henix {branch}: qaansheeg {number} ee dalabka {order}. Wadarta {total}. Soo dejiso: {url}",
+  "invoice.message_paid": "Henix {branch}: qaansheeg {number} ee dalabka {order}. Wadarta {total}. Si buuxda ayaa loo bixiyay, mahadsanid! Soo dejiso: {url}",
+  "invoice.message_open": "Henix {branch}: qaansheeg {number} ee dalabka {order}. Wadarta {total}. La bixiyay {paid}. Waxaa haray {open}, waqtiga {due}. Markaad bixinayso, sheeg koodka {number}. Soo dejiso: {url}",
   "receiptpdf.message": "Henix {branch}: mahadsanid. Rasiid {number}, wadarta {total}. Soo dejiso: {url}",
 
   "counter.title": "Iibka miiska",

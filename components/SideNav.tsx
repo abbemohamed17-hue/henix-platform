@@ -9,11 +9,12 @@ export type NavItem = { href: string; label: string; icon: string; group: string
 const isActive = (href: string, path: string, tab: string | null) => {
   if (href === "/") return path === "/";
   const [p, q] = href.split("?");
+  if (q === "tab=invoices" && path.startsWith("/invoices/")) return true;
   if (q) return path === p && `tab=${tab}` === q;
   return path === p || (path.startsWith(p + "/") && p !== "/stock");
 };
 
-/** Left sidebar on a computer; on a phone a drawer plus a bottom tab bar with the 3 most used screens. */
+/** Left sidebar on a computer; on a phone a drawer plus a bottom tab bar with Home and the 4 most used screens (the menu button sits top left). */
 export function SideNav({ items, groups, tabs, brand, footer }: {
   items: NavItem[]; groups: [string, string][]; tabs: string[]; brand: React.ReactNode; footer: React.ReactNode;
 }) {
@@ -58,7 +59,6 @@ export function SideNav({ items, groups, tabs, brand, footer }: {
             <Icon name={m.icon} size={20} />{m.label.split(" ")[0]}
           </Link>
         ))}
-        <button type="button" className="tab" onClick={() => setOpen(true)}><Icon name="menu" size={20} />Menu</button>
       </nav>
     </>
   );

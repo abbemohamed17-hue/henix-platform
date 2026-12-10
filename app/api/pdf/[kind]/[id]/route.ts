@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { fmtDate, fmtDateTime } from "@/lib/format";
-import { formatMinor } from "@/lib/money";
+import { formatMinor, termsLabel } from "@/lib/money";
 import { pdfResponse, renderDoc, type DocSpec } from "@/lib/pdf/doc";
 import { getMe } from "@/lib/session";
 import { verifyDoc } from "@/lib/sign";
@@ -9,15 +9,32 @@ import { supabaseServer } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-// Invoice, till receipt and delivery note PDFs. A logged-in user reads through RLS; a
+// Invoice, till receipt, delivery note and quote PDFs. A logged-in user reads through RLS; a
 // customer opening a signed WhatsApp link gets exactly the one document named in the link.
 export async function GET(req: Request, { params }: { params: Promise<{ kind: string; id: string }> }) {
   const { kind, id } = await params;
-  if (!["invoice", "receipt", "delivery-note"].includes(kind)) return new Response("Not found", { status: 404 });
+  if (!["invoice", "receipt", "delivery-note", "quote"].includes(kind)) return new Response("Not found", { status: 404 });
   const u = new URL(req.url);
   const signed = verifyDoc(kind, id, u.searchParams.get("exp"), u.searchParams.get("sig"));
   if (!signed && !(await getMe())) return new Response("Unauthorized", { status: 401 });
   const sb = signed ? supabaseAdmin() : await supabaseServer();
+
+  if (kind === "quote") {
+    const { data: q } = await sb.from("quotes").select("*, customers(name, phone, location), branches(name)").eq("id", id).maybeSingle();
+    if (!q) return new Response("Not found", { status: 404 });
+    const { data: lines } = await sb.from("quote_lines").select("bags, unit_price_minor, currency, products(name)").eq("quote_id", id).order("created_at");
+    const total = ((lines ?? []) as any[]).reduce((a, l) => a + l.bags * Number(l.unit_price_minor), 0);
+    const spec: DocSpec = {
+      title: `Quote${q.status === "cancelled" ? " - CANCELLED" : ""}`, number: q.number, branch: q.branches?.name ?? "",
+      meta: [["Date", fmtDate(q.issued_on)], ["Valid until", fmtDate(q.valid_until)], ["Customer", q.customers?.name ?? ""],
+        ["Phone", q.customers?.phone ?? ""], ...(q.note ? [["Note", q.note]] as [string, string][] : [])],
+      columns: [{ label: "Product", width: 235 }, { label: "Bags", width: 60, align: "right" }, { label: "Price", width: 110, align: "right" }, { label: "Amount", width: 110, align: "right" }],
+      rows: ((lines ?? []) as any[]).map((l) => [l.products?.name ?? "", String(l.bags), formatMinor(l.unit_price_minor, l.currency), formatMinor(l.bags * Number(l.unit_price_minor), l.currency)]),
+      totals: [["Total", formatMinor(total, q.currency)]],
+      footer: "Prices valid until the date above. Stock is reserved only when you order. Henix Feeds",
+    };
+    return pdfResponse(await renderDoc(spec), q.number, u.searchParams.get("download") === "1");
+  }
 
   if (kind === "delivery-note") {
     const { data: d } = await sb.from("dispatches").select("*, orders(number, customers(name, phone, location)), branches(name)").eq("id", id).maybeSingle();
@@ -52,7 +69,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ kind: st
   const spec: DocSpec = {
     title: `${isReceipt ? "Receipt" : "Invoice"}${isVoid ? " - CANCELLED" : ""}`, number: inv.number, branch: inv.branches?.name ?? "",
     meta: [["Date", fmtDate(inv.issued_on)], ["Order", inv.orders?.number ?? ""], ["Customer", inv.customers?.name ?? ""],
-      ["Phone", inv.customers?.phone ?? ""], ["Sold by", seller?.staff_no ?? ""]],
+      ["Phone", inv.customers?.phone ?? ""], ["Sold by", seller?.staff_no ?? ""],
+      ...(isReceipt ? [] : [["Payment", termsLabel(inv.terms_days)], ["Due date", fmtDate(inv.due_on ?? inv.issued_on)]] as [string, string][])],
     columns: [{ label: "Product", width: 235 }, { label: "Bags", width: 60, align: "right" }, { label: "Price", width: 110, align: "right" }, { label: "Amount", width: 110, align: "right" }],
     rows: ((lines ?? []) as any[]).map((l) => [l.products?.name ?? "", String(l.bags), formatMinor(l.unit_price_minor, l.currency), formatMinor(l.bags * Number(l.unit_price_minor), l.currency)]),
     totals: [
@@ -60,7 +78,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ kind: st
       ...adj.map((x) => [`${x.kind === "void" ? "Cancelled" : "Correction"} ${x.number}`, formatMinor(x.amount_minor, inv.currency)] as [string, string]),
       ["Total", formatMinor(total, inv.currency)],
       ...(pays ?? []).map((p) => [`${Number(p.amount_minor) < 0 ? "Refunded" : "Paid"} ${fmtDate(p.paid_on)} ${p.method}${p.reference ? " " + p.reference : ""}`, formatMinor(p.amount_minor, inv.currency)] as [string, string]),
-      ["Open", formatMinor(total - paid, inv.currency)],
+      [total - paid > 0 ? "Left to pay" : "Open", formatMinor(total - paid, inv.currency)],
     ],
     footer: "Henix Feeds · internal document, not a tax invoice",
   };
