@@ -1,4 +1,5 @@
 import "server-only";
+import { fitText } from "./fit";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 
 // One simple A4 layout for every document: invoice, delivery note, till receipt, receipt note.
@@ -98,8 +99,13 @@ export async function renderDoc(spec: DocSpec): Promise<Uint8Array> {
   page.drawLine({ start: { x: M, y: y + 10 }, end: { x: 595 - M, y: y + 10 }, thickness: 0.5, color: MUTED });
   y -= 8;
   for (const [k, v] of spec.totals ?? []) {
+    // keep clear of the footer: continue the totals on a new page
+    if (y < 80) { page = pdf.addPage([595, 842]); y = 842 - M; }
     const w = bold.widthOfTextAtSize(safe(v), 11);
-    text(page, k, 595 - M - 200, y, font, 11, MUTED);
+    const right = 595 - M - w - 12; // label must end before the amount starts
+    const label = fitText(safe(k), (s) => font.widthOfTextAtSize(s, 11), right - M);
+    const lw = font.widthOfTextAtSize(label, 11);
+    text(page, label, Math.max(M, Math.min(595 - M - 200, right - lw)), y, font, 11, MUTED);
     text(page, v, 595 - M - w, y, bold, 11);
     y -= 18;
   }
