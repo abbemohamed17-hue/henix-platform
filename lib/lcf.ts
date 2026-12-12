@@ -24,6 +24,7 @@ export type LPResult =
   | { status: "unbounded" };
 
 const EPS = 1e-9;
+const filled = (n: number, v: number) => Array.from({ length: n }, () => v);
 const MAX_ITER = 50_000;
 
 type Tableau = { T: number[][]; basis: number[]; n: number; iterations: number };
@@ -83,7 +84,7 @@ function solveStandard(A: number[][], b: number[], c: number[], phase1Only: bool
   const n = c.length;
   const width = n + m + 1;
   const T = A.map((row, i) => {
-    const r = new Array<number>(width).fill(0);
+    const r = filled(width, 0);
     for (let k = 0; k < n; k++) r[k] = row[k];
     r[n + i] = 1;
     r[width - 1] = b[i];
@@ -92,7 +93,7 @@ function solveStandard(A: number[][], b: number[], c: number[], phase1Only: bool
   const tab: Tableau = { T, basis: Array.from({ length: m }, (_, i) => n + i), n, iterations: 0 };
 
   // phase 1: minimise the sum of the artificial variables
-  const obj1 = new Array<number>(width).fill(0);
+  const obj1 = filled(width, 0);
   for (let i = 0; i < m; i++) obj1[n + i] = 1;
   for (let i = 0; i < m; i++) for (let k = 0; k < width; k++) obj1[k] -= T[i][k];
   runSimplex(tab, obj1, n + m);
@@ -111,7 +112,7 @@ function solveStandard(A: number[][], b: number[], c: number[], phase1Only: bool
   }
 
   if (!phase1Only) {
-    const obj2 = new Array<number>(width).fill(0);
+    const obj2 = filled(width, 0);
     for (let k = 0; k < n; k++) obj2[k] = c[k];
     for (let i = 0; i < m; i++) {
       const cb = tab.basis[i] < n ? c[tab.basis[i]] : 0;
@@ -120,7 +121,7 @@ function solveStandard(A: number[][], b: number[], c: number[], phase1Only: bool
     }
     if (runSimplex(tab, obj2, n) === "unbounded") return { status: "unbounded" };
   }
-  const y = new Array<number>(n).fill(0);
+  const y = filled(n, 0);
   for (let i = 0; i < m; i++) if (tab.basis[i] < n) y[tab.basis[i]] = Math.max(0, T[i][width - 1]);
   return { status: "optimal", y, iterations: tab.iterations };
 }
@@ -144,7 +145,7 @@ function solveInternal(lp: LinearProgram, phase1Only: boolean): LPResult {
   }
   for (let i = 0; i < nv; i++) {
     if (!Number.isFinite(hi[i])) continue;
-    const coef = new Array<number>(nv).fill(0);
+    const coef = filled(nv, 0);
     coef[i] = 1;
     rows.push({ coef, op: "<=", rhs: Math.max(0, hi[i] - lo[i]) });
   }
@@ -154,7 +155,7 @@ function solveInternal(lp: LinearProgram, phase1Only: boolean): LPResult {
   const b: number[] = [];
   let s = nv;
   for (const r of rows) {
-    const row = new Array<number>(width).fill(0);
+    const row = filled(width, 0);
     for (let i = 0; i < nv; i++) row[i] = r.coef[i];
     if (r.op === "<=") row[s++] = 1;
     else if (r.op === ">=") row[s++] = -1;
@@ -176,7 +177,7 @@ function solveInternal(lp: LinearProgram, phase1Only: boolean): LPResult {
     A.push(row);
     b.push(rhs);
   }
-  const c = new Array<number>(width).fill(0);
+  const c = filled(width, 0);
   for (let i = 0; i < nv; i++) c[i] = lp.cost[i];
   const res = solveStandard(A, b, c, phase1Only);
   if (res.status !== "optimal") return res;
@@ -208,7 +209,7 @@ export function findConflicts(lp: LinearProgram): string[] {
     if (l > 0) els.push({ id: lp.lowerIds?.[i] ?? `lower:${i}`, coef: unit, op: ">=", rhs: l });
     if (u !== null && u !== undefined && Number.isFinite(u)) els.push({ id: lp.upperIds?.[i] ?? `upper:${i}`, coef: unit, op: "<=", rhs: u });
   }
-  const zero = new Array<number>(nv).fill(0);
+  const zero = filled(nv, 0);
   const feasible = (set: El[]) =>
     solveInternal({ cost: zero, constraints: set, lower: fixedLower }, true).status !== "infeasible";
   if (feasible(els)) return [];
@@ -316,7 +317,7 @@ export function leastCostMix(ingredients: Ingredient[], requirements: Requiremen
     }
   }
   // last, so the conflict search tries to leave out the user's own limits first
-  constraints.push({ id: "total", coef: new Array<number>(n).fill(1), op: "=", rhs: 100 });
+  constraints.push({ id: "total", coef: filled(n, 1), op: "=", rhs: 100 });
   const lowerIds = ingredients.map((i) => `minpct:${i.id}`);
   const upperIds = ingredients.map((i) => `maxpct:${i.id}`);
   ingredients.forEach((i) => {
