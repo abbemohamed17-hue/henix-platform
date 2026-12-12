@@ -38,7 +38,7 @@ async function login(page: Page, who: string) {
   await page.goto("/login");
   await page.fill('input[name="id"]', users[who].email);
   await page.fill('input[name="password"]', users[who].password);
-  await Promise.all([page.waitForURL((u) => !u.pathname.startsWith("/login")), page.click('button[type="submit"]')]);
+  await Promise.all([page.waitForURL((u) => !u.pathname.startsWith("/login")), page.click('form:has(input[name="password"]) button[type="submit"]')]);
   await page.context().storageState({ path: file });
 }
 
@@ -193,7 +193,7 @@ test("owner makes a new easy password for a staff member who forgot theirs; it w
   await p2.goto("/login");
   await p2.fill('input[name="id"]', clerk.email);
   await p2.fill('input[name="password"]', pw);
-  await Promise.all([p2.waitForURL((u) => !u.pathname.startsWith("/login")), p2.click('button[type="submit"]')]);
+  await Promise.all([p2.waitForURL((u) => !u.pathname.startsWith("/login")), p2.click('form:has(input[name="password"]) button[type="submit"]')]);
   await ctx2.close();
   // put the seeded password back: the attack scripts log in as every test user afterwards
   const r = await fetch(`${process.env.SUPABASE_URL}/auth/v1/admin/users/${clerk.id}`, {
