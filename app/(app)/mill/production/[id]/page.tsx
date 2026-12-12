@@ -43,6 +43,7 @@ export default async function BatchPage({ params, searchParams }: { params: Prom
       </div>
       <p className="muted">{fmtDate(b.produced_on)}{b.recipes ? ` · recipe v${b.recipes.version}` : " · no recipe"}{b.note ? ` · ${b.note}` : ""} · <span className={`badge ${draft ? "warn" : "ok"}`}>{b.status}</span>
         {!draft && <> · <Link href={`/mill/trace?lot=${encodeURIComponent(b.number)}`}>Trace this lot</Link></>}</p>
+      {!draft && b.finished_lot_id && <p><Link className="btn secondary" href={`/mill/labels?batch=${id}`}>Print labels</Link></p>}
       {draft && totalKg > 0 && Math.abs(totalKg - outKg) > outKg * 0.03 && <div className="notice warn">Raw kg ({kg(totalKg)}) and feed out ({kg(outKg)}) differ by more than 3%. Check the numbers.</div>}
 
       {draft ? (

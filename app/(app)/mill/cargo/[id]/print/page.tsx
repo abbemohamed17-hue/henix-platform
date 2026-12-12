@@ -29,7 +29,8 @@ export default async function PrintShipment({ params }: { params: Promise<{ id: 
   const by = (handler?.staff as unknown as { staff_no: string; full_name: string } | null);
   return (
     <Shell ctx={c} title={`Print ${s.number}`} back={`/mill/cargo/${id}`}>
-      <div className="row no-print" style={{ marginBottom: 12 }}><PrintButton label="Print packing list and labels" /></div>
+      <div className="row no-print" style={{ marginBottom: 12 }}><PrintButton label="Print packing list and labels" />
+        <a className="btn secondary" href={`/mill/labels?shipment=${id}`}>Print bag labels (QR)</a></div>
       <div className="paper">
         <div className="paper-head">
           {/* eslint-disable-next-line @next/next/no-img-element */}

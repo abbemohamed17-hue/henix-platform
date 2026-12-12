@@ -44,6 +44,7 @@ export default async function ShipmentPage({ params, searchParams }: { params: P
       <div className="row" style={{ marginBottom: 12 }}>
         <a className="btn" href={`/mill/cargo/${id}/sheet`}>Download loading sheet (Excel)</a>
         <a className="btn secondary" href={`/mill/cargo/${id}/print`}>Print packing list and labels</a>
+        <a className="btn secondary" href={`/mill/labels?shipment=${id}`}>Print bag labels (QR)</a>
       </div>
       <div className="card"><h2>Send to the driver or Mogadishu on WhatsApp</h2><WaSend phone={s.driver_phone} text={msg} /></div>
     </Shell>
