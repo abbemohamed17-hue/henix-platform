@@ -21,6 +21,8 @@ export async function createCustomer(f: FormData) {
     p_credit_limit_minor: limit ? toMinor(limit) : null, p_note: s(f, "note"),
   });
   if (error) back(String(f.get("back") ?? "/customers"), "err", dbError(t, error.message));
+  const area = s(f, "area");
+  if (area) await sb.from("customers").update({ area: area.slice(0, 60) }).eq("id", data);
   revalidatePath("/customers");
   redirect(f.get("then") === "order" ? `/orders/new?customer=${data}` : `/customers/${data}`);
 }
@@ -31,7 +33,7 @@ export async function updateCustomer(f: FormData) {
   const sb = await supabaseServer();
   const limit = s(f, "credit_limit");
   const { error } = await sb.from("customers").update({
-    name: s(f, "name"), phone: s(f, "phone"), location: s(f, "location"),
+    name: s(f, "name"), phone: s(f, "phone"), location: s(f, "location"), area: s(f, "area")?.slice(0, 60) ?? null,
     credit_limit_minor: limit ? toMinor(limit) : null, note: s(f, "note"),
   }).eq("id", id);
   if (error) back(`/customers/${id}`, "err", dbError(t, error.message));

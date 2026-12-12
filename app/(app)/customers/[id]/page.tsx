@@ -45,7 +45,7 @@ export default async function CustomerPage({ params, searchParams }: { params: P
       <Flash sp={await searchParams} />
       <div className="card row between">
         <div>
-          <div className="muted small">{cust.phone} · {cust.location}</div>
+          <div className="muted small">{cust.phone} · {cust.location}{cust.area ? ` · ${cust.area}` : ""}</div>
           <div>{t("customers.balance")}: <b><Money minor={bal?.balance_minor ?? 0} currency={cur} /></b>
             {cust.credit_limit_minor != null && <span className="muted small"> / {t("customers.credit_limit")} <Money minor={cust.credit_limit_minor} currency={cur} /></span>}</div>
         </div>
