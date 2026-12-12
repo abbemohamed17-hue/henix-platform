@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { back } from "@/lib/flash";
 import { loginCandidates, loginEmail, phoneToEmail } from "@/lib/phone";
-import { DEMO_ACCOUNTS, demoEnabled } from "@/lib/demo";
+import { demoAccounts, demoEnabled } from "@/lib/demo";
 import { getT } from "@/lib/session";
 import { clientIp } from "@/lib/ip";
 import { supabaseAdmin } from "@/lib/supabase/admin";
@@ -40,10 +40,11 @@ export async function login(formData: FormData) {
   redirect("/");
 }
 
-/** One-tap demo login. Works only when DEMO_PASSWORD is set and only for the fixed demo phones. */
+/** One-tap demo login. Works only when DEMO_PASSWORD is set and only for the fixed demo logins
+ *  (on the demo site, DEMO_MODE=1, the logins made by scripts/demo/seed-demo.mjs). */
 export async function demoLogin(formData: FormData) {
   const t = await getT();
-  const acc = DEMO_ACCOUNTS.find((a) => a.key === formData.get("who"));
+  const acc = demoAccounts().find((a) => a.key === formData.get("who"));
   if (!demoEnabled() || !acc) back("/login", "err", t("login.failed"));
   const sb = await supabaseServer();
   const email = acc!.login.includes("@") ? acc!.login : phoneToEmail(acc!.login);

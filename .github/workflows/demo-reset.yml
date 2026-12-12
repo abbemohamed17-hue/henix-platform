@@ -1,0 +1,45 @@
+# Nightly reset of the separate DEMO site (Supabase project "henix-demo"), never production.
+# Empties the demo database and seeds the invented company "Demo Feeds Ltd" again, with history up
+# to today. Does nothing until the repository secrets below exist. See docs/demo-site.md.
+name: Demo site reset (nightly)
+
+on:
+  schedule:
+    - cron: "0 0 * * *" # 03:00 East Africa Time
+  workflow_dispatch:
+
+concurrency:
+  group: demo-reset
+  cancel-in-progress: false
+
+jobs:
+  reset:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DEMO_DATABASE_URL: ${{ secrets.DEMO_DATABASE_URL }}
+      DEMO_SUPABASE_URL: ${{ secrets.DEMO_SUPABASE_URL }}
+      DEMO_SERVICE_ROLE_KEY: ${{ secrets.DEMO_SERVICE_ROLE_KEY }}
+      DEMO_PASSWORD: ${{ secrets.DEMO_PASSWORD }}
+    steps:
+      - name: Check the demo secrets
+        id: check
+        run: |
+          if [ -z "$DEMO_DATABASE_URL" ] || [ -z "$DEMO_SUPABASE_URL" ] || [ -z "$DEMO_SERVICE_ROLE_KEY" ] || [ -z "$DEMO_PASSWORD" ]; then
+            echo "::notice::Demo secrets are not set; the demo site is not reset."
+            echo "go=no" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=yes" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.check.outputs.go == 'yes'
+      - uses: actions/setup-node@v4
+        if: steps.check.outputs.go == 'yes'
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+        if: steps.check.outputs.go == 'yes'
+      - name: Reset and seed the demo database
+        if: steps.check.outputs.go == 'yes'
+        run: node scripts/demo/reset-demo.mjs

@@ -133,8 +133,10 @@ export function cronAllowed(authorization: string | null | undefined, secret: st
 }
 
 export type EmailConfig = { key: string; to: string[]; from: string };
-/** Email is on only when RESEND_API_KEY and MORNING_REPORT_TO are set. MORNING_REPORT_FROM is optional. */
+/** Email is on only when RESEND_API_KEY and MORNING_REPORT_TO are set (and never on the demo site,
+ *  DEMO_MODE=1). MORNING_REPORT_FROM is optional. */
 export function emailConfig(env: Record<string, string | undefined>): EmailConfig | null {
+  if (env.DEMO_MODE === "1") return null; // the demo site never sends email
   const key = (env.RESEND_API_KEY ?? "").trim();
   const to = (env.MORNING_REPORT_TO ?? "").split(",").map((s) => s.trim()).filter((s) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(s));
   if (!key || !to.length) return null;
