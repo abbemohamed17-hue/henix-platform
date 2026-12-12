@@ -15,6 +15,7 @@ daily_overview: DELETE,INSERT,SELECT,UPDATE
 deliveries: DELETE,INSERT,SELECT,UPDATE
 delivery_runs: DELETE,INSERT,SELECT,UPDATE
 delivery_stops: DELETE,INSERT,SELECT,UPDATE
+delivery_trip_links: SELECT
 dispatch_lines: SELECT
 dispatches: SELECT
 downtime: SELECT
