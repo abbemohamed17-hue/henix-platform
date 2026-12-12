@@ -4,7 +4,7 @@ import { getLocale, getMe, getT } from "@/lib/session";
 import { one, type SP } from "@/lib/flash";
 import { demoLogin, googleLogin, login } from "./actions";
 import { googleEnabled } from "@/lib/google";
-import { DEMO_ACCOUNTS, DEMO_DEPTS, demoEnabled } from "@/lib/demo";
+import { demoAccounts, demoDepts, demoEnabled, demoMode } from "@/lib/demo";
 import { Icon } from "@/components/Icon";
 import { PasswordInput } from "@/components/PasswordInput";
 import { InstallCard } from "@/components/InstallApp";
@@ -25,6 +25,26 @@ const FOR: [string, string, string][] = [
 export default async function LoginPage({ searchParams }: { searchParams: SP }) {
   if (await getMe()) redirect("/");
   const [t, locale, sp] = [await getT(), await getLocale(), await searchParams];
+  // one-tap demo logins; on the demo site (DEMO_MODE=1) they come first
+  const demo = demoEnabled() ? (
+    <div className="card">
+      <h2>{t("login.demo_title")}</h2>
+      <p className="muted small">{t("login.demo_hint")}</p>
+      {demoMode() && <p className="muted small">{t("demo.site_hint")}</p>}
+      {demoDepts().map((d) => (
+        <div key={d.code} style={{ marginTop: 14 }}>
+          <h3 style={{ margin: "0 0 2px" }}>{d.title}</h3>
+          <p className="muted small" style={{ margin: 0 }}>{d.hint}</p>
+          {(demoAccounts() as readonly { key: string; label: string; dept: string }[]).filter((a) => a.dept === d.code).map((a) => (
+            <form key={a.key} action={demoLogin} style={{ marginTop: 8 }}>
+              <input type="hidden" name="who" value={a.key} />
+              <button className="btn block secondary" type="submit">{a.label}</button>
+            </form>
+          ))}
+        </div>
+      ))}
+    </div>
+  ) : null;
   return (
     <>
       <div className="auth">
@@ -45,6 +65,7 @@ export default async function LoginPage({ searchParams }: { searchParams: SP }) 
         </div>
       </section>
       <main className="auth-form">
+        {demoMode() && demo}
         <div className="card">
           <h1>{t("login.title")}</h1>
           {one(sp.err) && <div className="notice warn">{one(sp.err)}</div>}
@@ -70,24 +91,7 @@ export default async function LoginPage({ searchParams }: { searchParams: SP }) 
           )}
         </div>
         <InstallCard />
-        {demoEnabled() && (
-          <div className="card">
-            <h2>{t("login.demo_title")}</h2>
-            <p className="muted small">{t("login.demo_hint")}</p>
-            {DEMO_DEPTS.map((d) => (
-              <div key={d.code} style={{ marginTop: 14 }}>
-                <h3 style={{ margin: "0 0 2px" }}>{d.title}</h3>
-                <p className="muted small" style={{ margin: 0 }}>{d.hint}</p>
-                {DEMO_ACCOUNTS.filter((a) => a.dept === d.code).map((a) => (
-                  <form key={a.key} action={demoLogin} style={{ marginTop: 8 }}>
-                    <input type="hidden" name="who" value={a.key} />
-                    <button className="btn block secondary" type="submit">{a.label}</button>
-                  </form>
-                ))}
-              </div>
-            ))}
-          </div>
-        )}
+        {!demoMode() && demo}
       </main>
       </div>
     </>
