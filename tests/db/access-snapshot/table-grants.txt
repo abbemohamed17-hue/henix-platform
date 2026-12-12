@@ -22,6 +22,7 @@ delivery_trip_links: SELECT
 dispatch_lines: SELECT
 dispatches: SELECT
 downtime: SELECT
+etims_submissions: SELECT
 expenses: INSERT,SELECT
 expenses_by_category: DELETE,INSERT,SELECT,UPDATE
 expenses_by_day: DELETE,INSERT,SELECT,UPDATE
@@ -49,6 +50,7 @@ materials: DELETE,INSERT,SELECT,UPDATE
 mill_plan_settings: SELECT
 mill_stock_by_product: DELETE,INSERT,SELECT,UPDATE
 morning_report_reads: SELECT
+mpesa_transactions: SELECT
 order_lines: SELECT
 order_links: SELECT
 orders: SELECT
