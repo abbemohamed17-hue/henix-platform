@@ -12,6 +12,8 @@ export type DocSpec = {
   rows: string[][];
   totals?: [string, string][];
   footer?: string;
+  /** A QR code (PNG) with a few lines of text next to it, printed above the footer (KRA eTIMS). */
+  qr?: { png: Uint8Array; lines: string[] };
 };
 
 const GREEN = rgb(0x1f / 255, 0x51 / 255, 0x32 / 255);
@@ -108,6 +110,13 @@ export async function renderDoc(spec: DocSpec): Promise<Uint8Array> {
     text(page, label, Math.max(M, Math.min(595 - M - 200, right - lw)), y, font, 11, MUTED);
     text(page, v, 595 - M - w, y, bold, 11);
     y -= 18;
+  }
+  if (spec.qr) {
+    if (y < 170) { page = pdf.addPage([595, 842]); y = 842 - M; }
+    const img = await pdf.embedPng(spec.qr.png);
+    const size = 90, top = y - 4;
+    page.drawImage(img, { x: M, y: top - size, width: size, height: size });
+    spec.qr.lines.forEach((l, i) => text(page, l, M + size + 12, top - 14 - i * 13, i === 0 ? bold : font, 9));
   }
   if (spec.footer) text(page, spec.footer, M, 50, font, 9, MUTED);
   return pdf.save();

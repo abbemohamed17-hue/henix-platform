@@ -12,6 +12,8 @@ import { formatMinor, TERMS, termsLabel } from "@/lib/money";
 import { dueText, invoiceText } from "@/lib/orders";
 import { PaymentForm } from "@/components/PaymentForm";
 import { ctx } from "@/lib/session";
+import { etimsConfig, group4 } from "@/lib/etims";
+import { qrSvg } from "@/lib/qr";
 import { supabaseServer } from "@/lib/supabase/server";
 import { correctInvoice, setInvoiceTerms, voidInvoice } from "./actions";
 import { correctSale } from "../../orders/actions";
@@ -43,6 +45,11 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
   const pdfKind = isReceipt ? "receipt" : "invoice";
   const open = Number(st.open_minor);
   const walkIn = !!i?.customers?.is_walk_in;
+  // KRA eTIMS (Kenya invoices only): off until ETIMS_ENABLED=1 and the KRA values are set
+  const kes = cur === "KES";
+  const etimsOn = kes && etimsConfig(process.env).on;
+  const { data: etims } = kes ? await sb.from("etims_submissions").select("*").eq("invoice_id", id).maybeSingle() : { data: null };
+  const etimsQr = etims?.status === "sent" && etims.qr_data ? await qrSvg(etims.qr_data) : null;
 
   return (
     <Shell ctx={c} title={`${isReceipt ? "Receipt" : "Invoice"} ${st.number}`} back="/money?tab=invoices">
@@ -60,6 +67,15 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
             ? <span className="badge ok">Paid in full</span>
             : <><span className={`badge ${st.is_overdue ? "bad" : "warn"}`}>Left to pay {m(open)}</span>
               <span className="small muted">Paid {m(st.paid_minor)} of {m(st.total_minor)} · {termsLabel(st.terms_days)} · due {dueText(st.due_on)}</span></>}
+        </div>
+      )}
+
+      {kes && (
+        <div className="card no-print small">
+          {etims?.status === "sent" ? <><span className="badge ok">eTIMS: sent</span> KRA receipt {etims.rcpt_no}</>
+            : !etimsOn ? <><span className="badge">eTIMS: off</span> <span className="muted">Kenya invoices are not sent to KRA until eTIMS is switched on.</span></>
+            : etims?.status === "failed" ? <><span className="badge bad">eTIMS: not sent</span> <span className="muted">{etims.last_error} (tried {etims.attempts}×)</span></>
+            : <><span className="badge warn">eTIMS: waiting</span> <span className="muted">Goes to KRA on the next run.</span></>}
         </div>
       )}
 
@@ -96,7 +112,17 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
             <div key={p.number}><span>{p.reverses_payment_id ? "Payment undone" : Number(p.amount_minor) < 0 ? "Refunded" : "Paid"} {fmtDate(p.paid_on)} {p.method}{p.reference ? ` ${p.reference}` : ""}</span><b>{m(p.amount_minor)}</b></div>))}
           <div><span>{open > 0 ? "Left to pay" : "Open"}</span><b>{m(st.open_minor)}</b></div>
         </div>
-        <footer className="paper-foot">Henix Feeds · internal document, not a tax invoice</footer>
+        {etims?.status === "sent" && (
+          <div className="row" style={{ gap: 12, alignItems: "center", marginTop: 12 }}>
+            {etimsQr && <div className="qr" style={{ width: 96 }} dangerouslySetInnerHTML={{ __html: etimsQr }} />}
+            <div className="small">
+              <b>KRA eTIMS</b><br />Invoice no. {etims.rcpt_no}{etims.total_rcpt_no ? ` / ${etims.total_rcpt_no}` : ""}<br />
+              {etims.sdc_id && <>SCU ID {etims.sdc_id}<br /></>}
+              Internal data {group4(etims.intrl_data)}<br />Signature {group4(etims.rcpt_sign)}
+            </div>
+          </div>
+        )}
+        <footer className="paper-foot">{etims?.status === "sent" ? "Henix Feeds · tax invoice reported to KRA eTIMS" : "Henix Feeds · internal document, not a tax invoice"}</footer>
       </article>
 
       {write && !isVoid && open > 0 && (

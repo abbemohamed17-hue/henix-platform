@@ -7,6 +7,8 @@ import { debitCredit, KIND_LABEL, rowDetail, type StatementRow } from "@/lib/sta
 import { pdfResponse, renderDoc, type DocSpec } from "@/lib/pdf/doc";
 import { getMe } from "@/lib/session";
 import { verifyDoc } from "@/lib/sign";
+import { group4 } from "@/lib/etims";
+import QRCode from "qrcode";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { supabaseServer } from "@/lib/supabase/server";
 
@@ -68,13 +70,23 @@ export async function GET(req: Request, { params }: { params: Promise<{ kind: st
 
   const { data: inv } = await sb.from("invoices").select("*, orders(number, channel, sold_by_staff_id), customers(name, phone, location), branches(name)").eq("id", id).maybeSingle();
   if (!inv) return new Response("Not found", { status: 404 });
-  const [{ data: lines }, { data: pays }, { data: seller }, { data: adjs }] = await Promise.all([
+  const [{ data: lines }, { data: pays }, { data: seller }, { data: adjs }, { data: etims }] = await Promise.all([
     sb.from("order_lines").select("bags, unit_price_minor, currency, products(name)").eq("order_id", inv.order_id).order("created_at"),
     sb.from("customer_payments").select("number, amount_minor, method, reference, paid_on").eq("invoice_id", id).order("created_at"),
     signed ? sb.from("staff").select("staff_no").eq("id", inv.orders?.sold_by_staff_id).maybeSingle()
       : sb.from("staff_names").select("staff_no").eq("id", inv.orders?.sold_by_staff_id).maybeSingle(),
     sb.from("invoice_adjustments").select("number, kind, amount_minor, reason").eq("invoice_id", id).order("created_at"),
+    inv.currency === "KES"
+      ? sb.from("etims_submissions").select("status, rcpt_no, total_rcpt_no, intrl_data, rcpt_sign, sdc_id, qr_data").eq("invoice_id", id).eq("status", "sent").maybeSingle()
+      : Promise.resolve({ data: null }),
   ]);
+  // KRA eTIMS receipt (Kenya): KRA invoice number, signature and the QR the buyer can check
+  const kra = etims as any;
+  const qr = kra?.qr_data ? {
+    png: new Uint8Array(await QRCode.toBuffer(kra.qr_data, { type: "png", margin: 1, width: 240, errorCorrectionLevel: "M" })),
+    lines: ["KRA eTIMS", `Invoice no. ${kra.rcpt_no}${kra.total_rcpt_no ? ` / ${kra.total_rcpt_no}` : ""}`,
+      ...(kra.sdc_id ? [`SCU ID ${kra.sdc_id}`] : []), `Internal data ${group4(kra.intrl_data)}`, `Signature ${group4(kra.rcpt_sign)}`],
+  } : undefined;
   const adj = (adjs ?? []) as any[];
   const total = Number(inv.total_minor) + adj.reduce((a, x) => a + Number(x.amount_minor), 0);
   const isVoid = adj.some((x) => x.kind === "void");
@@ -94,7 +106,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ kind: st
       ...(pays ?? []).map((p) => [`${Number(p.amount_minor) < 0 ? "Refunded" : "Paid"} ${fmtDate(p.paid_on)} ${methodLabel(p.method)}${p.reference ? " " + p.reference : ""}`, formatMinor(p.amount_minor, inv.currency)] as [string, string]),
       [total - paid > 0 ? "Left to pay" : "Open", formatMinor(total - paid, inv.currency)],
     ],
-    footer: "Henix Feeds · internal document, not a tax invoice",
+    footer: qr ? "Henix Feeds · tax invoice reported to KRA eTIMS" : "Henix Feeds · internal document, not a tax invoice",
+    qr,
   };
   return pdfResponse(await renderDoc(spec), inv.number, u.searchParams.get("download") === "1");
 }
