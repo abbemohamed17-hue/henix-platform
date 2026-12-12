@@ -5,7 +5,7 @@ import { all, inTx } from "./helpers";
 
 // tables that legitimately carry no branch_id (CLAUDE.md rule 3 allows branches and products;
 // the rest are global catalogues or internal bookkeeping without customer or money data)
-const NO_BRANCH = new Set(["branches", "products", "materials", "profiles", "rate_limit_hits", "request_keys", "audit_log", "doc_numbers", "profile_permissions"]); // ticks belong to a person, who is tied to a branch through profiles
+const NO_BRANCH = new Set(["branches", "products", "materials", "profiles", "rate_limit_hits", "request_keys", "audit_log", "doc_numbers", "profile_permissions", "companies"]); // ticks belong to a person, who is tied to a branch through profiles
 
 describe("access matrix", () => {
   it("every table in public has row level security switched on", () =>

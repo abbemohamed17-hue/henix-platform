@@ -3,6 +3,7 @@ audit_log: SELECT
 batch_inputs: DELETE,INSERT,SELECT,UPDATE
 batches: DELETE,INSERT,SELECT,UPDATE
 branches: DELETE,INSERT,SELECT,UPDATE
+companies: SELECT
 complaints: SELECT
 credit_passes: SELECT
 current_prices: DELETE,INSERT,SELECT,UPDATE
