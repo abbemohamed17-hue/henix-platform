@@ -19,7 +19,7 @@ describe("order link (phase 3)", () => {
       expect(open.state).toBe("open");
       const text = JSON.stringify(open);
       expect(text).not.toMatch(/\b137\b/);    // stock quantity
-      expect(text).not.toContain("1777");     // cost price
+      expect(text).not.toMatch(/(?<![0-9a-f-])1777(?![0-9a-f-])/i); // cost price (not inside a random id)
       expect(text).not.toMatch(/"bags"|cost|lot/);
       const prods = open.products as { id: string; stock: string; price_minor: number }[];
       expect(prods.find((p) => p.id === w.dairy)).toMatchObject({ stock: "in", price_minor: 2500 });
@@ -87,5 +87,25 @@ describe("order link (phase 3)", () => {
       const results: boolean[] = [];
       for (let i = 0; i < 4; i++) results.push((await one<{ ok: boolean }>(c, "select rate_limit_hit('ip:1', 3, 60) ok")).ok);
       expect(results).toEqual([true, true, true, false]);
+    }));
+});
+
+describe("status link for phone and counter orders", () => {
+  it("returns one link per order, readable by the customer", () =>
+    inTx(async (c) => {
+      const w = await makeWorld(c);
+      await receive(c, w, [{ product: w.dairy, bags: 10 }]);
+      await as(c, w.clerk.id);
+      const cust = (await one<{ id: string }>(c, "select create_customer($1, 'Farm A') id", [w.mog])).id;
+      const ord = (await one<{ id: string }>(c, "select create_order($1, $2, 'whatsapp', $3::jsonb) id", [w.mog, cust, lines([w.dairy, 2])])).id;
+      const t1 = (await one<{ t: string }>(c, "select order_status_link($1) t", [ord])).t;
+      const t2 = (await one<{ t: string }>(c, "select order_status_link($1) t", [ord])).t;
+      expect(t1).toBe(t2);
+      await asService(c);
+      const j = (await one<{ j: { state: string; order: { customer_name: string } } }>(c, "select public_order_link($1) j", [t1])).j;
+      expect(j.state).toBe("ordered");
+      expect(j.order.customer_name).toBe("Farm A");
+      await as(c, w.thrClerk.id);
+      expect(await errorOf(c, "select order_status_link($1)", [ord])).toMatch(/not allowed/);
     }));
 });

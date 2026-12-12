@@ -83,3 +83,14 @@ public website and automatic WhatsApp messages are phase 7. Do not connect scale
 4. `docs/04-order-link-and-counter.md`
 5. `docs/06-first-tasks.md`
 6. `docs/07-hr-module.md` (later phase, read so version 1 does not block it)
+
+## Decisions made while building version 1
+
+- Login: phone + password stored as a hidden email `p<digits>@phone.henix.app` (no SMS provider). Accountant logs in with her real email.
+- `post_dispatch(order, vehicle, driver, driver_phone, lines)` creates and posts the dispatch in one call; lines null = oldest lots.
+- Line tables carry `branch_id` too. Extra objects: `rate_limit_hits`, `staff_names` view, `order_status_link()`.
+- An order link stays readable for 30 days after the customer orders (status page).
+- Invoice/receipt PDFs sent on WhatsApp use signed, expiring links (`PDF_LINK_SECRET`).
+- Tests: `npm test` rebuilds a local Postgres DB (`scripts/local-db.sh`, auth stub in `supabase/local/`).
+- The app runs in English only (user request 2026-12-06); Somali texts kept in dict.ts behind `SOMALI_ENABLED` in lib/i18n.
+- Inbox (`/inbox`, migration 0059): `inbox_items` filled by triggers (public `link` orders, self sign-ups, page requests), the website contact form (`public_inbox_message`) and the email webhook `/api/inbox/email?branch=<code>` (secret `INBOX_WEBHOOK_SECRET`, header `x-inbox-key`). Owner sees email; sales clerk the rest. The top bar bell counts new inbox rows.

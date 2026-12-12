@@ -1,8 +1,9 @@
+import { todayLocal } from "@/lib/format";
 import ExcelJS from "exceljs";
 import { createHash } from "node:crypto";
 import { toBags, toMinor } from "../money";
 
-// The fixed loading-sheet template Ngong fills in for every truck (docs/01-scope-and-phases.md).
+// The fixed loading-sheet template Nairobi fills in for every truck (docs/01-scope-and-phases.md).
 export const TEMPLATE_COLUMNS = [
   "date_loaded", "truck_plate", "driver", "waybill_ref", "product",
   "bag_size_kg", "bags", "batch_no", "cost_per_bag", "currency",
@@ -44,6 +45,7 @@ function cellText(v: ExcelJS.CellValue): string {
   if (v instanceof Date) return v.toISOString().slice(0, 10);
   if (typeof v === "object") {
     if ("result" in v && v.result !== undefined) return cellText(v.result as ExcelJS.CellValue);
+    if ("error" in v) return String(v.error); // formula error cell, e.g. #DIV/0!
     if ("text" in v) return String(v.text);
     if ("richText" in v) return v.richText.map((r) => r.text).join("");
   }
@@ -68,7 +70,11 @@ export function matchProduct(products: ImportProduct[], name: string, size: stri
 }
 
 /** Status for every row, from scratch. Used after parsing and after a person fixes a row. */
-export function validateRows(rows: ImportRow[], products: ImportProduct[]): ImportRow[] {
+/** Most rows a loading sheet may have: a truck carries a few dozen lines, never thousands. */
+export const MAX_ROWS = 500;
+const MAX_CELL = 200;
+
+export function validateRows(rows: ImportRow[], products: ImportProduct[], branchCurrency?: string): ImportRow[] {
   const seen = new Set<string>();
   return rows.map((r) => {
     const row = { ...r };
@@ -80,6 +86,8 @@ export function validateRows(rows: ImportRow[], products: ImportProduct[]): Impo
     if (!row.product_id) row.status = "unknown_product";
     else if (row.bags === null || row.bags <= 0) row.status = "bad_bags";
     else if (row.cost_minor === null) row.status = "bad_cost";
+    // a cost in another currency than the branch keeps (USD in Mogadishu) would be stored wrong
+    else if (branchCurrency && row.currency !== branchCurrency) row.status = "bad_cost";
     else {
       const key = `${row.product_id}|${norm(row.batch_no)}|${row.bags}`;
       row.status = !row.skip && seen.has(key) ? "duplicate" : "ok";
@@ -114,10 +122,14 @@ export async function parseLoadingSheet(
   }
 
   const rows: ImportRow[] = [];
+  let tooMany = false;
   ws.eachRow({ includeEmpty: false }, (row, n) => {
     if (n === 1) return;
-    const get = (c: string) => cellText(row.getCell(idx[c]).value);
+    if (rows.length >= MAX_ROWS) { tooMany = true; return; }
+    const get = (c: string) => cellText(row.getCell(idx[c]).value).slice(0, MAX_CELL);
     if (TEMPLATE_COLUMNS.every((c) => get(c) === "")) return;
+    // a pre-filled product line where nobody typed bags or cost (opening stock sheet): not part of the load
+    if (get("bags") === "" && get("cost_per_bag") === "") return;
     rows.push({
       line: n,
       date_loaded: toDate(get("date_loaded")),
@@ -137,17 +149,36 @@ export async function parseLoadingSheet(
       skip: false,
     });
   });
-  return { rows: validateRows(rows, products), headerError: null };
+  if (tooMany) return { rows: [], headerError: "too_many_rows" };
+  return { rows: validateRows(rows, products, branchCurrency), headerError: null };
 }
 
-/** The empty template to send to Ngong, with one example row and a product list sheet. */
-export async function buildTemplate(products: { import_name: string; bag_size_kg: number | string }[]): Promise<Buffer> {
+/** The empty template to send to Nairobi, with one example row and a product list sheet. */
+export async function buildTemplate(products: { import_name: string; bag_size_kg: number | string }[], sample = false,
+  opening?: { currency: string }): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
   wb.creator = "Henix Platform";
   const ws = wb.addWorksheet("Loading sheet");
   ws.columns = TEMPLATE_COLUMNS.map((c) => ({ header: c, key: c, width: c === "product" ? 26 : 15 }));
   ws.getRow(1).font = { bold: true };
   ws.views = [{ state: "frozen", ySplit: 1 }];
+  if (sample) {
+    // a filled-in truck for demos: upload it on the import screen
+    const today = todayLocal();
+    products.slice(0, 6).forEach((p, i) => ws.addRow({
+      date_loaded: today, truck_plate: "KDC 882L", driver: "Samuel Mutua", waybill_ref: "WB-DEMO-31",
+      product: p.import_name, bag_size_kg: Number(p.bag_size_kg), bags: [200, 150, 200, 100, 300, 150][i],
+      batch_no: `B-DEMO-${i + 1}`, cost_per_bag: [19, 18.5, 18, 17.5, 16.5, 15][i], currency: "USD",
+    }));
+  }
+  if (opening) {
+    // opening stock: one line per product; fill in bags and cost for what is in the store today
+    const today = todayLocal();
+    for (const p of products) ws.addRow({
+      date_loaded: today, truck_plate: "OPENING STOCK", driver: "", waybill_ref: "START",
+      product: p.import_name, bag_size_kg: Number(p.bag_size_kg), bags: "", batch_no: "", cost_per_bag: "", currency: opening.currency,
+    });
+  }
   const list = wb.addWorksheet("Products");
   list.columns = [{ header: "product", key: "p", width: 30 }, { header: "bag_size_kg", key: "k", width: 12 }];
   list.getRow(1).font = { bold: true };
@@ -159,6 +190,7 @@ export async function buildTemplate(products: { import_name: string; bag_size_kg
     "product and bag_size_kg: exactly as on the Products sheet.",
     "bags: whole number. cost_per_bag: e.g. 18.50. currency: USD or KES.",
     "batch_no: the batch printed on the bags, if any.",
+    "Rows where both bags and cost_per_bag are empty are left out (products you do not have).",
   ].forEach((l) => help.addRow([l]));
   help.getColumn(1).width = 90;
   return Buffer.from(await wb.xlsx.writeBuffer());

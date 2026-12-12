@@ -1,0 +1,83 @@
+name: CI
+
+on:
+  push:
+    branches: [main, build/version-1]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Type check, lint, unit and database tests, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["54322:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      PGURL: postgres://postgres@localhost:54322
+      TEST_DATABASE_URL: postgres://postgres@localhost:54322/henix_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - name: Unit and database tests (ledger, access, import, access snapshots)
+        run: npm test
+      - name: Build
+        run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: build-only-placeholder
+          NEXT_PUBLIC_APP_URL: http://localhost:3000
+
+  e2e:
+    name: End-to-end flow and attack scripts on a local Supabase stack
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: checks
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Start local Supabase with the repo's migrations and seed
+        run: scripts/e2e/stack.sh /tmp/henix-stack
+      - name: Build and start the app against it
+        run: |
+          set -a; . ./.env.e2e; set +a
+          npm run build
+          (npm start > /tmp/app.log 2>&1 &)
+          npx --yes wait-on -t 60000 http://localhost:3000/login
+      - name: Test users
+        run: |
+          set -a; . ./.env.e2e; set +a
+          node scripts/seed-local-users.mjs > /tmp/users.json
+      - run: npx playwright install --with-deps chromium
+      - name: Main flow in a phone browser
+        run: |
+          set -a; . ./.env.e2e; set +a
+          npm run e2e
+      - name: Attacks on the local API and the public order links
+        run: |
+          set -a; . ./.env.e2e; set +a
+          node scripts/attack/embeds.mjs
+          node scripts/attack/public-links.mjs
+          ANON_KEY=$NEXT_PUBLIC_SUPABASE_ANON_KEY node scripts/attack/rls-api.mjs /tmp/users.json > /tmp/attack-api.json
+      - if: failure()
+        run: tail -100 /tmp/app.log

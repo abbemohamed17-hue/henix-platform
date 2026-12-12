@@ -8,3 +8,13 @@ out/
 next-env.d.ts
 .vercel
 coverage/
+
+# Local tool config written by editor plugins (not project files)
+.claude/
+.claudeignore
+
+# Supabase CLI cache
+supabase/.temp/
+test-results/
+playwright-report/
+.env.e2e

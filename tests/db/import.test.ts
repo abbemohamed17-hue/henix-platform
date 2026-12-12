@@ -116,3 +116,53 @@ describe("Excel import (phase 1)", () => {
       expect((await one<{ d: string | null }>(c, "select import_duplicate_of($1, $2) d", [w.mog, hash])).d).toBeNull();
     }));
 });
+
+describe("loading sheet limits (quality pass)", () => {
+  it("a cost in another currency than the branch blocks the row; a huge sheet is refused", async () => {
+    const products = [{ id: "p-dairy", name: "Dairy Meal 70kg", import_name: "Dairy Meal", bag_size_kg: 70 }];
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet("Load");
+    ws.addRow([...TEMPLATE_COLUMNS]);
+    const base = Object.fromEntries(TEMPLATE_COLUMNS.map((c) => [c, ""])) as Record<string, string | number>;
+    const r1: Record<string, string | number> = { ...base, product: "Dairy Meal", bag_size_kg: 70, bags: 5, cost_per_bag: "1500", currency: "KES" };
+    ws.addRow(TEMPLATE_COLUMNS.map((c) => r1[c]));
+    const { rows } = await parseLoadingSheet(Buffer.from(await wb.xlsx.writeBuffer()), products, "USD");
+    expect(rows[0].status).toBe("bad_cost");
+    const r2: Record<string, string | number> = { ...base, product: "Dairy Meal", bag_size_kg: 70, bags: 1, currency: "USD" };
+    for (let i = 0; i < 600; i++) ws.addRow(TEMPLATE_COLUMNS.map((c) => r2[c]));
+    const big = await parseLoadingSheet(Buffer.from(await wb.xlsx.writeBuffer()), products, "USD");
+    expect(big.headerError).toBe("too_many_rows");
+  });
+});
+
+describe("import of a sheet that is already a receipt (rule 5)", () => {
+  it("is refused, whatever the case of the waybill; a different waybill still works", () =>
+    inTx(async (c) => {
+      const w = await makeWorld(c);
+      await as(c, w.store.id);
+      const rec = await one<{ id: string; number: string }>(c,
+        "insert into receipts (branch_id, waybill_ref, source) values ($1,'LS-NGO-2026-0001','transfer') returning id, number", [w.mog]);
+      const mk = async (waybill: string) => (await one<{ id: string }>(c,
+        "insert into import_batches (branch_id, file_name, file_hash, rows) values ($1,'x.xlsx',$2,$3) returning id",
+        [w.mog, waybill + Math.random(), JSON.stringify([{ line: 2, product_id: w.dairy, bags: 10, cost_minor: 1500, waybill_ref: waybill, status: "ok" }])])).id;
+      const dup = await mk(" ls-ngo-2026-0001 ");
+      const err = await errorOf(c, "select create_receipt_from_import($1)", [dup]);
+      expect(err).toMatch(/already receipt/);
+      expect(err).toContain(rec.number);
+      expect((await one<{ n: string }>(c, "select count(*) n from receipts where branch_id=$1", [w.mog])).n).toBe("1");
+      const fresh = await mk("LS-NGO-2026-0002");
+      expect((await one<{ id: string }>(c, "select create_receipt_from_import($1) id", [fresh])).id).toBeTruthy();
+    }));
+
+  it("a formula error cell reads as its error text, not [object Object]", async () => {
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet("s");
+    ws.addRow([...TEMPLATE_COLUMNS]);
+    ws.addRow(["2026-12-01", "KCX", "Ali", "WB-1", "Dairy Meal", 70, 5, "B1", 18, "USD"]);
+    ws.getCell("G2").value = { error: "#DIV/0!" } as ExcelJS.CellErrorValue;
+    const { rows } = await parseLoadingSheet(Buffer.from(await wb.xlsx.writeBuffer()),
+      [{ id: "p-dairy", import_name: "Dairy Meal", bag_size_kg: 70, name: "Dairy Meal 70kg" }]);
+    expect(rows[0].bags_raw).toBe("#DIV/0!");
+    expect(rows[0].status).toBe("bad_bags");
+  });
+});
