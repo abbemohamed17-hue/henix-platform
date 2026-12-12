@@ -134,7 +134,6 @@ describe("B5 customer statement", () => {
       await as(c, w.clerk.id);
       const cust = (await one<{ id: string }>(c, "select create_customer($1, 'Farm S', null, null, 100000000) as id", [w.mog])).id;
       const old = await creditSale(c, w, cust, 2);                  // 50.00, 40 days ago
-      await backdateInvoice(c, old, 40, w.clerk.id);
       const a = await creditSale(c, w, cust, 4, 14);                // 100.00 today
       await c.query("select record_payment($1, 3000, 'evc_plus', $2, 'EVC-1', current_date)", [cust, a]);
       await c.query("select correct_invoice($1, 9000, 'discount agreed')", [a]); // -10.00
@@ -142,6 +141,8 @@ describe("B5 customer statement", () => {
       await c.query("select void_invoice($1, 'customer changed mind', true)", [b]);
       const p = (await one<{ id: string }>(c, "select record_payment($1, 1000, 'cash', null, null, current_date) id", [cust])).id;
       await c.query("select undo_payment($1, 'typed twice')", [p]);
+      // backdated last: an invoice 40 days old would (rightly) block more credit sales
+      await backdateInvoice(c, old, 40, w.clerk.id);
 
       type L = { line: number; kind: string; amount_minor: string; balance_minor: string; reference: string | null; detail: string | null };
       const st = await all<L>(c, "select * from customer_statement($1, current_date - 30, current_date)", [cust]);
