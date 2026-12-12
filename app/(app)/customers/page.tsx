@@ -25,12 +25,12 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
       <Flash sp={sp} />
       {me.role !== "accountant" && !!waiting?.length && (
         <div className="card">
-          <h2>WhatsApp: needs you</h2>
-          <p className="small muted">New sign-ups to check, and customers who asked for their page link.</p>
+          <h2>{t("customers.wa_needs")}</h2>
+          <p className="small muted">{t("customers.wa_needs_help")}</p>
           <table className="small"><tbody>
             {waiting.map((w) => (
               <tr key={w.id}><td><Link href={`/customers/${w.id}#page`}>{w.name}</Link></td><td>{w.phone}</td>
-                <td>{w.link_requested_at ? <span className="badge warn">Send their page</span> : <span className="badge">New sign-up · confirm WhatsApp</span>}</td></tr>
+                <td>{w.link_requested_at ? <span className="badge warn">{t("customers.send_page")}</span> : <span className="badge">{t("customers.new_signup")}</span>}</td></tr>
             ))}
           </tbody></table>
         </div>

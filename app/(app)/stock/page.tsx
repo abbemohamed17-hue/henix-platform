@@ -28,7 +28,7 @@ export default async function StockPage({ searchParams }: { searchParams: SP }) 
       )}
       {["owner", "storekeeper"].includes(me.role) && (
         <div className="row" style={{ marginBottom: 14 }}>
-          <Link className="btn" href="/stock/opening">+ Add stock</Link>
+          <Link className="btn" href="/stock/opening">{t("stock.add")}</Link>
           <Link className="btn secondary" href="/stock/count">{t("menu.count")}</Link>
         </div>
       )}
@@ -44,7 +44,7 @@ export default async function StockPage({ searchParams }: { searchParams: SP }) 
               </div>
             </div>
             <div className="small muted">
-              {t("stock.reserved")}: {s.reserved_bags} · {t("stock.available")}: <b>{s.available_bags}</b>{s.held_bags > 0 && <> · <span className="badge warn">On hold: {s.held_bags}</span></>} · {t("products.reorder")}: {s.reorder_level_bags}
+              {t("stock.reserved")}: {s.reserved_bags} · {t("stock.available")}: <b>{s.available_bags}</b>{s.held_bags > 0 && <> · <span className="badge warn">{t("stock.on_hold_n", { n: s.held_bags })}</span></>} · {t("products.reorder")}: {s.reorder_level_bags}
               {" · "}{t("stock.days_left")}: {(() => { const d = daysLeft(s.bags, sold30.get(s.product_id) ?? 0, 30); return d === null ? "—" : <b className={d < 7 ? "warn" : undefined}>{d}</b>; })()}
             </div>
             {mine.length > 0 && (
@@ -52,7 +52,7 @@ export default async function StockPage({ searchParams }: { searchParams: SP }) 
                 <thead><tr><th>{t("stock.lot")}</th><th>{t("receipt.batch")}</th><th>{t("receipt.received_on")}</th><th className="right">{t("common.bags")}</th></tr></thead>
                 <tbody>
                   {mine.map((l) => (
-                    <tr key={l.lot_id}><td><Link href={`/lots/${l.lot_id}`}>{l.lot_no}</Link>{held.has(l.lot_id) && <> <span className="badge warn">On hold</span></>}</td><td>{l.batch_no}</td><td>{fmtDate(l.received_on)}</td><td className="right">{l.bags}</td></tr>
+                    <tr key={l.lot_id}><td><Link href={`/lots/${l.lot_id}`}>{l.lot_no}</Link>{held.has(l.lot_id) && <> <span className="badge warn">{t("stock.on_hold")}</span></>}</td><td>{l.batch_no}</td><td>{fmtDate(l.received_on)}</td><td className="right">{l.bags}</td></tr>
                   ))}
                 </tbody>
               </table>

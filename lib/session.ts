@@ -2,7 +2,7 @@ import "server-only";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
-import { SOMALI_ENABLED, translator, type Locale, type T } from "./i18n";
+import { asLocale, isLocale, translator, type Locale, type T } from "./i18n";
 import { supabaseServer } from "./supabase/server";
 import { brandOf, brandT, type Brand } from "./company";
 
@@ -24,12 +24,12 @@ export type Me = {
   company: Brand; // the login's company (name, logo, colours); Henix values when unknown
 };
 
+/** The screen language: a logged-in user's own choice (profiles.locale, set under My account);
+ *  for visitors on public pages the "locale" cookie from the small language switch; else English. */
 export const getLocale = cache(async (): Promise<Locale> => {
-  if (!SOMALI_ENABLED) return "en";
-  const c = (await cookies()).get("locale")?.value;
-  if (c === "en" || c === "so") return c;
   const me = await getMe();
-  return me?.locale ?? "so";
+  if (me) return me.locale;
+  return asLocale((await cookies()).get("locale")?.value);
 });
 
 // Staff screens speak for the login's company (texts that name Henix name that company instead).
@@ -63,7 +63,7 @@ export const getMe = cache(async (): Promise<Me | null> => {
   if (!branch) return null;
   return {
     id: p.id, full_name: p.full_name, role: p.role, staff_id: p.staff_id, branch_id: p.branch_id,
-    locale: p.locale, permissions: (perms ?? []).map((x) => x.permission as Permission),
+    locale: isLocale(p.locale) ? p.locale : "en", permissions: (perms ?? []).map((x) => x.permission as Permission),
     branches: p.branch_id ? all.filter((b) => b.id === p.branch_id) : sales, branch,
     company: brandOf(company as Partial<Brand> | null),
   };

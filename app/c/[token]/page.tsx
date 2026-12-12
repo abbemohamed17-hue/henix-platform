@@ -3,9 +3,10 @@ import { SubmitButton } from "@/components/SubmitButton";
 import { RequestKey } from "@/components/RequestKey";
 import type { Metadata } from "next";
 import { ProductArt } from "@/components/ProductArt";
-import { BrandColors, Logo } from "@/components/Shell";
+import { BrandColors, LangSwitch, Logo } from "@/components/Shell";
 import { publicBrand } from "@/lib/company-server";
 import { HENIX_BRAND } from "@/lib/company";
+import { getLocale, getT } from "@/lib/session";
 import { one, type SP } from "@/lib/flash";
 import { fmtDate, todayLocal } from "@/lib/format";
 import { clientIp } from "@/lib/ip";
@@ -42,12 +43,14 @@ type Account = {
   invoices: { number: string; issued_on: string; due_on: string; total_minor: number; open_minor: number; overdue: boolean }[];
   payments: { number: string; paid_on: string; amount_minor: number; method: string; invoice: string | null }[];
 };
-const METHOD: Record<string, string> = { cash: "Cash", mobile_money: "Mobile money", bank: "Bank" };
-const STATUS: Record<string, string> = { new: "Received", confirmed: "Confirmed", loaded: "On the way", delivered: "Delivered", paid: "Paid", cancelled: "Cancelled" };
 
 export default async function CustomerHome({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: SP }) {
   const { token } = await params;
   const sp = await searchParams;
+  const [t, locale] = [await getT(), await getLocale()];
+  const METHOD: Record<string, string> = { cash: t("method.cash"), mobile_money: t("method.mobile_money"), bank: t("method.bank"),
+    evc_plus: t("method.evc_plus"), zaad: t("method.zaad"), edahab: t("method.edahab"), mpesa: t("method.mpesa") };
+  const statusWord = (st: string) => (st === "loaded" ? t("c.on_the_way") : ["new", "confirmed", "delivered", "paid", "cancelled"].includes(st) ? t(`status.${st}` as never) : st);
   const admin = supabaseAdmin();
   const { data: allowed } = await admin.rpc("rate_limit_hit", { p_key: `cust-view:${await clientIp()}`, p_max: 120, p_window_seconds: 600 });
   const { data } = allowed ? await admin.rpc("public_customer_page", { p_token: token }) : { data: null };
@@ -68,84 +71,84 @@ export default async function CustomerHome({ params, searchParams }: { params: P
   const { data: stData } = v ? await admin.rpc("public_customer_statement", { p_token: token, p_from: sFrom, p_to: sTo }) : { data: null };
   const st = (stData ?? []) as StatementRow[];
   const header = (name?: string) => (
-    <header className="shop-top"><BrandColors brand={brand} /><div className="shop-top-row"><Logo brand={brand} />{name && <span className="shop-loc">📍 {name}</span>}</div></header>
+    <header className="shop-top"><BrandColors brand={brand} /><div className="shop-top-row"><Logo brand={brand} />{name && <span className="shop-loc">📍 {name}</span>}<LangSwitch locale={locale} t={t} /></div></header>
   );
-  if (!allowed) return <div className="shop">{header()}<main style={{ maxWidth: 560 }}><div className="notice warn">Too many visits from this phone. Please wait a few minutes.</div></main></div>;
-  if (!v) return <div className="shop">{header()}<main style={{ maxWidth: 560 }}><div className="notice warn">This page link is not valid any more. Ask {H} on WhatsApp for your new link.</div></main></div>;
+  if (!allowed) return <div className="shop">{header()}<main style={{ maxWidth: 560 }}><div className="notice warn">{t("c.busy")}</div></main></div>;
+  if (!v) return <div className="shop">{header()}<main style={{ maxWidth: 560 }}><div className="notice warn">{t("c.invalid")}</div></main></div>;
 
   const { customer: me, branch: b } = v;
-  const connectText = `Hello ${H} ${b.name}, this is ${me.name}. Please connect my WhatsApp to my ${H} page.`;
+  const connectText = t("c.connect_text", { branch: b.name, name: me.name });
   return (
     <div className="shop">
       {header(b.name)}
       <main style={{ maxWidth: 640 }}>
-        {one(sp.welcome) && <div className="notice ok">Your page is ready. Save it: add it to your home screen or keep this link in WhatsApp.</div>}
+        {one(sp.welcome) && <div className="notice ok">{t("c.welcome")}</div>}
         {one(sp.err) && <div className="notice warn">{one(sp.err)}</div>}
         {one(sp.ok) && <div className="notice ok">{one(sp.ok)}</div>}
         <section className="shop-hero">
-          <h1>Hello {me.name}</h1>
-          <p>Order {H} feed here and follow your orders. We confirm every order on WhatsApp{me.phone ? ` (${me.phone})` : ""}.</p>
+          <h1>{t("c.hello", { name: me.name })}</h1>
+          <p>{t("c.intro")}{me.phone ? ` (${me.phone})` : ""}</p>
         </section>
 
         {!me.whatsapp_confirmed && b.whatsapp && (
           <div className="card">
-            <h2>Connect your WhatsApp</h2>
-            <p className="small">Send us one message from your WhatsApp. Then we know the number is yours and send order confirmations there.</p>
-            <a className="btn wa block" target="_blank" rel="noreferrer" href={waLink(b.whatsapp, connectText)}>Connect WhatsApp</a>
+            <h2>{t("c.connect_title")}</h2>
+            <p className="small">{t("c.connect_help")}</p>
+            <a className="btn wa block" target="_blank" rel="noreferrer" href={waLink(b.whatsapp, connectText)}>{t("c.connect_btn")}</a>
           </div>
         )}
-        {me.whatsapp_confirmed && <div className="notice ok">✓ WhatsApp connected</div>}
+        {me.whatsapp_confirmed && <div className="notice ok">{t("c.connected")}</div>}
 
         {again && again.lines.length > 0 && (
           <form action={customerOrder} className="card" id="again">
             <RequestKey />
             <input type="hidden" name="token" value={token} />
             <input type="hidden" name="again" value="1" />
-            <h2>Order again</h2>
-            <p className="small muted">Same as your last order {(lastData as LastOrder).number} ({fmtDate((lastData as LastOrder).ordered_at)}), at today&apos;s prices. Change the bags if you want.</p>
+            <h2>{t("c.again_title")}</h2>
+            <p className="small muted">{t("c.again_help", { number: (lastData as LastOrder).number, date: fmtDate((lastData as LastOrder).ordered_at) })}</p>
             {again.lines.map(({ product: p, bags }) => (
               <div className="row between" key={p.id} style={{ padding: "8px 0", borderBottom: "1px solid var(--line, #e5e7eb)" }}>
                 <div style={{ flex: 1 }}>
                   <b>{p.name}</b>
-                  <div className="small muted">{formatMinor(p.price_minor, p.currency)} / bag{p.stock === "low" && " · few left"}</div>
+                  <div className="small muted">{t("c.per_bag", { price: formatMinor(p.price_minor, p.currency) })}{p.stock === "low" && ` · ${t("c.few_left")}`}</div>
                 </div>
                 <input type="hidden" name="product_id" value={p.id} />
-                <QtyInput name={`bags_${p.id}`} defaultValue={bags} label={`Bags of ${p.name}`} />
+                <QtyInput name={`bags_${p.id}`} defaultValue={bags} label={t("c.bags_of", { name: p.name })} />
               </div>
             ))}
-            {again.gone.length > 0 && <p className="small muted">Not available now: {again.gone.join(", ")}.</p>}
+            {again.gone.length > 0 && <p className="small muted">{t("c.not_available", { what: again.gone.join(", ") })}</p>}
             <input type="hidden" name="how" value="delivery" />
-            <SubmitButton className="btn accent block" pendingText="Sending…">Send this order again</SubmitButton>
-            <p className="small muted" style={{ marginTop: 8 }}>{H} confirms the order on WhatsApp before it is sent out.</p>
+            <SubmitButton className="btn accent block" pendingText={t("c.sending")}>{t("c.send_again")}</SubmitButton>
+            <p className="small muted" style={{ marginTop: 8 }}>{t("c.confirm_note")}</p>
           </form>
         )}
 
         {acc && (
           <div className="card" id="account">
-            <h2>My account</h2>
+            <h2>{t("c.account")}</h2>
             <div className="tiles">
-              <div className="tile"><small>I owe {H}</small><span className="big">{formatMinor(acc.balance_minor, acc.currency)}</span></div>
-              <div className="tile"><small>Credit limit</small><span className="big">{acc.credit_limit_minor == null ? "Not set" : formatMinor(acc.credit_limit_minor, acc.currency)}</span></div>
-              {acc.available_minor != null && <div className="tile"><small>Credit left</small><span className="big">{formatMinor(acc.available_minor, acc.currency)}</span></div>}
+              <div className="tile"><small>{t("c.i_owe")}</small><span className="big">{formatMinor(acc.balance_minor, acc.currency)}</span></div>
+              <div className="tile"><small>{t("c.credit_limit")}</small><span className="big">{acc.credit_limit_minor == null ? t("c.not_set") : formatMinor(acc.credit_limit_minor, acc.currency)}</span></div>
+              {acc.available_minor != null && <div className="tile"><small>{t("c.credit_left")}</small><span className="big">{formatMinor(acc.available_minor, acc.currency)}</span></div>}
             </div>
-            <h3 style={{ marginTop: 12 }}>Open invoices</h3>
-            {acc.invoices.length === 0 ? <p className="small muted">No open invoices.</p> : (
-              <table className="small"><thead><tr><th>Invoice</th><th>Due</th><th className="right">Open</th></tr></thead><tbody>
+            <h3 style={{ marginTop: 12 }}>{t("c.open_invoices")}</h3>
+            {acc.invoices.length === 0 ? <p className="small muted">{t("c.no_open")}</p> : (
+              <table className="small"><thead><tr><th>{t("invoice.title")}</th><th>{t("c.due")}</th><th className="right">{t("c.open")}</th></tr></thead><tbody>
                 {acc.invoices.map((i) => (
                   <tr key={i.number}>
                     <td>{i.number}<div className="muted">{fmtDate(i.issued_on)}</div></td>
-                    <td>{fmtDate(i.due_on)}{i.overdue && <> <span className="badge bad">Past due</span></>}</td>
-                    <td className="right">{formatMinor(i.open_minor, acc.currency)}<div className="muted">of {formatMinor(i.total_minor, acc.currency)}</div></td>
+                    <td>{fmtDate(i.due_on)}{i.overdue && <> <span className="badge bad">{t("c.past_due")}</span></>}</td>
+                    <td className="right">{formatMinor(i.open_minor, acc.currency)}<div className="muted">{t("c.of", { amount: formatMinor(i.total_minor, acc.currency) })}</div></td>
                   </tr>
                 ))}
               </tbody></table>
             )}
-            <h3 style={{ marginTop: 12 }}>Payments made</h3>
-            {acc.payments.length === 0 ? <p className="small muted">No payments yet.</p> : (
+            <h3 style={{ marginTop: 12 }}>{t("c.payments")}</h3>
+            {acc.payments.length === 0 ? <p className="small muted">{t("c.no_payments")}</p> : (
               <table className="small"><tbody>
                 {acc.payments.map((p) => (
                   <tr key={p.number}>
-                    <td>{p.number}{p.invoice && <div className="muted">for {p.invoice}</div>}</td>
+                    <td>{p.number}{p.invoice && <div className="muted">{t("c.for", { what: p.invoice })}</div>}</td>
                     <td>{fmtDate(p.paid_on)}</td>
                     <td>{METHOD[p.method] ?? p.method}</td>
                     <td className="right">{formatMinor(p.amount_minor, acc.currency)}</td>
@@ -153,45 +156,45 @@ export default async function CustomerHome({ params, searchParams }: { params: P
                 ))}
               </tbody></table>
             )}
-            <p className="small muted" style={{ marginTop: 8 }}>Something wrong? Message {H} on WhatsApp.</p>
+            <p className="small muted" style={{ marginTop: 8 }}>{t("c.wrong")}</p>
           </div>
         )}
 
         <form action={customerOrder} className="card" id="order">
           <RequestKey />
-          <h2>New order</h2>
+          <h2>{t("c.new_order")}</h2>
           <input type="hidden" name="token" value={token} />
           {v.products.map((p) => (
             <div className="row between" key={p.id} style={{ padding: "8px 0", borderBottom: "1px solid var(--line, #e5e7eb)" }}>
               <ProductArt name={p.name} kg={p.bag_size_kg} size={48} />
               <div style={{ flex: 1 }}>
                 <b>{p.name}</b>
-                <div className="small muted">{formatMinor(p.price_minor, p.currency)} / {Number(p.bag_size_kg)} kg bag
-                  {(p.tiers ?? []).map((x) => <span key={x.min_bags}> · {x.min_bags}+ bags: {formatMinor(x.price_minor, p.currency)}</span>)}
-                  {p.stock === "low" && " · few left"}{p.stock === "out" && " · sold out"}</div>
+                <div className="small muted">{t("c.kg_bag", { price: formatMinor(p.price_minor, p.currency), kg: Number(p.bag_size_kg) })}
+                  {(p.tiers ?? []).map((x) => <span key={x.min_bags}> · {x.min_bags}+ {t("common.bags")}: {formatMinor(x.price_minor, p.currency)}</span>)}
+                  {p.stock === "low" && ` · ${t("c.few_left")}`}{p.stock === "out" && ` · ${t("c.sold_out")}`}</div>
               </div>
               {p.stock !== "out" && (<>
                 <input type="hidden" name="product_id" value={p.id} />
-                <QtyInput name={`bags_${p.id}`} label={`Bags of ${p.name}`} />
+                <QtyInput name={`bags_${p.id}`} label={t("c.bags_of", { name: p.name })} />
               </>)}
             </div>
           ))}
-          <div className="field" style={{ marginTop: 12 }}><label>Delivery or pickup?</label>
-            <select name="how" defaultValue="delivery"><option value="delivery">Deliver to me{me.location ? ` (${me.location})` : ""}</option><option value="pickup">I pick up</option></select></div>
-          <div className="field"><label>Message to {H} (optional)</label><input name="note" maxLength={300} placeholder="For example: deliver after 2 pm" /></div>
-          <SubmitButton className="btn accent block">Send order</SubmitButton>
-          <p className="small muted" style={{ marginTop: 8 }}>You pay when {H} confirms the order. Prices per bag.</p>
+          <div className="field" style={{ marginTop: 12 }}><label>{t("c.how")}</label>
+            <select name="how" defaultValue="delivery"><option value="delivery">{t("c.deliver")}{me.location ? ` (${me.location})` : ""}</option><option value="pickup">{t("c.pickup")}</option></select></div>
+          <div className="field"><label>{t("c.message")}</label><input name="note" maxLength={300} placeholder={t("c.message_eg")} /></div>
+          <SubmitButton className="btn accent block">{t("c.send")}</SubmitButton>
+          <p className="small muted" style={{ marginTop: 8 }}>{t("c.pay_note")}</p>
         </form>
 
         <div className="card">
-          <h2>My orders</h2>
-          {v.orders.length === 0 ? <p className="small muted">No orders yet.</p> : (
+          <h2>{t("c.my_orders")}</h2>
+          {v.orders.length === 0 ? <p className="small muted">{t("c.no_orders")}</p> : (
             <table className="small"><tbody>
               {v.orders.map((o) => (
                 <tr key={o.number}>
                   <td>{o.link ? <a href={`/o/${o.link}`}>{o.number}</a> : o.number}</td>
                   <td>{fmtDate(o.ordered_at)}</td>
-                  <td>{STATUS[o.status] ?? o.status}</td>
+                  <td>{statusWord(o.status)}</td>
                   <td className="right">{formatMinor(o.total_minor, o.currency)}</td>
                 </tr>
               ))}
@@ -200,33 +203,33 @@ export default async function CustomerHome({ params, searchParams }: { params: P
         </div>
         {myLots.length > 0 && (
           <div className="card" id="complaint">
-            <h2>My deliveries</h2>
-            <p className="small muted">Every {H} bag has a lot number. Open the lab certificate of a lot you received, or tell us about a problem.</p>
+            <h2>{t("c.deliveries")}</h2>
+            <p className="small muted">{t("c.deliveries_help")}</p>
             <table className="small"><tbody>
               {myLots.map((l) => (
-                <tr key={l.lot_id}><td>{l.product}</td><td>Lot {l.lot_no}</td><td>{l.bags} bags · {fmtDate(l.last_at)}</td>
-                  <td className="right"><a href={`/c/${token}/certificate/${l.lot_id}`} target="_blank" rel="noreferrer">Certificate</a></td></tr>
+                <tr key={l.lot_id}><td>{l.product}</td><td>{t("c.lot", { lot: l.lot_no })}</td><td>{t("c.bags_on", { n: l.bags, date: fmtDate(l.last_at) })}</td>
+                  <td className="right"><a href={`/c/${token}/certificate/${l.lot_id}`} target="_blank" rel="noreferrer">{t("c.certificate")}</a></td></tr>
               ))}
             </tbody></table>
             <form action={customerComplaint} style={{ marginTop: 12 }}>
-              <h3>Report a problem</h3>
+              <h3>{t("c.report")}</h3>
               <input type="hidden" name="token" value={token} />
-              <div className="field"><label>Which delivery?</label>
-                <select name="lot_id" required>{myLots.map((l) => <option key={l.lot_id} value={l.lot_id}>{l.product} · lot {l.lot_no}</option>)}</select></div>
-              <div className="field"><label>What kind of problem?</label>
+              <div className="field"><label>{t("c.which")}</label>
+                <select name="lot_id" required>{myLots.map((l) => <option key={l.lot_id} value={l.lot_id}>{t("c.lot_option", { product: l.product, lot: l.lot_no })}</option>)}</select></div>
+              <div className="field"><label>{t("c.kind")}</label>
                 <select name="kind" defaultValue="quality">{COMPLAINT_KINDS.map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}</select></div>
-              <div className="field"><label>What is wrong?</label><textarea name="note" required minLength={3} maxLength={1000} rows={3} /></div>
-              <SubmitButton className="btn block">Send to {H}</SubmitButton>
+              <div className="field"><label>{t("c.what_wrong")}</label><textarea name="note" required minLength={3} maxLength={1000} rows={3} /></div>
+              <SubmitButton className="btn block">{t("c.send_henix")}</SubmitButton>
             </form>
           </div>
         )}
         {st.length >= 2 && (
           <div className="card" id="statement">
-            <h2>My statement</h2>
+            <h2>{t("c.statement")}</h2>
             <form className="row" style={{ gap: 8, flexWrap: "wrap", alignItems: "end", marginBottom: 8 }} action={`/c/${token}#statement`}>
-              <div className="field" style={{ marginBottom: 0 }}><label>From</label><input type="date" name="from" defaultValue={sFrom} /></div>
-              <div className="field" style={{ marginBottom: 0 }}><label>To</label><input type="date" name="to" defaultValue={sTo} /></div>
-              <button className="btn small secondary" type="submit">Show</button>
+              <div className="field" style={{ marginBottom: 0 }}><label>{t("common.from")}</label><input type="date" name="from" defaultValue={sFrom} /></div>
+              <div className="field" style={{ marginBottom: 0 }}><label>{t("common.to")}</label><input type="date" name="to" defaultValue={sTo} /></div>
+              <button className="btn small secondary" type="submit">{t("common.show")}</button>
             </form>
             <table className="small"><tbody>
               <tr><td>{fmtDate(st[0].entry_date)}</td><td><b>{ST_LABEL.opening}</b></td><td></td><td className="right"><b>{formatMinor(st[0].balance_minor, st[0].currency)}</b></td></tr>
@@ -244,12 +247,12 @@ export default async function CustomerHome({ params, searchParams }: { params: P
               <tr><td>{fmtDate(st[st.length - 1].entry_date)}</td><td><b>{ST_LABEL.closing}</b></td><td></td>
                 <td className="right"><b>{formatMinor(st[st.length - 1].balance_minor, st[st.length - 1].currency)}</b></td></tr>
             </tbody></table>
-            <p className="small muted" style={{ marginTop: 6 }}>+ raises what you owe, - lowers it. A question about a line? WhatsApp us.</p>
+            <p className="small muted" style={{ marginTop: 6 }}>{t("c.statement_help")}</p>
           </div>
         )}
         <footer className="shop-foot">
           {brand.name} {b.name}{b.address ? ` · ${b.address}` : ""}{b.phone ? ` · ${b.phone}` : ""}
-          {b.whatsapp && <> · <a target="_blank" rel="noreferrer" href={waLink(b.whatsapp, `Hello ${H} ${b.name}, this is ${me.name}.`)}>WhatsApp us</a></>}
+          {b.whatsapp && <> · <a target="_blank" rel="noreferrer" href={waLink(b.whatsapp, t("c.wa_hello", { branch: b.name, name: me.name }))}>{t("c.wa_us")}</a></>}
         </footer>
       </main>
     </div>

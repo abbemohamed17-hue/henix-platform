@@ -13,6 +13,10 @@ import { methodLabel, needsReference } from "@/lib/payments";
 type P = { id: string; name: string; kg: number; price_minor: number; currency: string; available: number; stockWord: string; low: boolean };
 type L = Record<string, string>;
 
+/** Fill {name} placeholders in a label pattern that the server translated. */
+const fill = (s: string | undefined, vars: Record<string, string>) =>
+  Object.entries(vars).reduce((a, [k, v]) => a.replaceAll(`{${k}}`, v), s ?? "");
+
 const fmt = (minor: number, cur: string) =>
   `${cur === "USD" ? "$" : cur + " "}${Math.floor(minor / 100).toLocaleString("en-US")}.${String(minor % 100).padStart(2, "0")}`;
 
@@ -66,8 +70,8 @@ export function Basket({ products, customers, labels, action, terms = {}, isOwne
         {lines.map((p) => (
           <div key={p.id} className="row between" style={{ marginBottom: 8 }}>
             <div style={{ flex: 1 }}>{p.name}
-              <div className="small muted">{fmt(unit(p) * bags[p.id], cur)}{unit(p) < listPrice(p) && <> · discount {fmt((listPrice(p) - unit(p)) * bags[p.id], cur)}</>}</div>
-              <label className="small" style={{ marginTop: 4 }}>Price per bag ({term?.listName ?? "list"} {fmt(listPrice(p), cur)})
+              <div className="small muted">{fmt(unit(p) * bags[p.id], cur)}{unit(p) < listPrice(p) && <> · {fill(labels.discount, { amount: fmt((listPrice(p) - unit(p)) * bags[p.id], cur) })}</>}</div>
+              <label className="small" style={{ marginTop: 4 }}>{fill(labels.price_per_bag, { list: term?.listName ?? labels.list ?? "list", price: fmt(listPrice(p), cur) })}
                 <input inputMode="decimal" style={{ maxWidth: 140, minHeight: 36 }} value={price[p.id] ?? (listPrice(p) / 100).toFixed(2)}
                   onChange={(e) => setPrice((x) => ({ ...x, [p.id]: e.target.value }))} /></label>
             </div>
@@ -90,29 +94,29 @@ export function Basket({ products, customers, labels, action, terms = {}, isOwne
               {customer && <option value="credit">{labels.credit}</option>}
             </select></div>
           {customer && method !== "credit" && (
-            <div className="field"><label>Paid now ({cur}) · empty = all</label>
+            <div className="field"><label>{fill(labels.paid_now, { cur })}</label>
               <input name="paid" inputMode="decimal" value={paid} onChange={(e) => setPaid(e.target.value)} placeholder={(total / 100).toFixed(2)} />
               {(() => { const p = toMinor(paid); return paid.trim() && p !== null && p < total
-                ? <span className="small badge warn">Left to pay: {fmt(total - p, cur)} (goes on the customer's balance)</span> : null; })()}
+                ? <span className="small badge warn">{fill(labels.left_to_pay, { amount: fmt(total - p, cur) })}</span> : null; })()}
             </div>
           )}
           {customer && (method === "credit" || (() => { const p = toMinor(paid); return paid.trim() !== "" && p !== null && p < total; })()) && (
-            <div className="field"><label>Pay the rest within</label>
+            <div className="field"><label>{labels.pay_within}</label>
               <select name="terms_days" defaultValue="7">
-                <option value="0">On the spot</option>
-                <option value="7">7 days</option>
-                <option value="14">14 days</option>
-                <option value="30">30 days</option>
+                <option value="0">{labels.on_spot}</option>
+                <option value="7">{labels.d7}</option>
+                <option value="14">{labels.d14}</option>
+                <option value="30">{labels.d30}</option>
               </select></div>
           )}
           {method !== "cash" && method !== "credit" && (
             <div className="field"><label>{labels.reference}</label>
               <input name="reference" maxLength={60} autoCapitalize="characters" required={needsReference(method)}
-                placeholder={needsReference(method) ? "Code from the SMS" : ""} /></div>
+                placeholder={needsReference(method) ? labels.sms_code : ""} /></div>
           )}
         </div>
         {term && <CreditNotice n={term.credit} extra={onCredit} currency={cur} isOwner={isOwner} labels={creditLabels} />}
-        <SubmitButton className="btn accent block" disabled={lines.length === 0} pendingText="Selling…">{labels.post} · {fmt(total, cur)}</SubmitButton>
+        <SubmitButton className="btn accent block" disabled={lines.length === 0} pendingText={labels.selling}>{labels.post} · {fmt(total, cur)}</SubmitButton>
       </div>
     </form>
   );

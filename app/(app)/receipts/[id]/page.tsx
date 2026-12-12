@@ -32,8 +32,8 @@ export default async function ReceiptPage({ params, searchParams }: { params: Pr
   return (
     <Shell ctx={c} title={`${t("receipt.title")} ${r.number}`} back="/receipts">
       <Flash sp={await searchParams} />
-      {correctedBy && <div className="notice info">Corrected by <Link href={`/receipts/${correctedBy.id}`}>{correctedBy.number ?? "a new draft"}</Link>.</div>}
-      {corrects && <div className="notice info">This entry corrects <Link href={`/receipts/${corrects.id}`}>{corrects.number}</Link>.</div>}
+      {correctedBy && <div className="notice info">{t("receipt.corrected_by")} <Link href={`/receipts/${correctedBy.id}`}>{correctedBy.number ?? t("receipt.new_draft")}</Link>.</div>}
+      {corrects && <div className="notice info">{t("receipt.corrects")} <Link href={`/receipts/${corrects.id}`}>{corrects.number}</Link>.</div>}
       <div className="card">
         <div className="row between">
           <div className="small">
@@ -41,12 +41,12 @@ export default async function ReceiptPage({ params, searchParams }: { params: Pr
             {t("receipt.driver")}: <b>{r.driver_name ?? "-"}</b> · {t("receipt.waybill")}: <b>{r.waybill_ref ?? "-"}</b>
           </div>
           <div className="row">
-            <span className={`badge ${r.status === "posted" ? "ok" : "warn"}`}>{r.status === "posted" ? t("receipt.posted") : r.status === "cancelled" ? "Undone" : t("receipt.draft")}</span>
+            <span className={`badge ${r.status === "posted" ? "ok" : "warn"}`}>{r.status === "posted" ? t("receipt.posted") : r.status === "cancelled" ? t("receipt.undone") : t("receipt.draft")}</span>
             <a className="btn small secondary" href={`/receipts/${r.id}/pdf`} target="_blank">{t("receipt.note_pdf")}</a>
-            <a className="btn small secondary" href={`/receipts/${r.id}/sheet`}>Download as Excel</a>
+            <a className="btn small secondary" href={`/receipts/${r.id}/sheet`}>{t("receipt.excel")}</a>
           </div>
         </div>
-        {r.status === "cancelled" && <div className="notice warn" style={{ marginTop: 10 }}>Undone {fmtDate(r.cancelled_at)}: {r.cancel_reason}. These bags are no longer in stock.</div>}
+        {r.status === "cancelled" && <div className="notice warn" style={{ marginTop: 10 }}>{t("receipt.undone_note", { date: fmtDate(r.cancelled_at), reason: r.cancel_reason ?? "" })}</div>}
       </div>
       <form action={saveLines} className="card table-wrap">
         <input type="hidden" name="receipt_id" value={r.id} />
@@ -70,7 +70,7 @@ export default async function ReceiptPage({ params, searchParams }: { params: Pr
         </table>
         {draft && (lines?.length ?? 0) > 0 && (
           <div className="row" style={{ marginTop: 12 }}>
-            <StaffNoField label="Staff number of who counted (needed to post)" />
+            <StaffNoField label={t("receipt.counted_by")} />
             <SubmitButton className="btn secondary" name="then" value="save">{t("common.save")}</SubmitButton>
             <SubmitButton className="btn accent" name="then" value="post">{t("receipt.post")}</SubmitButton>
           </div>
@@ -102,23 +102,23 @@ export default async function ReceiptPage({ params, searchParams }: { params: Pr
       )}
       {r.status === "posted" && me.role !== "accountant" && (
         <div className="card">
-          <h3>Undo this stock entry</h3>
-          <p className="small muted">Typed by mistake (wrong product, wrong number, entered twice)? Undo takes these bags out of stock again with new rows in the stock book. It works only while none of these bags are sold. Then enter the right numbers as a new entry.</p>
+          <h3>{t("receipt.undo_title")}</h3>
+          <p className="small muted">{t("receipt.undo_help")}</p>
           <form action={correctReceipt}>
             <input type="hidden" name="receipt_id" value={r.id} />
-            <div className="field"><label>What was wrong?</label><input name="reason" required placeholder="Wrong number of bags, wrong product…" /></div>
+            <div className="field"><label>{t("orders.what_wrong")}</label><input name="reason" required placeholder={t("receipt.undo_reason_eg")} /></div>
             <div className="row">
-              <SubmitButton className="btn accent">Undo and correct</SubmitButton>
-              <SubmitButton className="btn secondary" formAction={cancelReceipt}>Only undo (entered twice)</SubmitButton>
+              <SubmitButton className="btn accent">{t("receipt.undo_correct")}</SubmitButton>
+              <SubmitButton className="btn secondary" formAction={cancelReceipt}>{t("receipt.undo_only")}</SubmitButton>
             </div>
-            <p className="small muted">"Undo and correct" opens a new draft with the same lines, so you only fix the wrong number and post again.</p>
+            <p className="small muted">{t("receipt.undo_correct_help")}</p>
           </form>
         </div>
       )}
       {draft && (
         <form action={deleteDraft} style={{ marginTop: 12 }}>
           <input type="hidden" name="receipt_id" value={r.id} />
-          <SubmitButton className="btn small secondary">Throw away this draft</SubmitButton>
+          <SubmitButton className="btn small secondary">{t("receipt.throw_away")}</SubmitButton>
         </form>
       )}
     </Shell>

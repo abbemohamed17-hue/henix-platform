@@ -8,7 +8,7 @@ import { BranchSwitch } from "./BranchSwitch";
 import { InstallLink } from "./InstallApp";
 import { branchRole, branchShort, branchTitle } from "@/lib/branding";
 import type { Me } from "@/lib/session";
-import { SOMALI_ENABLED, type Locale, type T } from "@/lib/i18n";
+import { LOCALES, LOCALE_NAMES, LOCALE_SHORT, type Locale, type T } from "@/lib/i18n";
 import { formatMinor } from "@/lib/money";
 import { supabaseServer } from "@/lib/supabase/server";
 import { brandStyle, HENIX_BRAND, type Brand } from "@/lib/company";
@@ -34,27 +34,27 @@ export function BrandColors({ brand }: { brand: Brand }) {
   return <style>{`:root{${Object.entries(style).map(([k, v]) => `${k}:${v}`).join(";")}}`}</style>;
 }
 
-export function LangSwitch({ locale, t }: { locale: "so" | "en"; t: T }) {
-  if (!SOMALI_ENABLED) return null;
-  const other = locale === "so" ? "en" : "so";
+/** Small language switch for public pages (customers, drivers, login). Logged-in staff pick
+ *  their language under My account; this switch also saves it there when someone is logged in. */
+export function LangSwitch({ locale, t }: { locale: Locale; t: T }) {
   return (
-    <form action={setLocale}>
-      <input type="hidden" name="locale" value={other} />
-      <button className="lang" type="submit">{other === "en" ? t("lang.en") : t("lang.so")}</button>
+    <form action={setLocale} className="lang-switch no-print" aria-label={t("lang.choose")}>
+      {LOCALES.map((l) => (
+        <button key={l} className={`lang${l === locale ? " on" : ""}`} type="submit" name="locale" value={l}
+          aria-pressed={l === locale} title={LOCALE_NAMES[l]}>{LOCALE_SHORT[l]}</button>
+      ))}
     </form>
   );
 }
 
-const GROUP_TITLES: [string, string][] = [
-  ["Sell", "Sales"], ["Stock", "Stock"], ["Mill", "Mill"], ["Ops", "Daily operations"], ["Money", "Money"], ["People", "People"], ["Admin", "Settings"],
-];
+const GROUP_KEYS = ["Sell", "Stock", "Mill", "Ops", "Money", "People", "Admin"] as const;
 const TAB_ORDER = ["/counter", "/mill/intake", "/orders", "/money?tab=invoices", "/mill/production", "/stock", "/jobs", "/receipts", "/log", "/me"];
 
 /** App frame: left sidebar (drawer + bottom tabs on a phone), slim top bar, then the page. */
 export async function Shell({ ctx, title, children, back, hideTitle }: {
   ctx: { me: Me; t: T; locale: Locale }; title: string; children: ReactNode; back?: string; hideTitle?: boolean;
 }) {
-  const { me, t, locale } = ctx;
+  const { me, t } = ctx;
   const alerts = me.role === "owner" || me.role === "sales_clerk"
     ? (await (await supabaseServer()).from("inbox_items").select("id", { count: "exact", head: true }).eq("branch_id", me.branch.id).eq("status", "new")).count ?? 0
     : 0;
@@ -65,12 +65,12 @@ export async function Shell({ ctx, title, children, back, hideTitle }: {
   const brand = <Link href="/" className="side-logo"><span className="side-mark"><Logo brand={me.company} /></span><span><b>{me.company.short_name}</b><small className="side-branch-name">{branchShort(me.branch)}</small><small>{branchRole(me.branch)}</small></span></Link>;
   const switchList = me.branches.map((b) => ({ id: b.id, title: branchTitle(b, me.company.short_name), short: branchShort(b), kind: b.kind }));
   const newItems = [
-    ["/counter", "🧾", "New sale"], ["/orders/new", "📦", "New order"], ["/quotes?new=1", "📝", "New quote"], ["/service", "🚨", "Report a problem"],
-    ["/log#write", "📓", "Write in the logbook"], ["/mill/intake", "⚖️", "Record a delivery"], ["/waste", "🗑️", "Register waste"],
+    ["/counter", "🧾", t("new.sale")], ["/orders/new", "📦", t("new.order")], ["/quotes?new=1", "📝", t("new.quote")], ["/service", "🚨", t("new.problem")],
+    ["/log#write", "📓", t("new.log")], ["/mill/intake", "⚖️", t("new.intake")], ["/waste", "🗑️", t("new.waste")],
   ].filter(([h]) => h.startsWith("/orders/new") ? items.some((m) => m.href === "/orders") : items.some((m) => m.href === h.split(/[#?]/)[0]));
   const footer = (
     <>
-      <Link href="/account" className="me-chip" title="My account"><span className="avatar">{me.full_name.slice(0, 1).toUpperCase()}</span>
+      <Link href="/account" className="me-chip" title={t("account.title")}><span className="avatar">{me.full_name.slice(0, 1).toUpperCase()}</span>
         <span><b>{me.full_name}</b><small>{t(`role.${me.role}` as never)}</small></span></Link>
       {me.branches.length > 1 && <BranchSwitch branches={switchList} current={me.branch.id} className="side-switch" />}
       <InstallLink className="btn small secondary block install-link" />
@@ -79,24 +79,24 @@ export async function Shell({ ctx, title, children, back, hideTitle }: {
   );
   return (
     <div className={`app kind-${me.branch.kind}`} style={brandStyle(me.company) as CSSProperties | undefined}>
-      <Suspense fallback={null}><SideNav items={items} groups={GROUP_TITLES} tabs={tabs} brand={brand} footer={footer} /></Suspense>
+      <Suspense fallback={null}><SideNav items={items} groups={GROUP_KEYS.map((g) => [g, t(`group.${g}`)] as [string, string])} tabs={tabs} brand={brand} footer={footer}
+        labels={{ home: t("common.home"), open: t("shell.open_menu"), close: t("shell.close_menu") }} /></Suspense>
       <div className="app-main">
         <header className="topbar no-print">
           <span className="topbar-logo"><Link href="/" className="topbar-brand" aria-label={branchTitle(me.branch, me.company.short_name)}><Logo brand={me.company} /><b>{branchShort(me.branch)}</b></Link></span>
           {newItems.length > 0 && (
             <details className="new-menu">
-              <summary className="btn small">＋<span className="new-label"> New</span></summary>
+              <summary className="btn small">＋<span className="new-label"> {t("new.button")}</span></summary>
               <div className="new-pop">{newItems.map(([h, i, l]) => <Link key={h} href={h}><span aria-hidden>{i}</span>{l}</Link>)}</div>
             </details>
           )}
           <form action="/search" className="top-search" role="search">
-            <input name="q" placeholder="Search orders, customers, products…" aria-label="Search" />
+            <input name="q" placeholder={t("shell.search_hint")} aria-label={t("common.search")} />
           </form>
-          <Link href="/search" className="icon-btn search-mobile" aria-label="Search"><Icon name="search" size={18} /></Link>
-          <Link href={me.role === "owner" || me.role === "sales_clerk" ? "/inbox" : "/#attention"} className="icon-btn bell" aria-label={`Inbox${alerts ? `: ${alerts} new` : ""}`}><Icon name="bell" size={18} />{alerts > 0 && <span className="bell-count">{alerts > 99 ? "99+" : alerts}</span>}</Link>
+          <Link href="/search" className="icon-btn search-mobile" aria-label={t("common.search")}><Icon name="search" size={18} /></Link>
+          <Link href={me.role === "owner" || me.role === "sales_clerk" ? "/inbox" : "/#attention"} className="icon-btn bell" aria-label={alerts ? t("shell.inbox_new", { n: alerts }) : t("menu.inbox")}><Icon name="bell" size={18} />{alerts > 0 && <span className="bell-count">{alerts > 99 ? "99+" : alerts}</span>}</Link>
           {me.branches.length > 1 ? <BranchSwitch branches={switchList} current={me.branch.id} className="branch-switch" /> : <span className="branch-pill">{branchTitle(me.branch, me.company.short_name)}</span>}
-          <LangSwitch locale={locale} t={t} />
-          <Link href="/account" className="top-user" title="My account"><span className="avatar">{me.full_name.slice(0, 1).toUpperCase()}</span>
+          <Link href="/account" className="top-user" title={t("account.title")}><span className="avatar">{me.full_name.slice(0, 1).toUpperCase()}</span>
             <span className="top-user-text"><b>{me.full_name}</b><small>{t(`role.${me.role}` as never)}</small></span></Link>
           <form action={logout} className="top-logout"><button className="btn small secondary" type="submit">{t("common.logout")}</button></form>
         </header>
