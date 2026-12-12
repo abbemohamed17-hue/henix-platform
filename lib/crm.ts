@@ -110,7 +110,15 @@ export const KIND_LABEL: Record<string, string> = { call: "📞 Call", whatsapp:
 
 /** One ready message for today, with why it is on the list. */
 export type QueueItem = { r: CrmRow; key: MessageKey; why: string };
-type OpenQuote = { customer_id: string; number: string; valid_until: string };
+type OpenQuote = { customer_id: string; number: string; valid_until: string; issued_on?: string; opened?: boolean };
+
+/** Days after a quote is made (and sent) before staff follow it up, when it has not become an order. */
+export const QUOTE_FOLLOW_UP_DAYS = 3;
+
+/** An open quote made 3 or more days ago, still valid and not turned into an order: time to follow up. */
+export function quoteFollowUpDue(q: { status: string; issued_on: string; valid_until: string }, today: string) {
+  return q.status === "open" && q.valid_until >= today && daysBetween(q.issued_on.slice(0, 10), today) >= QUOTE_FOLLOW_UP_DAYS;
+}
 
 const daysAgo = (iso: string | null, today: string) => (iso ? daysBetween(iso.slice(0, 10), today) : 99999);
 
@@ -133,6 +141,8 @@ export function todaysMessages(rows: CrmRow[], quotes: OpenQuote[], today: strin
     else if (fresh) continue;
     else if (Number(r.overdue_minor) > 0) item = { r, key: "payment", why: `Owes ${formatMinor(r.overdue_minor, r.currency)} past due` };
     else if (q && daysBetween(today, q.valid_until) <= 2) item = { r, key: "quote", why: `Quote ${q.number} ends ${q.valid_until}` };
+    else if (q && q.issued_on && quoteFollowUpDue({ status: "open", issued_on: q.issued_on, valid_until: q.valid_until }, today))
+      item = { r, key: "quote", why: `Quote ${q.number} sent ${daysBetween(q.issued_on.slice(0, 10), today)} days ago, ${q.opened ? "opened" : "not opened"}, no order yet` };
     else if (r.orders_count > 0 && r.open_orders === 0 && r.next_order_due_on && r.next_order_due_on <= today
       && !(r.next_follow_up_on && r.next_follow_up_on > today)) item = { r, key: "reorder", why: `Due to reorder (every ~${r.usual_gap_days} days)` };
     else if (r.orders_count === 1 && daysAgo(r.first_order_at, today) <= 2) item = { r, key: "thanks", why: "First order: say thank you" };

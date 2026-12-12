@@ -54,6 +54,7 @@ products: DELETE,INSERT,SELECT,UPDATE
 profile_permissions: DELETE,INSERT,SELECT,UPDATE
 profiles: DELETE,INSERT,SELECT,UPDATE
 quote_lines: SELECT
+quote_views: SELECT
 quotes: SELECT
 raw_by_delivery: DELETE,INSERT,SELECT,UPDATE
 raw_stock: DELETE,INSERT,SELECT,UPDATE

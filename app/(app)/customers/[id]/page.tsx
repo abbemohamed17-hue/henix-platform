@@ -15,10 +15,11 @@ import { callReasons, KIND_LABEL, messagesFor, OUTCOME_LABEL, SOURCES, STAGES, t
 import { CrmMessage } from "@/components/CrmMessage";
 import { finishFollowUp, setStage, updateCrmDetails } from "../../crm/actions";
 import { todayLocal } from "@/lib/format";
-import { closePageRequest, confirmWhatsapp, makeCustomerPage } from "../page-actions";
+
 import { CreditBar } from "@/components/CreditNotice";
 import { loadTerms } from "@/lib/credit-server";
 import { setCustomerList } from "../../price-lists/actions";
+import { closePageRequest, confirmWhatsapp, makeCustomerPage, setReseller } from "../page-actions";
 
 export default async function CustomerPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SP }) {
   const c = await ctx({ roles: ["owner", "sales_clerk"], perm: "customer_balances" });
@@ -200,6 +201,12 @@ export default async function CustomerPage({ params, searchParams }: { params: P
           <form action={confirmWhatsapp} style={{ marginTop: 8 }}><input type="hidden" name="customer_id" value={cust.id} />
             <input type="hidden" name="ok" value={cust.whatsapp_confirmed_at ? "0" : "1"} />
             <button className="btn small secondary" type="submit">{cust.whatsapp_confirmed_at ? "Remove WhatsApp confirmation" : "I got a WhatsApp message from this number"}</button></form>
+          <form action={setReseller} style={{ marginTop: 12 }}><input type="hidden" name="customer_id" value={cust.id} />
+            <input type="hidden" name="on" value={cust.is_reseller ? "0" : "1"} />
+            <p className="small">{cust.is_reseller
+              ? <><span className="badge ok">Reseller</span> Their page also shows what they owe, the credit limit and what is left, open invoices and payments.</>
+              : "Reseller (agrovet)? Their page can also show what they owe, the credit limit, open invoices and payments."}</p>
+            <button className="btn small secondary" type="submit">{cust.is_reseller ? "Not a reseller" : "Mark as reseller"}</button></form>
         </div>
       )}
       {write && !cust.is_walk_in && (

@@ -20,7 +20,7 @@ const TABS = [
 ] as const;
 type Tab = (typeof TABS)[number][0];
 const QUIET_DAYS = [7, 14, 30, 60];
-type Quote = { customer_id: string; number: string; valid_until: string; status: string; issued_on: string };
+type Quote = { customer_id: string; number: string; valid_until: string; status: string; issued_on: string; quote_views?: { open_count: number } | { open_count: number }[] | null };
 type Result = { staff_id: string | null; staff_name: string | null; sales_minor: number; orders: number; new_customers: number; target_minor: number | null };
 
 /** CRM: customers, leads, sales results and the messages the system prepared for today. */
@@ -36,7 +36,7 @@ export default async function CrmPage({ searchParams }: { searchParams: SP }) {
   const month = /^\d{4}-\d{2}$/.test(one(sp.month)) ? one(sp.month) : today.slice(0, 7);
   const b = me.branch.id;
   const sb = await supabaseServer();
-  const quoteQuery = sb.from("quotes").select("customer_id, number, valid_until, status, issued_on").eq("branch_id", b);
+  const quoteQuery = sb.from("quotes").select("customer_id, number, valid_until, status, issued_on, quote_views(open_count)").eq("branch_id", b);
   const [{ data }, { data: quotes }, res, staffRes] = await Promise.all([
     sb.from("customer_crm").select("*").eq("branch_id", b).order("name").limit(3000),
     tab === "sales"
@@ -48,12 +48,12 @@ export default async function CrmPage({ searchParams }: { searchParams: SP }) {
       : Promise.resolve({ data: null }),
   ]);
   const rows = (data ?? []) as CrmRow[];
-  const qs = (quotes ?? []) as Quote[];
+  const qs = (quotes ?? []) as unknown as Quote[];
   const branch = me.branch.name;
   const cur = me.branch.currency;
   const custs = rows.filter((r) => r.stage === "customer");
 
-  const queue = todaysMessages(rows, tab === "sales" ? [] : qs, today);
+  const queue = todaysMessages(rows, tab === "sales" ? [] : qs.map((x) => ({ ...x, opened: [x.quote_views ?? []].flat().some((v) => Number(v.open_count) > 0) })), today);
   const calls = callList(custs, today);
   const owe = rows.filter((r) => Number(r.open_minor) > 0)
     .sort((x, y) => Number(y.overdue_minor) - Number(x.overdue_minor) || Number(y.open_minor) - Number(x.open_minor));

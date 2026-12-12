@@ -10,6 +10,7 @@ import { clientIp } from "@/lib/ip";
 import { formatMinor } from "@/lib/money";
 import { waLink } from "@/lib/phone";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { againLines, type LastOrder } from "@/lib/reorder";
 import { customerOrder } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -23,6 +24,12 @@ type View = {
   products: Prod[];
   orders: { number: string; status: string; ordered_at: string; currency: string; total_minor: number; link: string | null }[];
 };
+type Account = {
+  currency: string; balance_minor: number; credit_limit_minor: number | null; available_minor: number | null;
+  invoices: { number: string; issued_on: string; due_on: string; total_minor: number; open_minor: number; overdue: boolean }[];
+  payments: { number: string; paid_on: string; amount_minor: number; method: string; invoice: string | null }[];
+};
+const METHOD: Record<string, string> = { cash: "Cash", mobile_money: "Mobile money", bank: "Bank" };
 const STATUS: Record<string, string> = { new: "Received", confirmed: "Confirmed", loaded: "On the way", delivered: "Delivered", paid: "Paid", cancelled: "Cancelled" };
 
 export default async function CustomerHome({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: SP }) {
@@ -32,6 +39,12 @@ export default async function CustomerHome({ params, searchParams }: { params: P
   const { data: allowed } = await admin.rpc("rate_limit_hit", { p_key: `cust-view:${await clientIp()}`, p_max: 120, p_window_seconds: 600 });
   const { data } = allowed ? await admin.rpc("public_customer_page", { p_token: token }) : { data: null };
   const v = data as View | null;
+  // the last order (to order again) and, for resellers, their account; both only for this token
+  const [{ data: lastData }, { data: accData }] = v
+    ? await Promise.all([admin.rpc("public_customer_last_order", { p_token: token }), admin.rpc("public_customer_account", { p_token: token })])
+    : [{ data: null }, { data: null }];
+  const again = v ? againLines(lastData as LastOrder | null, v.products) : null;
+  const acc = accData as Account | null;
   const header = (name?: string) => (
     <header className="shop-top"><div className="shop-top-row"><Logo />{name && <span className="shop-loc">📍 {name}</span>}</div></header>
   );
@@ -59,6 +72,67 @@ export default async function CustomerHome({ params, searchParams }: { params: P
           </div>
         )}
         {me.whatsapp_confirmed && <div className="notice ok">✓ WhatsApp connected</div>}
+
+        {again && again.lines.length > 0 && (
+          <form action={customerOrder} className="card" id="again">
+            <RequestKey />
+            <input type="hidden" name="token" value={token} />
+            <input type="hidden" name="again" value="1" />
+            <h2>Order again</h2>
+            <p className="small muted">Same as your last order {(lastData as LastOrder).number} ({fmtDate((lastData as LastOrder).ordered_at)}), at today&apos;s prices. Change the bags if you want.</p>
+            {again.lines.map(({ product: p, bags }) => (
+              <div className="row between" key={p.id} style={{ padding: "8px 0", borderBottom: "1px solid var(--line, #e5e7eb)" }}>
+                <div style={{ flex: 1 }}>
+                  <b>{p.name}</b>
+                  <div className="small muted">{formatMinor(p.price_minor, p.currency)} / bag{p.stock === "low" && " · few left"}</div>
+                </div>
+                <input type="hidden" name="product_id" value={p.id} />
+                <QtyInput name={`bags_${p.id}`} defaultValue={bags} label={`Bags of ${p.name}`} />
+              </div>
+            ))}
+            {again.gone.length > 0 && <p className="small muted">Not available now: {again.gone.join(", ")}.</p>}
+            <input type="hidden" name="how" value="delivery" />
+            <SubmitButton className="btn accent block" pendingText="Sending…">Send this order again</SubmitButton>
+            <p className="small muted" style={{ marginTop: 8 }}>Henix confirms the order on WhatsApp before it is sent out.</p>
+          </form>
+        )}
+
+        {acc && (
+          <div className="card" id="account">
+            <h2>My account</h2>
+            <div className="tiles">
+              <div className="tile"><small>I owe Henix</small><span className="big">{formatMinor(acc.balance_minor, acc.currency)}</span></div>
+              <div className="tile"><small>Credit limit</small><span className="big">{acc.credit_limit_minor == null ? "Not set" : formatMinor(acc.credit_limit_minor, acc.currency)}</span></div>
+              {acc.available_minor != null && <div className="tile"><small>Credit left</small><span className="big">{formatMinor(acc.available_minor, acc.currency)}</span></div>}
+            </div>
+            <h3 style={{ marginTop: 12 }}>Open invoices</h3>
+            {acc.invoices.length === 0 ? <p className="small muted">No open invoices.</p> : (
+              <table className="small"><thead><tr><th>Invoice</th><th>Due</th><th className="right">Open</th></tr></thead><tbody>
+                {acc.invoices.map((i) => (
+                  <tr key={i.number}>
+                    <td>{i.number}<div className="muted">{fmtDate(i.issued_on)}</div></td>
+                    <td>{fmtDate(i.due_on)}{i.overdue && <> <span className="badge bad">Past due</span></>}</td>
+                    <td className="right">{formatMinor(i.open_minor, acc.currency)}<div className="muted">of {formatMinor(i.total_minor, acc.currency)}</div></td>
+                  </tr>
+                ))}
+              </tbody></table>
+            )}
+            <h3 style={{ marginTop: 12 }}>Payments made</h3>
+            {acc.payments.length === 0 ? <p className="small muted">No payments yet.</p> : (
+              <table className="small"><tbody>
+                {acc.payments.map((p) => (
+                  <tr key={p.number}>
+                    <td>{p.number}{p.invoice && <div className="muted">for {p.invoice}</div>}</td>
+                    <td>{fmtDate(p.paid_on)}</td>
+                    <td>{METHOD[p.method] ?? p.method}</td>
+                    <td className="right">{formatMinor(p.amount_minor, acc.currency)}</td>
+                  </tr>
+                ))}
+              </tbody></table>
+            )}
+            <p className="small muted" style={{ marginTop: 8 }}>Something wrong? Message Henix on WhatsApp.</p>
+          </div>
+        )}
 
         <form action={customerOrder} className="card" id="order">
           <RequestKey />
