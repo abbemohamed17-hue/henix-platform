@@ -4,6 +4,7 @@ import { clientIp } from "@/lib/ip";
 import { requestId } from "@/lib/request";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { publicError } from "@/lib/public-errors";
+import { publicBrand } from "@/lib/company-server";
 
 // Order from the customer's own page. The database ties it to that customer and checks prices.
 export async function customerOrder(f: FormData) {
@@ -28,7 +29,8 @@ export async function customerOrder(f: FormData) {
     p_request: requestId(f),
   });
   if (error || !link) back(publicError(error?.message));
-  redirect(`/o/${link}?ok=${encodeURIComponent("Thank you! Your order is sent. Henix will confirm it on WhatsApp.")}`);
+  const H = (await publicBrand("customer", token)).short_name;
+  redirect(`/o/${link}?ok=${encodeURIComponent(`Thank you! Your order is sent. ${H} will confirm it on WhatsApp.`)}`);
 }
 
 // A complaint about a delivery the customer received. The database checks the lot is theirs and
@@ -45,5 +47,5 @@ export async function customerComplaint(f: FormData) {
     p_token: token, p_lot: String(f.get("lot_id") ?? "") || null, p_kind: String(f.get("kind") ?? ""), p_note: note,
   });
   if (error) back("err", publicError(error.message));
-  back("ok", "Thank you. Henix has your complaint and will contact you.");
+  back("ok", `Thank you. ${(await publicBrand("customer", token)).short_name} has your complaint and will contact you.`);
 }

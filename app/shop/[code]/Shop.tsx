@@ -12,7 +12,8 @@ const group = (name: string) => /dairy/i.test(name) ? "Dairy" : /kienyeji/i.test
 
 export type ShopTexts = { title?: string | null; text?: string | null; promises?: string | null };
 
-export function Shop({ code, branch, products, refCode, whatsapp, texts = {}, add = "" }: {
+export function Shop({ code, branch, products, refCode, whatsapp, texts = {}, add = "", company = "Henix" }: {
+  company?: string;
   code: string; branch: string; products: ShopProduct[]; refCode: string; whatsapp: string | null; texts?: ShopTexts;
   /** a product picked on the landing page: put one bag in the basket on arrival */
   add?: string;
@@ -57,7 +58,7 @@ export function Shop({ code, branch, products, refCode, whatsapp, texts = {}, ad
     <>
       <section className="shop-hero">
         <h1>{texts.title?.trim() || `Quality animal feed, delivered in ${branch}`}</h1>
-        <p>{texts.text?.trim() || "Poultry, layers, kienyeji and camel feed from the Henix mill in Kenya. Choose your bags, send the order, and we call you to confirm."}</p>
+        <p>{texts.text?.trim() || `Poultry, layers, kienyeji and camel feed from ${company === "Henix" ? "the Henix mill in Kenya" : `the ${company} mill`}. Choose your bags, send the order, and we call you to confirm.`}</p>
         <div className="shop-promises">{promises.map((x) => <span key={x}>✓ {x}</span>)}</div>
       </section>
 
@@ -85,7 +86,7 @@ export function Shop({ code, branch, products, refCode, whatsapp, texts = {}, ad
       </div>
 
       {whatsapp && (
-        <p className="shop-help">Questions? <a target="_blank" rel="noreferrer" href={`https://wa.me/${whatsapp.replace(/\D/g, "")}?text=${encodeURIComponent("Hello Henix, I have a question about feed.")}`}>Message us on WhatsApp</a></p>
+        <p className="shop-help">Questions? <a target="_blank" rel="noreferrer" href={`https://wa.me/${whatsapp.replace(/\D/g, "")}?text=${encodeURIComponent(`Hello ${company}, I have a question about feed.`)}`}>Message us on WhatsApp</a></p>
       )}
 
       {count > 0 && !open && (
@@ -123,10 +124,10 @@ export function Shop({ code, branch, products, refCode, whatsapp, texts = {}, ad
               {how === "delivery" && <div className="field"><label>Delivery address or area</label><input name="address" placeholder="District, street, landmark" /></div>}
               <div className="field"><label>Who receives the order? (if not you)</label><input name="receiver" placeholder="Name" /></div>
               <div className="field"><input name="receiver_phone" inputMode="tel" placeholder="Receiver's phone" /></div>
-              <div className="field"><label>Message to Henix (optional)</label><textarea name="note" rows={2} maxLength={500} placeholder="For example: deliver after 2 pm" /></div>
+              <div className="field"><label>Message to {company} (optional)</label><textarea name="note" rows={2} maxLength={500} placeholder="For example: deliver after 2 pm" /></div>
               {state.error && <div className="notice warn">{state.error}</div>}
               <button className="btn accent block" type="submit" disabled={pending}>{pending ? "Sending…" : `Send order · ${money(total, cur)}`}</button>
-              <p className="small muted" style={{ textAlign: "center" }}>You pay when Henix confirms the order. Prices per bag.</p>
+              <p className="small muted" style={{ textAlign: "center" }}>You pay when {company} confirms the order. Prices per bag.</p>
             </form>
           </div>
         </div>

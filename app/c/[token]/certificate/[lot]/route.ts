@@ -3,6 +3,7 @@ import { clientIp } from "@/lib/ip";
 import { certificateSpec, type Certificate } from "@/lib/lab";
 import { pdfResponse, renderDoc } from "@/lib/pdf/doc";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { publicBrand } from "@/lib/company-server";
 
 export const dynamic = "force-dynamic";
 
@@ -16,5 +17,6 @@ export async function GET(_req: Request, { params }: { params: Promise<{ token: 
   const { data } = await admin.rpc("public_lot_certificate", { p_token: token, p_lot: lot });
   if (!data) return new Response("Not found", { status: 404 });
   const cert = data as Certificate;
-  return pdfResponse(await renderDoc(certificateSpec(cert, fmtDate)), `COA-${cert.lot_no}`);
+  const brand = await publicBrand("customer", token);
+  return pdfResponse(await renderDoc({ ...certificateSpec(cert, fmtDate, brand.name), brand }), `COA-${cert.lot_no}`);
 }

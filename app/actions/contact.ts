@@ -1,5 +1,6 @@
 "use server";
 import { clientIp } from "@/lib/ip";
+import { publicBrand } from "@/lib/company-server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 export type ContactState = { ok?: string; error?: string };
@@ -33,5 +34,6 @@ export async function sendContact(_prev: ContactState, f: FormData): Promise<Con
     const hit = KNOWN.find(([re]) => re.test(error.message));
     return { error: hit ? hit[1] : "The message could not be sent. Please try again, or message us on WhatsApp." };
   }
-  return { ok: "Thank you! Your message is sent. Henix will answer you on WhatsApp or by email." };
+  const H = (await publicBrand("shop", String(f.get("code") ?? "").slice(0, 10))).short_name;
+  return { ok: `Thank you! Your message is sent. ${H} will answer you on WhatsApp or by email.` };
 }

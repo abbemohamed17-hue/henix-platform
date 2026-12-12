@@ -3,7 +3,9 @@ import { SubmitButton } from "@/components/SubmitButton";
 import { RequestKey } from "@/components/RequestKey";
 import type { Metadata } from "next";
 import { ProductArt } from "@/components/ProductArt";
-import { Logo } from "@/components/Shell";
+import { BrandColors, Logo } from "@/components/Shell";
+import { publicBrand } from "@/lib/company-server";
+import { HENIX_BRAND } from "@/lib/company";
 import { one, type SP } from "@/lib/flash";
 import { fmtDate, todayLocal } from "@/lib/format";
 import { clientIp } from "@/lib/ip";
@@ -23,7 +25,9 @@ const daysBefore = (ymd: string, n: number) => {
 };
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "My Henix page", robots: { index: false, follow: false } };
+export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
+  return { title: `My ${(await publicBrand("customer", (await params).token)).short_name} page`, robots: { index: false, follow: false } };
+}
 
 type Prod = { id: string; name: string; bag_size_kg: number; price_minor: number; currency: string; stock: "in" | "low" | "out";
   tiers?: { min_bags: number; price_minor: number }[] };
@@ -48,6 +52,8 @@ export default async function CustomerHome({ params, searchParams }: { params: P
   const { data: allowed } = await admin.rpc("rate_limit_hit", { p_key: `cust-view:${await clientIp()}`, p_max: 120, p_window_seconds: 600 });
   const { data } = allowed ? await admin.rpc("public_customer_page", { p_token: token }) : { data: null };
   const v = data as View | null;
+  const brand = allowed ? await publicBrand("customer", token) : HENIX_BRAND;
+  const H = brand.short_name;
   // the last order (to order again) and, for resellers, their account; both only for this token
   const [{ data: lastData }, { data: accData }] = v
     ? await Promise.all([admin.rpc("public_customer_last_order", { p_token: token }), admin.rpc("public_customer_account", { p_token: token })])
@@ -62,13 +68,13 @@ export default async function CustomerHome({ params, searchParams }: { params: P
   const { data: stData } = v ? await admin.rpc("public_customer_statement", { p_token: token, p_from: sFrom, p_to: sTo }) : { data: null };
   const st = (stData ?? []) as StatementRow[];
   const header = (name?: string) => (
-    <header className="shop-top"><div className="shop-top-row"><Logo />{name && <span className="shop-loc">📍 {name}</span>}</div></header>
+    <header className="shop-top"><BrandColors brand={brand} /><div className="shop-top-row"><Logo brand={brand} />{name && <span className="shop-loc">📍 {name}</span>}</div></header>
   );
   if (!allowed) return <div className="shop">{header()}<main style={{ maxWidth: 560 }}><div className="notice warn">Too many visits from this phone. Please wait a few minutes.</div></main></div>;
-  if (!v) return <div className="shop">{header()}<main style={{ maxWidth: 560 }}><div className="notice warn">This page link is not valid any more. Ask Henix on WhatsApp for your new link.</div></main></div>;
+  if (!v) return <div className="shop">{header()}<main style={{ maxWidth: 560 }}><div className="notice warn">This page link is not valid any more. Ask {H} on WhatsApp for your new link.</div></main></div>;
 
   const { customer: me, branch: b } = v;
-  const connectText = `Hello Henix ${b.name}, this is ${me.name}. Please connect my WhatsApp to my Henix page.`;
+  const connectText = `Hello ${H} ${b.name}, this is ${me.name}. Please connect my WhatsApp to my ${H} page.`;
   return (
     <div className="shop">
       {header(b.name)}
@@ -78,7 +84,7 @@ export default async function CustomerHome({ params, searchParams }: { params: P
         {one(sp.ok) && <div className="notice ok">{one(sp.ok)}</div>}
         <section className="shop-hero">
           <h1>Hello {me.name}</h1>
-          <p>Order Henix feed here and follow your orders. We confirm every order on WhatsApp{me.phone ? ` (${me.phone})` : ""}.</p>
+          <p>Order {H} feed here and follow your orders. We confirm every order on WhatsApp{me.phone ? ` (${me.phone})` : ""}.</p>
         </section>
 
         {!me.whatsapp_confirmed && b.whatsapp && (
@@ -110,7 +116,7 @@ export default async function CustomerHome({ params, searchParams }: { params: P
             {again.gone.length > 0 && <p className="small muted">Not available now: {again.gone.join(", ")}.</p>}
             <input type="hidden" name="how" value="delivery" />
             <SubmitButton className="btn accent block" pendingText="Sending…">Send this order again</SubmitButton>
-            <p className="small muted" style={{ marginTop: 8 }}>Henix confirms the order on WhatsApp before it is sent out.</p>
+            <p className="small muted" style={{ marginTop: 8 }}>{H} confirms the order on WhatsApp before it is sent out.</p>
           </form>
         )}
 
@@ -118,7 +124,7 @@ export default async function CustomerHome({ params, searchParams }: { params: P
           <div className="card" id="account">
             <h2>My account</h2>
             <div className="tiles">
-              <div className="tile"><small>I owe Henix</small><span className="big">{formatMinor(acc.balance_minor, acc.currency)}</span></div>
+              <div className="tile"><small>I owe {H}</small><span className="big">{formatMinor(acc.balance_minor, acc.currency)}</span></div>
               <div className="tile"><small>Credit limit</small><span className="big">{acc.credit_limit_minor == null ? "Not set" : formatMinor(acc.credit_limit_minor, acc.currency)}</span></div>
               {acc.available_minor != null && <div className="tile"><small>Credit left</small><span className="big">{formatMinor(acc.available_minor, acc.currency)}</span></div>}
             </div>
@@ -147,7 +153,7 @@ export default async function CustomerHome({ params, searchParams }: { params: P
                 ))}
               </tbody></table>
             )}
-            <p className="small muted" style={{ marginTop: 8 }}>Something wrong? Message Henix on WhatsApp.</p>
+            <p className="small muted" style={{ marginTop: 8 }}>Something wrong? Message {H} on WhatsApp.</p>
           </div>
         )}
 
@@ -172,9 +178,9 @@ export default async function CustomerHome({ params, searchParams }: { params: P
           ))}
           <div className="field" style={{ marginTop: 12 }}><label>Delivery or pickup?</label>
             <select name="how" defaultValue="delivery"><option value="delivery">Deliver to me{me.location ? ` (${me.location})` : ""}</option><option value="pickup">I pick up</option></select></div>
-          <div className="field"><label>Message to Henix (optional)</label><input name="note" maxLength={300} placeholder="For example: deliver after 2 pm" /></div>
+          <div className="field"><label>Message to {H} (optional)</label><input name="note" maxLength={300} placeholder="For example: deliver after 2 pm" /></div>
           <SubmitButton className="btn accent block">Send order</SubmitButton>
-          <p className="small muted" style={{ marginTop: 8 }}>You pay when Henix confirms the order. Prices per bag.</p>
+          <p className="small muted" style={{ marginTop: 8 }}>You pay when {H} confirms the order. Prices per bag.</p>
         </form>
 
         <div className="card">
@@ -195,7 +201,7 @@ export default async function CustomerHome({ params, searchParams }: { params: P
         {myLots.length > 0 && (
           <div className="card" id="complaint">
             <h2>My deliveries</h2>
-            <p className="small muted">Every Henix bag has a lot number. Open the lab certificate of a lot you received, or tell us about a problem.</p>
+            <p className="small muted">Every {H} bag has a lot number. Open the lab certificate of a lot you received, or tell us about a problem.</p>
             <table className="small"><tbody>
               {myLots.map((l) => (
                 <tr key={l.lot_id}><td>{l.product}</td><td>Lot {l.lot_no}</td><td>{l.bags} bags · {fmtDate(l.last_at)}</td>
@@ -210,7 +216,7 @@ export default async function CustomerHome({ params, searchParams }: { params: P
               <div className="field"><label>What kind of problem?</label>
                 <select name="kind" defaultValue="quality">{COMPLAINT_KINDS.map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}</select></div>
               <div className="field"><label>What is wrong?</label><textarea name="note" required minLength={3} maxLength={1000} rows={3} /></div>
-              <SubmitButton className="btn block">Send to Henix</SubmitButton>
+              <SubmitButton className="btn block">Send to {H}</SubmitButton>
             </form>
           </div>
         )}
@@ -242,8 +248,8 @@ export default async function CustomerHome({ params, searchParams }: { params: P
           </div>
         )}
         <footer className="shop-foot">
-          Henix Feeds {b.name}{b.address ? ` · ${b.address}` : ""}{b.phone ? ` · ${b.phone}` : ""}
-          {b.whatsapp && <> · <a target="_blank" rel="noreferrer" href={waLink(b.whatsapp, `Hello Henix ${b.name}, this is ${me.name}.`)}>WhatsApp us</a></>}
+          {brand.name} {b.name}{b.address ? ` · ${b.address}` : ""}{b.phone ? ` · ${b.phone}` : ""}
+          {b.whatsapp && <> · <a target="_blank" rel="noreferrer" href={waLink(b.whatsapp, `Hello ${H} ${b.name}, this is ${me.name}.`)}>WhatsApp us</a></>}
         </footer>
       </main>
     </div>

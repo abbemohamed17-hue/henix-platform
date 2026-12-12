@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { PhotoInput } from "@/components/PhotoInput";
-import { Logo } from "@/components/Shell";
+import { BrandColors, Logo } from "@/components/Shell";
+import { publicBrand } from "@/lib/company-server";
+import { HENIX_BRAND } from "@/lib/company";
 import { SubmitButton } from "@/components/SubmitButton";
 import { one, type SP } from "@/lib/flash";
 import { fmtDate, fmtDateTime } from "@/lib/format";
@@ -10,7 +12,9 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { driverCloseStop } from "./actions";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Henix delivery trip", robots: { index: false, follow: false } };
+export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
+  return { title: `${(await publicBrand("trip", (await params).token)).short_name} delivery trip`, robots: { index: false, follow: false } };
+}
 
 type Line = { product: string; bags: number };
 type Stop = {
@@ -32,14 +36,15 @@ export default async function DriverTrip({ params, searchParams }: { params: Pro
   const { data: allowed } = await admin.rpc("rate_limit_hit", { p_key: `trip-view-ip:${await clientIp()}`, p_max: 200, p_window_seconds: 600 });
   const { data } = allowed ? await admin.rpc("public_trip", { p_token: token }) : { data: null };
   const v = data as View | null;
+  const brand = allowed ? await publicBrand("trip", token) : HENIX_BRAND;
   const page = (body: React.ReactNode) => (
     <div className="shop">
-      <header className="shop-top"><div className="shop-top-row"><Logo />{v?.branch && <span className="shop-loc">📍 {v.branch.name}</span>}</div></header>
+      <header className="shop-top"><BrandColors brand={brand} /><div className="shop-top-row"><Logo brand={brand} />{v?.branch && <span className="shop-loc">📍 {v.branch.name}</span>}</div></header>
       <main style={{ maxWidth: 640 }}>{body}</main>
     </div>
   );
   if (!allowed || v?.state === "busy") return page(<div className="notice warn">Too many visits. Please wait a few minutes and open the link again.</div>);
-  if (!v || v.state !== "ok" || !v.trip) return page(<div className="notice warn">This trip link is not valid any more. Ask the Henix office for a new link.</div>);
+  if (!v || v.state !== "ok" || !v.trip) return page(<div className="notice warn">This trip link is not valid any more. Ask the {brand.short_name} office for a new link.</div>);
 
   const { trip, stops = [], load = [] } = v;
   const open = stops.filter((s) => s.status === "pending").length;
@@ -75,7 +80,7 @@ export default async function DriverTrip({ params, searchParams }: { params: Pro
           {s.phone && (
             <div className="row" style={{ marginBottom: 8 }}>
               <a className="btn small secondary" href={`tel:${s.phone}`}>Call {s.phone}</a>
-              <a className="btn small wa" target="_blank" rel="noreferrer" href={waLink(s.phone, `Hello ${s.customer}, this is the Henix driver. I am on the way with your feed (order ${s.order}).`)}>WhatsApp</a>
+              <a className="btn small wa" target="_blank" rel="noreferrer" href={waLink(s.phone, `Hello ${s.customer}, this is the ${brand.short_name} driver. I am on the way with your feed (order ${s.order}).`)}>WhatsApp</a>
             </div>
           )}
           {s.status !== "pending" ? (
@@ -97,7 +102,7 @@ export default async function DriverTrip({ params, searchParams }: { params: Pro
         </div>
       ))}
 
-      {v.branch?.phone && <a className="btn wa block" target="_blank" rel="noreferrer" href={waLink(v.branch.phone, `Hello Henix office, this is the driver of trip ${trip.number}.`)}>Message the Henix office</a>}
+      {v.branch?.phone && <a className="btn wa block" target="_blank" rel="noreferrer" href={waLink(v.branch.phone, `Hello ${brand.short_name} office, this is the driver of trip ${trip.number}.`)}>Message the {brand.short_name} office</a>}
       <p className="small muted" style={{ marginTop: 12 }}>This link works until {fmtDateTime(trip.expires_at)}. Do not forward it.</p>
     </>,
   );

@@ -1,12 +1,16 @@
 import type { Metadata } from "next";
-import { LangSwitch, Logo } from "@/components/Shell";
+import { BrandColors, LangSwitch, Logo } from "@/components/Shell";
+import { brandT, HENIX_BRAND } from "@/lib/company";
+import { publicBrand } from "@/lib/company-server";
 import { fmtDate, pname } from "@/lib/format";
 import { clientIp } from "@/lib/ip";
 import { getLocale, getT } from "@/lib/session";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Henix · check your feed", robots: { index: false, follow: false } };
+export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
+  return { title: `${(await publicBrand("lot", (await params).token)).short_name} · check your feed`, robots: { index: false, follow: false } };
+}
 
 const HENIX_PHONE = "+254746818815";
 
@@ -17,14 +21,19 @@ type Verify =
 /** Public page behind the QR on a bag label: genuine or not, and the lot's own details only. */
 export default async function VerifyLot({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  const [t, locale] = [await getT(), await getLocale()];
+  const [t0, locale] = [await getT(), await getLocale()];
   const { data } = await supabaseAdmin().rpc("verify_lot", { p_token: token, p_ip: await clientIp() });
   const v = (data ?? { state: "unknown" }) as Verify;
+  const brand = v.state === "limited" ? HENIX_BRAND : await publicBrand("lot", token);
+  const t = brandT(t0, brand);
+  const isHenix = brand.name === HENIX_BRAND.name;
+  const phone = isHenix ? HENIX_PHONE : (brand.phone ?? brand.whatsapp);
+  const phoneText = isHenix ? "+254 746 818 815" : (phone ?? "");
   const today = new Date().toISOString().slice(0, 10);
 
   return (<>
     <header className="header">
-      <div className="header-row"><div><Logo /><div className="branch">{t("verify.title")}</div></div><LangSwitch locale={locale} t={t} /></div>
+      <BrandColors brand={brand} /><div className="header-row"><div><Logo brand={brand} /><div className="branch">{t("verify.title")}</div></div><LangSwitch locale={locale} t={t} /></div>
     </header>
     <main style={{ maxWidth: 560 }}>
       {v.state === "limited" && <div className="notice warn">{t("public.too_many")}</div>}
@@ -32,7 +41,7 @@ export default async function VerifyLot({ params }: { params: Promise<{ token: s
         <div className="card">
           <div className="notice warn" role="alert"><b>{t("verify.not_genuine")}</b></div>
           <p>{t("verify.not_genuine_note")}</p>
-          <a className="btn block" href={`tel:${HENIX_PHONE}`}>{t("verify.call")} · +254 746 818 815</a>
+          {phone && <a className="btn block" href={`tel:${phone}`}>{t("verify.call")} · {phoneText}</a>}
         </div>
       )}
       {v.state === "genuine" && (
@@ -49,7 +58,7 @@ export default async function VerifyLot({ params }: { params: Promise<{ token: s
             </tbody>
           </table>
           {v.best_before < today && <div className="notice warn" style={{ marginTop: 12 }}>{t("verify.expired")}</div>}
-          <a className="btn secondary block" style={{ marginTop: 14 }} href={`tel:${HENIX_PHONE}`}>{t("verify.call")} · +254 746 818 815</a>
+          {phone && <a className="btn secondary block" style={{ marginTop: 14 }} href={`tel:${phone}`}>{t("verify.call")} · {phoneText}</a>}
         </div>
       )}
       <p className="small muted" style={{ textAlign: "center", marginTop: 16 }}>{t("verify.company")}</p>
