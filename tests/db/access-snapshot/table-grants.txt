@@ -3,10 +3,12 @@ audit_log: SELECT
 batch_inputs: DELETE,INSERT,SELECT,UPDATE
 batches: DELETE,INSERT,SELECT,UPDATE
 branches: DELETE,INSERT,SELECT,UPDATE
+credit_passes: SELECT
 current_prices: DELETE,INSERT,SELECT,UPDATE
 current_salaries: DELETE,INSERT,SELECT,UPDATE
 customer_balances: DELETE,INSERT,SELECT,UPDATE
 customer_contacts: SELECT
+customer_credit: SELECT
 customer_crm: SELECT
 customer_pages: DELETE,INSERT,SELECT,UPDATE
 customer_payments: SELECT
@@ -43,6 +45,9 @@ order_lines: SELECT
 order_links: SELECT
 orders: SELECT
 pay_by_month: DELETE,INSERT,SELECT,UPDATE
+price_list_items: SELECT
+price_list_tiers: SELECT
+price_lists: SELECT
 product_branch_settings: DELETE,INSERT,SELECT,UPDATE
 product_prices: DELETE,INSERT,SELECT,UPDATE
 products: DELETE,INSERT,SELECT,UPDATE

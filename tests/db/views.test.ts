@@ -36,7 +36,7 @@ describe("views that are not security_invoker", () => {
       const rows = await all<{ v: string }>(c, `select c.relname v from pg_class c where c.relnamespace = 'public'::regnamespace
         and c.relkind = 'v' and not coalesce('security_invoker=true' = any (c.reloptions), false) order by 1`);
       expect(rows.map((r) => r.v)).toEqual([
-        "customer_balances", "customer_crm", "daily_overview", "expenses_by_category", "expenses_by_day", "invoice_status", "leave_balances",
+        "customer_balances", "customer_credit", "customer_crm", "daily_overview", "expenses_by_category", "expenses_by_day", "invoice_status", "leave_balances",
         "raw_stock", "sales_by_channel", "sales_by_day", "sales_by_product", "sales_by_staff",
         "sales_lines", "staff_names", "stock_by_product", "stock_value",
       ]);

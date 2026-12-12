@@ -143,10 +143,11 @@ describe("invoice corrections and cancelling", () => {
         return (await one<{ id: string }>(c, "select id from invoices where order_id = $1", [o])).id;
       };
       const inv = await sell(3); // 75.00 of a 100.00 limit
-      const o2 = (await one<{ id: string }>(c, "select create_order($1, $2, 'whatsapp', $3::jsonb) id", [w.mog, cust, lines([w.dairy, 4])])).id;
-      expect(await errorOf(c, "select confirm_order($1)", [o2])).toMatch(/credit limit/);
+      // since 0062 the order is already refused when it is made
+      expect(await errorOf(c, "select create_order($1, $2, 'whatsapp', $3::jsonb)", [w.mog, cust, lines([w.dairy, 4])])).toMatch(/credit limit/);
       await c.query("select void_invoice($1, 'wrong', true)", [inv]);
       expect(Number((await one<{ b: string }>(c, "select balance_minor b from customer_balances where customer_id = $1", [cust])).b)).toBe(0);
+      const o2 = (await one<{ id: string }>(c, "select create_order($1, $2, 'whatsapp', $3::jsonb) id", [w.mog, cust, lines([w.dairy, 4])])).id;
       expect(await errorOf(c, "select confirm_order($1)", [o2])).toBeNull(); // 100.00 fits again
     }));
 
