@@ -95,3 +95,53 @@ describe("CRM: reorder list and follow-ups", () => {
       expect((await all(c, "select 1 from audit_log where table_name = 'customer_contacts' and row_id = $1", [n])).length).toBeGreaterThan(0);
     }));
 });
+
+describe("CRM: leads, targets and results", () => {
+  it("a lead moves through stages and becomes a customer with the first order", () =>
+    inTx(async (c) => {
+      const w = await makeWorld(c);
+      await receive(c, w, [{ product: w.dairy, bags: 50 }]);
+      await as(c, w.clerk.id);
+      const lead = (await one<{ id: string }>(c,
+        "select create_lead($1, 'Ali', 'Ali Poultry Ltd', '+252615555555', 'Ali@Farm.so', 'Afgooye', 'referral', 'interested', 'met at market') id", [w.mog])).id;
+      let r = await one<{ stage: string; company: string; email: string; assigned_name: string }>(c,
+        "select stage, company, email, assigned_name from customer_crm where customer_id = $1", [lead]);
+      expect(r).toEqual({ stage: "interested", company: "Ali Poultry Ltd", email: "ali@farm.so", assigned_name: "Clerk MOG" });
+      await c.query("update customers set stage = 'ready' where id = $1", [lead]);
+      expect(await errorOf(c, "update customers set email = 'not-an-email' where id = $1", [lead])).toBeTruthy();
+      expect(await errorOf(c, "select create_lead($1, 'X', null, null, null, null, null, 'customer', null)", [w.mog])).toMatch(/new lead/);
+      await c.query("select create_order($1, $2, 'whatsapp', $3::jsonb)", [w.mog, lead, lines([w.dairy, 5])]);
+      r = await one(c, "select stage, company, email, assigned_name from customer_crm where customer_id = $1", [lead]);
+      expect(r.stage).toBe("customer");
+      await as(c, w.store.id);
+      expect(await errorOf(c, "select create_lead($1, 'Y', null, null, null, null, null, 'lead', null)", [w.mog])).toBeTruthy();
+    }));
+
+  it("only the owner sets targets; results show sales against the target", () =>
+    inTx(async (c) => {
+      const w = await makeWorld(c);
+      await receive(c, w, [{ product: w.dairy, bags: 50 }]);
+      await as(c, w.clerk.id);
+      expect(await errorOf(c, "select set_sales_target($1, current_date, null, 100000)", [w.mog])).toBeTruthy();
+      await c.query("select post_counter_sale($1, $2::jsonb)", [w.mog, lines([w.dairy, 2])]);
+      await as(c, w.owner.id);
+      await c.query("select set_sales_target($1, current_date, null, 100000)", [w.mog]);
+      await c.query("select set_sales_target($1, current_date, $2, 40000)", [w.mog, w.clerk.staffId]);
+      await c.query("select set_sales_target($1, current_date, null, 120000)", [w.mog]);
+      expect((await all(c, "select 1 from sales_targets where branch_id = $1", [w.mog])).length).toBe(2);
+      await as(c, w.clerk.id);
+      const res = await all<{ staff_id: string | null; sales_minor: string; target_minor: string | null; orders: number }>(c,
+        "select * from crm_sales_results($1, current_date)", [w.mog]);
+      const branch = res.find((x) => x.staff_id === null)!;
+      expect(Number(branch.target_minor)).toBe(120000);
+      expect(Number(branch.sales_minor)).toBeGreaterThan(0);
+      expect(branch.orders).toBe(1);
+      expect(Number(res.find((x) => x.staff_id === w.clerk.staffId)!.target_minor)).toBe(40000);
+      expect(await errorOf(c, "update sales_targets set target_minor = 1")).toMatch(/permission/);
+      for (const u of [w.store.id, w.thrClerk.id, w.acct.id]) {
+        await as(c, u);
+        expect((await all(c, "select 1 from sales_targets")).length).toBe(0);
+        expect(await errorOf(c, "select * from crm_sales_results($1, current_date)", [w.mog])).toBeTruthy();
+      }
+    }));
+});
