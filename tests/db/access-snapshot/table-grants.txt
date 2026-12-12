@@ -43,6 +43,7 @@ lot_verify_codes: SELECT
 machine_status: DELETE,INSERT,SELECT,UPDATE
 machines: INSERT,SELECT,UPDATE
 material_branch_settings: DELETE,INSERT,SELECT,UPDATE
+material_costs: SELECT
 materials: DELETE,INSERT,SELECT,UPDATE
 mill_plan_settings: SELECT
 mill_stock_by_product: DELETE,INSERT,SELECT,UPDATE
@@ -71,6 +72,8 @@ raw_stock: DELETE,INSERT,SELECT,UPDATE
 receipt_lines: DELETE,INSERT,SELECT,UPDATE
 receipts: DELETE,INSERT,SELECT,UPDATE
 recipe_lines: DELETE,INSERT,SELECT,UPDATE
+recipe_material_limits: SELECT
+recipe_nutrient_limits: SELECT
 recipes: DELETE,INSERT,SELECT,UPDATE
 routine_checks: DELETE,INSERT,SELECT,UPDATE
 routine_tasks: DELETE,INSERT,SELECT,UPDATE
