@@ -22,6 +22,7 @@ expenses_by_day: DELETE,INSERT,SELECT,UPDATE
 fault_reports: SELECT
 finished_lots: SELECT
 import_batches: DELETE,INSERT,SELECT,UPDATE
+inbox_items: SELECT
 invites: DELETE,INSERT,SELECT,UPDATE
 invoice_adjustments: SELECT
 invoice_status: DELETE,INSERT,SELECT,UPDATE

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ContactForm } from "@/components/ContactForm";
 import { notFound } from "next/navigation";
 import { Logo } from "@/components/Shell";
 import { one, type SP } from "@/lib/flash";
@@ -45,6 +46,10 @@ export default async function ShopPage({ params, searchParams }: { params: Promi
         <div className="card" style={{ marginTop: 16, textAlign: "center" }}>
           <b>Buy from us often?</b> <a href={`/shop/${shop.code.toLowerCase()}/join`}>Create your own Henix page</a> with your WhatsApp number: order in a few taps and follow all your orders.
         </div>
+        <details className="card" style={{ marginTop: 16 }}>
+          <summary><b>Have a question or a problem?</b> Write to us here.</summary>
+          <div style={{ marginTop: 12 }}><ContactForm code={shop.code.toLowerCase()} /></div>
+        </details>
         <footer className="shop-foot">
           <Link href="/feeds">Henix Feeds</Link> · Quality animal feed from our mill in Nairobi, Kenya
           {contact && (contact.address || contact.phone || contact.email) && (
