@@ -1,6 +1,6 @@
 "use client";
-import { useMemo, useState } from "react";
-import { SubmitButton } from "@/components/SubmitButton";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import { ProductArt } from "@/components/ProductArt";
 import { QtyInput } from "@/components/QtyInput";
 import { toMinor } from "@/lib/money";
@@ -9,6 +9,8 @@ import { customerPrice } from "@/lib/pricing";
 import type { CreditNumbers } from "@/lib/credit";
 import type { CustomerList } from "@/lib/pricing";
 import { methodLabel, needsReference } from "@/lib/payments";
+import { getQueue, newKey } from "@/lib/offline-client";
+import { clock, fill, useOnline } from "@/components/offline/useQueue";
 
 type P = { id: string; name: string; kg: number; price_minor: number; currency: string; available: number; stockWord: string; low: boolean };
 type L = Record<string, string>;
@@ -16,11 +18,15 @@ type L = Record<string, string>;
 const fmt = (minor: number, cur: string) =>
   `${cur === "USD" ? "$" : cur + " "}${Math.floor(minor / 100).toLocaleString("en-US")}.${String(minor % 100).padStart(2, "0")}`;
 
-/** Product tiles + basket. A typed price can only lower the list price (discount); the database checks it again. */
-export function Basket({ products, customers, labels, action, terms = {}, isOwner = false, creditLabels, methods }: {
-  products: P[]; customers: { id: string; name: string }[]; labels: L; action: (f: FormData) => void;
+/** Product tiles + basket. A typed price can only lower the list price (discount); the database checks it again.
+ *  Every sale is first saved on the phone (offline queue) with its key, then sent at once when there is a
+ *  connection. No connection, a slow one, or an ended login: it stays on the phone and is sent by itself
+ *  later, exactly once (the database keeps the key). */
+export function Basket({ products, customers, labels, terms = {}, isOwner = false, creditLabels, methods, branchId, userId, syncedAt, offline }: {
+  products: P[]; customers: { id: string; name: string }[]; labels: L;
   terms?: Record<string, { credit: CreditNumbers; list: CustomerList; listName: string | null }>; isOwner?: boolean;
   creditLabels: { warn: string; block: string; ownerOnly: string; letThrough: string; reason: string }; methods: string[];
+  branchId: string; userId: string; syncedAt: number; offline: Record<string, string>;
 }) {
   const [bags, setBags] = useState<Record<string, number>>({});
   const [price, setPrice] = useState<Record<string, string>>({}); // typed price per bag (discount), as text
@@ -35,7 +41,19 @@ export function Basket({ products, customers, labels, action, terms = {}, isOwne
     const n = toMinor(v); // integer maths on the text, never float cents
     return n !== null ? Math.min(n, lp) : lp;
   };
-  const [requestKey] = useState(() => crypto.randomUUID()); // one key per basket: a double tap sells once
+  const [requestKey, setRequestKey] = useState(() => newKey()); // one key per basket: a double tap sells once
+  const router = useRouter();
+  const online = useOnline();
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<{ kind: "ok" | "warn"; text: string } | null>(null);
+  const [stale, setStale] = useState(false); // prices and stock are from an older copy of the page
+  useEffect(() => {
+    const check = () => setStale(!navigator.onLine || Date.now() - syncedAt > 10 * 60 * 1000);
+    check();
+    const id = window.setInterval(check, 30000);
+    window.addEventListener("online", check); window.addEventListener("offline", check);
+    return () => { window.clearInterval(id); window.removeEventListener("online", check); window.removeEventListener("offline", check); };
+  }, [syncedAt]);
   const [method, setMethod] = useState("cash");
   const [paid, setPaid] = useState(""); // part payment: empty = pays everything
   const lines = products.filter((p) => (bags[p.id] ?? 0) > 0);
@@ -46,8 +64,54 @@ export function Basket({ products, customers, labels, action, terms = {}, isOwne
   const cur = products[0]?.currency ?? "USD";
   const set = (id: string, n: number) => setBags((b) => ({ ...b, [id]: Math.max(0, Math.floor(n || 0)) }));
 
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (busy || lines.length === 0) return;
+    const f = new FormData(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter);
+    if (customer && method !== "credit" && paid.trim() && paidMinor === null) { setNote({ kind: "warn", text: "Write the amount paid now, for example 50.00" }); return; }
+    const bagCount = lines.reduce((a, p) => a + bags[p.id], 0);
+    const who = customers.find((c) => c.id === customer)?.name ?? labels.walk_in;
+    const payload = {
+      branch_id: branchId,
+      lines: lines.map((p) => ({ product_id: p.id, bags: bags[p.id], unit_price_minor: unit(p) })),
+      customer_id: customer || null, method, reference: String(f.get("reference") ?? "").trim() || null,
+      paid_minor: customer && method !== "credit" && paid.trim() ? paidMinor : null,
+      terms_days: Number(f.get("terms_days") ?? 0) || 0,
+      credit_override: f.get("credit_override") === "1", override_reason: String(f.get("override_reason") ?? "").trim() || null,
+    };
+    setBusy(true);
+    setNote(null);
+    const q = getQueue();
+    try {
+      // saved on the phone first: whatever happens to the connection now, the sale is not lost
+      await q.add({ key: requestKey, kind: "counter_sale", userId, branchId, payload,
+        summary: `${who} · ${bagCount} ${labels.bags} · ${fmt(total, cur)} · ${method === "credit" ? labels.credit : labels[method] ?? methodLabel(method)}` });
+      const out = navigator.onLine ? await q.sendNow(requestKey) : null;
+      if (out?.type === "ok") {
+        router.push(`/counter?done=${String(out.result.order_id)}`);
+        return;
+      }
+      if (out?.type === "rejected") {
+        // the person sees the reason now and can change the basket: nothing to keep on the phone
+        await q.discard(requestKey);
+        setNote({ kind: "warn", text: out.error });
+        setBusy(false);
+        return;
+      }
+      // offline, slow or logged out: it stays on the phone and is sent by itself later
+      setNote({ kind: "ok", text: out === null ? offline.saved_sale : out.type === "signed_out" ? offline.saved_login : offline.saved_slow });
+      setBags({}); setPrice({}); setPaid(""); setCustomer(""); setMethod("cash");
+      setRequestKey(newKey());
+    } catch {
+      setNote({ kind: "warn", text: "This phone could not save the sale. Try again." });
+    }
+    setBusy(false);
+  };
+
   return (
-    <form action={action}>
+    <form onSubmit={submit}>
+      {stale && <div className="notice warn" role="status">{fill(offline.stale, { time: clock(syncedAt) })}</div>}
+      {note && <div className={`notice ${note.kind}`} role={note.kind === "warn" ? "alert" : "status"}>{note.text}</div>}
       <div className="tiles">
         {products.map((p) => (
           <button key={p.id} type="button" className="tile" style={{ textAlign: "left", cursor: "pointer", opacity: p.available > 0 ? 1 : 0.5 }}
@@ -112,7 +176,8 @@ export function Basket({ products, customers, labels, action, terms = {}, isOwne
           )}
         </div>
         {term && <CreditNotice n={term.credit} extra={onCredit} currency={cur} isOwner={isOwner} labels={creditLabels} />}
-        <SubmitButton className="btn accent block" disabled={lines.length === 0} pendingText="Selling…">{labels.post} · {fmt(total, cur)}</SubmitButton>
+        <button type="submit" className="btn accent block" disabled={lines.length === 0 || busy} aria-busy={busy}>
+          {busy ? "Selling…" : `${labels.post} · ${fmt(total, cur)}`}{!online && !busy ? " · offline" : ""}</button>
       </div>
     </form>
   );

@@ -9,7 +9,7 @@ import { methodsFor } from "@/lib/payments";
 import { ctx } from "@/lib/session";
 import { signDoc } from "@/lib/sign";
 import { supabaseServer } from "@/lib/supabase/server";
-import { counterSale } from "../orders/actions";
+import { offlineLabels } from "@/components/offline/labels";
 import { Basket } from "./Basket";
 import { loadTerms } from "@/lib/credit-server";
 import { creditLabels } from "@/lib/credit";
@@ -70,7 +70,8 @@ export default async function CounterPage({ searchParams }: { searchParams: SP }
   return (
     <Shell ctx={c} title={t("counter.title")} back="/">
       <Flash sp={sp} />
-      <Basket products={products} customers={customers ?? []} labels={labels} action={counterSale} methods={methodsFor(me.branch.currency)}
+      <Basket products={products} customers={customers ?? []} labels={labels} methods={methodsFor(me.branch.currency)}
+        branchId={me.branch.id} userId={me.id} syncedAt={Date.now()} offline={offlineLabels(t)}
         terms={terms} isOwner={me.role === "owner"} creditLabels={creditLabels(t)} />
     </Shell>
   );

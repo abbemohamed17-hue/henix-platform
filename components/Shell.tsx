@@ -11,6 +11,8 @@ import type { Me } from "@/lib/session";
 import { SOMALI_ENABLED, type Locale, type T } from "@/lib/i18n";
 import { formatMinor } from "@/lib/money";
 import { supabaseServer } from "@/lib/supabase/server";
+import { OfflineBar } from "./offline/OfflineBar";
+import { offlineLabels } from "./offline/labels";
 
 export const HENIX_LOGO = "https://henixgroup.co.ke/wp-content/uploads/2024/01/henix-green.png";
 
@@ -98,6 +100,7 @@ export async function Shell({ ctx, title, children, back, hideTitle }: {
               <h1>{title}</h1>
             </div>
           )}
+          {(me.role === "owner" || me.role === "sales_clerk") && <OfflineBar userId={me.id} labels={offlineLabels(t)} />}
           {children}
         </main>
       </div>

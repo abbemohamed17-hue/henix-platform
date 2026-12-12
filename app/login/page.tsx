@@ -8,6 +8,7 @@ import { DEMO_ACCOUNTS, DEMO_DEPTS, demoEnabled } from "@/lib/demo";
 import { Icon } from "@/components/Icon";
 import { PasswordInput } from "@/components/PasswordInput";
 import { InstallCard } from "@/components/InstallApp";
+import { ForgetPages } from "@/components/offline/ForgetPages";
 
 const CHAIN: [string, string, string][] = [
   ["scale", "Raw material in", "Weighed and accepted at the gate"],
@@ -27,6 +28,7 @@ export default async function LoginPage({ searchParams }: { searchParams: SP }) 
   const [t, locale, sp] = [await getT(), await getLocale(), await searchParams];
   return (
     <>
+      <ForgetPages />
       <div className="auth">
       <section className="auth-hero">
         <div className="auth-brand"><Logo /><LangSwitch locale={locale} t={t} /></div>
