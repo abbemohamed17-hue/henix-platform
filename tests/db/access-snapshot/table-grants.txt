@@ -51,8 +51,8 @@ materials: DELETE,INSERT,SELECT,UPDATE
 mill_plan_settings: SELECT
 mill_stock_by_product: DELETE,INSERT,SELECT,UPDATE
 morning_report_reads: SELECT
-offline_submissions: SELECT
 mpesa_transactions: SELECT
+offline_submissions: SELECT
 order_lines: SELECT
 order_links: SELECT
 orders: SELECT

@@ -56,7 +56,6 @@ export default async function CustomerHome({ params, searchParams }: { params: P
   const { data } = allowed ? await admin.rpc("public_customer_page", { p_token: token }) : { data: null };
   const v = data as View | null;
   const brand = allowed ? await publicBrand("customer", token) : HENIX_BRAND;
-  const H = brand.short_name;
   // the last order (to order again) and, for resellers, their account; both only for this token
   const [{ data: lastData }, { data: accData }] = v
     ? await Promise.all([admin.rpc("public_customer_last_order", { p_token: token }), admin.rpc("public_customer_account", { p_token: token })])

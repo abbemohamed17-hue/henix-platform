@@ -10,7 +10,7 @@ import type { CreditNumbers } from "@/lib/credit";
 import type { CustomerList } from "@/lib/pricing";
 import { methodLabel, needsReference } from "@/lib/payments";
 import { getQueue, newKey } from "@/lib/offline-client";
-import { clock, fill, useOnline } from "@/components/offline/useQueue";
+import { clock, useOnline } from "@/components/offline/useQueue";
 
 type P = { id: string; name: string; kg: number; price_minor: number; currency: string; available: number; stockWord: string; low: boolean };
 type L = Record<string, string>;

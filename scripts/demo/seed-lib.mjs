@@ -497,16 +497,16 @@ class Seeder {
   async company() {
     const [{ exists }] = await this.q("select to_regclass('public.companies') is not null as exists");
     if (!exists) return;
+    // A fresh demo database has exactly one company: the one migration 0071 creates. New branches
+    // join the first company automatically, so the demo renames that company instead of adding one.
     await this.try("company", null, async () => {
-      const cols = await this.q(`select column_name, data_type, (is_nullable = 'NO' and column_default is null) req
-                                   from information_schema.columns where table_schema = 'public' and table_name = 'companies'`);
-      const known = { name: DEMO_COMPANY, code: "DMO", short_name: "Demo Feeds", currency: "KES", country: "KE", email: `office@${DEMO_EMAIL_DOMAIN}` };
-      const use = cols.filter((c) => c.column_name in known && (c.req || ["name", "code", "short_name"].includes(c.column_name)));
-      const missing = cols.filter((c) => c.req && !(c.column_name in known));
-      if (missing.length) throw new Error(`companies needs ${missing.map((m) => m.column_name).join(", ")}`);
       const row = await this.one(
-        `insert into public.companies (${use.map((c) => `"${c.column_name}"`).join(", ")}) values (${use.map((_, i) => `$${i + 1}`).join(", ")}) returning id`,
-        use.map((c) => known[c.column_name]));
+        `update public.companies set name = $1, short_name = $2, slug = $3
+          where id = (select id from public.companies order by created_at, id limit 1) returning id`,
+        [DEMO_COMPANY, "Demo Feeds", "demo-feeds"])
+        // after a reset (every table emptied) there is none: make it
+        ?? await this.one("insert into public.companies (name, short_name, slug) values ($1, $2, $3) returning id",
+          [DEMO_COMPANY, "Demo Feeds", "demo-feeds"]);
       this.companyId = row.id;
     });
   }
