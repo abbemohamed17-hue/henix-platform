@@ -10,7 +10,7 @@ describe("menu", () => {
   it("has no duplicate entries and offers quotes and invoices to sellers", () => {
     const clerk = hrefs(me("sales_clerk"));
     expect(new Set(clerk).size).toBe(clerk.length);
-    expect(clerk).toEqual(expect.arrayContaining(["/counter", "/orders", "/quotes", "/money?tab=invoices"]));
+    expect(clerk).toEqual(expect.arrayContaining(["/inbox", "/counter", "/orders", "/quotes", "/money?tab=invoices"]));
     // payments are a tab on the money page, import and count are buttons on their parent pages
     expect(clerk).not.toContain("/money?tab=payments");
     expect(hrefs(me("storekeeper"))).not.toContain("/import");

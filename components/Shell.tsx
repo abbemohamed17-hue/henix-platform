@@ -46,7 +46,7 @@ export async function Shell({ ctx, title, children, back, hideTitle }: {
 }) {
   const { me, t, locale } = ctx;
   const alerts = me.role === "owner" || me.role === "sales_clerk"
-    ? (await (await supabaseServer()).from("orders").select("id", { count: "exact", head: true }).eq("branch_id", me.branch.id).eq("status", "new")).count ?? 0
+    ? (await (await supabaseServer()).from("inbox_items").select("id", { count: "exact", head: true }).eq("branch_id", me.branch.id).eq("status", "new")).count ?? 0
     : 0;
   const items: NavItem[] = menuFor(me).map((m) => ({
     href: m.href, label: t(m.key), icon: META[m.href]?.icon ?? "grid", group: META[m.href]?.group ?? "Admin",
@@ -83,7 +83,7 @@ export async function Shell({ ctx, title, children, back, hideTitle }: {
             <input name="q" placeholder="Search orders, customers, products…" aria-label="Search" />
           </form>
           <Link href="/search" className="icon-btn search-mobile" aria-label="Search"><Icon name="search" size={18} /></Link>
-          <Link href="/#attention" className="icon-btn bell" aria-label={`Needs you now${alerts ? `: ${alerts} new orders` : ""}`}><Icon name="bell" size={18} />{alerts > 0 && <span className="bell-count">{alerts > 99 ? "99+" : alerts}</span>}</Link>
+          <Link href={me.role === "owner" || me.role === "sales_clerk" ? "/inbox" : "/#attention"} className="icon-btn bell" aria-label={`Inbox${alerts ? `: ${alerts} new` : ""}`}><Icon name="bell" size={18} />{alerts > 0 && <span className="bell-count">{alerts > 99 ? "99+" : alerts}</span>}</Link>
           {me.branches.length > 1 ? <BranchSwitch branches={switchList} current={me.branch.id} className="branch-switch" /> : <span className="branch-pill">{branchTitle(me.branch)}</span>}
           <LangSwitch locale={locale} t={t} />
           <Link href="/account" className="top-user" title="My account"><span className="avatar">{me.full_name.slice(0, 1).toUpperCase()}</span>

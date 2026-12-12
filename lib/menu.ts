@@ -7,6 +7,7 @@ type Item = { href: string; key: DictKey; roles: Role[]; perm?: Permission; mill
 // A sales branch only sells: no mill, maintenance, routines or logbook screens in its menu.
 export const MENU: Item[] = [
   { href: "/overview", key: "menu.overview", roles: ["owner"] },
+  { href: "/inbox", key: "menu.inbox", roles: ["owner", "sales_clerk"] },
   { href: "/counter", key: "menu.counter", roles: ["owner", "sales_clerk"] },
   { href: "/orders", key: "menu.orders", roles: ["owner", "sales_clerk", "storekeeper"], perm: "orders" },
   { href: "/quotes", key: "menu.quotes", roles: ["owner", "sales_clerk"] },
@@ -46,6 +47,7 @@ export const MILL_MENU: Item[] = [
   { href: "/mill/board", key: "menu.mill_board", roles: ["owner", "storekeeper", "production_operator", "gate_clerk", "hr", "mechanic"], perm: "mill" },
   { href: "/mill/notices", key: "menu.mill_notices", roles: ["owner", "storekeeper", "production_operator", "hr", "mechanic"] },
   // selling in Kenya: the same sales screens as Mogadishu, in KES
+  { href: "/inbox", key: "menu.inbox", roles: ["owner", "sales_clerk"] },
   { href: "/counter", key: "menu.counter", roles: ["owner", "sales_clerk"] },
   { href: "/orders", key: "menu.orders", roles: ["owner", "sales_clerk", "storekeeper"], perm: "orders" },
   { href: "/quotes", key: "menu.quotes", roles: ["owner", "sales_clerk"] },
@@ -77,6 +79,7 @@ export const GROUPS = ["Sell", "Stock", "Mill", "Ops", "Money", "People", "Admin
 type Meta = { group: (typeof GROUPS)[number]; icon: string; desc: string };
 export const META: Record<string, Meta> = {
   "/overview": { group: "Money", icon: "chart", desc: "Sales, money in and best sellers on one screen" },
+  "/inbox": { group: "Sell", icon: "bell", desc: "Every request in one list: web orders, sign-ups, questions, support and email" },
   "/counter": { group: "Sell", icon: "receipt", desc: "Sell and print the receipt at once" },
   "/orders": { group: "Sell", icon: "package", desc: "Every order from link, WhatsApp, web shop and counter" },
   "/webshop": { group: "Sell", icon: "cart", desc: "Your shop link, QR code and A4 poster" },
