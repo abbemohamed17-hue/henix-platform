@@ -129,7 +129,7 @@ export const META: Record<string, Meta> = {
   "/jobs": { group: "Ops", icon: "wrench", desc: "Mechanics and electricians: my jobs and open faults" },
   "/waste": { group: "Ops", icon: "trash", desc: "Bags or material lost: cause, quality class, value lost" },
   "/routines": { group: "Ops", icon: "checks", desc: "Daily checks per department, ticked with a staff number" },
-  "/deliveries": { group: "Sell", icon: "van", desc: "Own trucks: plan runs, drop orders, proof of delivery" },
+  "/deliveries": { group: "Sell", icon: "van", desc: "Own trucks: trips by area, driver link, proof of delivery" },
   "/log": { group: "Ops", icon: "notebook", desc: "What happened today, read by managers every morning" },
   "/mill/intake": { group: "Mill", icon: "scale", desc: "Gate: weigh and accept raw material deliveries" },
   "/mill/suppliers": { group: "Mill", icon: "handshake", desc: "Suppliers, prices, what we owe and statements" },

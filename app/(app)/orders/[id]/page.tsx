@@ -30,6 +30,10 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   ]);
   if (!o) notFound();
   const sell = ["owner", "sales_clerk"].includes(me.role);
+  const { data: drops } = dispatch
+    ? await sb.from("delivery_stops").select("id, status, received_by, note, closed_at, closed_via, photo_path, delivery_runs(id, number)")
+      .eq("dispatch_id", dispatch.id).order("created_at")
+    : { data: [] };
   const { data: seller } = await sb.from("staff_names").select("staff_no, full_name").eq("id", o.sold_by_staff_id).maybeSingle();
   const { data: avail } = await sb.from("stock_available").select("product_id, available_bags").eq("branch_id", o.branch_id);
   const { data: addable } = sell && ["new", "confirmed"].includes(o.status)
@@ -187,6 +191,19 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
             <a className="btn small secondary" target="_blank" href={`/api/pdf/delivery-note/${dispatch.id}`}>{t("dispatch.note")} PDF</a>
             {inv && <Link className="btn small" href={`/invoices/${inv.invoice_id}`}>{t("invoice.title")} {inv.number}</Link>}
           </div>
+          {(drops ?? []).map((d) => {
+            const r = d.delivery_runs as unknown as { id: string; number: string } | null;
+            return (
+              <p key={d.id} className="small" style={{ marginTop: 8 }}>
+                Trip <Link href={`/deliveries/${r?.id}`}>{r?.number}</Link>:{" "}
+                <span className={`badge ${d.status === "delivered" ? "ok" : d.status === "failed" ? "warn" : ""}`}>
+                  {d.status === "delivered" ? "Delivered" : d.status === "failed" ? "Not delivered" : "On a trip"}</span>
+                {d.received_by ? ` · received by ${d.received_by}` : ""}{d.note ? ` · ${d.note}` : ""}
+                {d.closed_at ? ` · ${fmtDateTime(d.closed_at)}` : ""}{d.closed_via === "link" ? " (driver link)" : ""}
+                {d.photo_path ? <> · <a href={`/deliveries/photo/${d.id}`} target="_blank" rel="noreferrer">Photo</a></> : null}
+              </p>
+            );
+          })}
           {inv && sell && (
             <div style={{ marginTop: 12 }}>
               <SharePdf url={`/api/pdf/invoice/${inv.invoice_id}`} filename={inv.number} label="Send invoice PDF (WhatsApp)" />
