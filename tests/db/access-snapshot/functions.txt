@@ -73,6 +73,7 @@ finish_follow_up(uuid) [definer]
 import_duplicate_of(uuid,text) [definer]
 invoice_is_void(uuid) [definer]
 invoice_total(uuid) [definer]
+ke_phone_key(text)
 lab_failures(numeric,numeric,numeric,numeric,numeric,numeric)
 leave_days(date,date)
 local_today()
@@ -91,6 +92,8 @@ mill_raw_usage(uuid,integer) [definer]
 mill_supplier_offers(uuid) [definer]
 morning_report(uuid,date,integer) [definer]
 move_trip_stop(uuid,boolean) [definer]
+mpesa_ignore(uuid,text,boolean) [definer]
+mpesa_match(uuid,uuid,uuid) [definer]
 normalize_phone(text)
 order_status_link(uuid) [definer]
 order_total(uuid) [definer]

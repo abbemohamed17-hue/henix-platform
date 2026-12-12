@@ -4,7 +4,8 @@ import type { SP } from "@/lib/flash";
 import { formatMinor } from "@/lib/money";
 import { ctx } from "@/lib/session";
 import { supabaseServer } from "@/lib/supabase/server";
-import { addProduct, setPrice, setProductActive, setReorder, setShelfLife } from "./actions";
+import { TAX_TYPE_LABEL } from "@/lib/etims";
+import { addProduct, setEtimsCodes, setPrice, setProductActive, setReorder, setShelfLife } from "./actions";
 
 export default async function ProductsPage({ searchParams }: { searchParams: SP }) {
   const c = await ctx({ roles: ["owner"] });
@@ -61,6 +62,25 @@ export default async function ProductsPage({ searchParams }: { searchParams: SP 
                 <button className="btn small secondary" type="submit">{p.is_active ? t("common.inactive") : t("common.active")}</button>
               </form>
             </div>
+            {me.branch.currency === "KES" && (
+              <details style={{ marginTop: 8 }}>
+                <summary className="small">KRA eTIMS {p.etims_item_code && p.etims_tax_type ? <span className="badge ok">{p.etims_item_code} · {p.etims_tax_type}</span> : <span className="badge warn">codes missing</span>}</summary>
+                <form action={setEtimsCodes} style={{ marginTop: 8 }}>
+                  <input type="hidden" name="product_id" value={p.id} />
+                  <p className="small muted">Needed to send Kenya invoices to KRA. The item code is the one KRA gives when the item is registered in eTIMS.</p>
+                  <div className="form-grid">
+                    <div className="field"><label>Item classification code</label><input name="etims_item_class_code" inputMode="numeric" defaultValue={p.etims_item_class_code ?? ""} placeholder="e.g. 10121500" /></div>
+                    <div className="field"><label>Tax type</label>
+                      <select name="etims_tax_type" defaultValue={p.etims_tax_type ?? ""}>
+                        <option value="">Not set</option>
+                        {Object.entries(TAX_TYPE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                      </select></div>
+                    <div className="field"><label>KRA item code</label><input name="etims_item_code" defaultValue={p.etims_item_code ?? ""} placeholder="KE2BGBG0000001" /></div>
+                  </div>
+                  <button className="btn small secondary" type="submit">{t("common.save")}</button>
+                </form>
+              </details>
+            )}
           </div>
         );
       })}

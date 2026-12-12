@@ -162,4 +162,6 @@ export const moneyTabs = (me: Me) => ({
   expenses: me.role !== "accountant" || me.permissions.includes("expenses"),
   // cash forecast: the owner, or an accountant with the reports tick
   forecast: me.role === "owner" || (me.role === "accountant" && me.permissions.includes("reports")),
+  // M-Pesa Paybill payments (Kenya branches): the owner matches them; an accountant with payments reads
+  mpesa: me.branch.currency === "KES" && (me.role === "owner" || (me.role === "accountant" && me.permissions.includes("payments"))),
 });

@@ -12,6 +12,7 @@ import { addExpense, cancelExpense, editExpense, setExpensePhoto, undoPayment } 
 import { PhotoInput } from "@/components/PhotoInput";
 import { methodWithRef } from "@/lib/payments";
 import { Forecast } from "./Forecast";
+import { Mpesa } from "./Mpesa";
 
 const CATEGORIES = ["Transport", "Fuel", "Rent", "Wages", "Loading", "Phone and internet", "Repairs", "Other"];
 
@@ -19,10 +20,10 @@ export default async function MoneyPage({ searchParams }: { searchParams: SP }) 
   const c = await ctx();
   const { t, me } = c;
   const tabs = moneyTabs(me);
-  if (!tabs.invoices && !tabs.payments && !tabs.expenses && !tabs.forecast) redirect(`/?err=${encodeURIComponent("You do not have access to money. Ask the owner if you need it.")}`);
+  if (!tabs.invoices && !tabs.payments && !tabs.expenses && !tabs.forecast && !tabs.mpesa) redirect(`/?err=${encodeURIComponent("You do not have access to money. Ask the owner if you need it.")}`);
   const sp = await searchParams;
-  const tab = (["invoices", "payments", "expenses", "forecast"] as const).find((x) => x === one(sp.tab) && tabs[x])
-    ?? (tabs.invoices ? "invoices" : tabs.payments ? "payments" : tabs.expenses ? "expenses" : "forecast");
+  const tab = (["invoices", "payments", "expenses", "forecast", "mpesa"] as const).find((x) => x === one(sp.tab) && tabs[x])
+    ?? (tabs.invoices ? "invoices" : tabs.payments ? "payments" : tabs.expenses ? "expenses" : tabs.forecast ? "forecast" : "mpesa");
   // payments search: payment number or transaction reference (characters that break the filter are dropped)
   const q = (one(sp.q) || "").trim().slice(0, 60).replace(/[%,()"\\_*]/g, "");
   const write = ["owner", "sales_clerk"].includes(me.role);
@@ -60,7 +61,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: SP }) 
       <Flash sp={sp} />
       {me.role === "accountant" && <div className="notice info">{t("common.read_only")}</div>}
       <div className="row" style={{ marginBottom: 12 }}>
-        {(["invoices", "payments", "expenses", "forecast"] as const).filter((x) => tabs[x]).map((x) => (
+        {(["invoices", "payments", "expenses", "forecast", "mpesa"] as const).filter((x) => tabs[x]).map((x) => (
           <Link key={x} href={`/money?tab=${x}`} className={`btn small ${tab === x ? "" : "secondary"}`}>{t(`money.${x}`)}</Link>
         ))}
       </div>
@@ -105,6 +106,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: SP }) 
           </table>
         </div>
       )}
+      {tab === "mpesa" && <Mpesa me={me} all={one(sp.all) === "1"} />}
       {tab === "forecast" && <Forecast me={me} start={one(sp.start) ?? ""} late={one(sp.set) === "1" ? one(sp.late) === "1" : true} />}
       {exp && (
         <>
