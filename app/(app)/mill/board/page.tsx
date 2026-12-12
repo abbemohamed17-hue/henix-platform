@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { Icon } from "@/components/Icon";
 import { BoardClock, BoardRefresh } from "@/components/BoardLive";
-import { HENIX_LOGO } from "@/components/Shell";
 import { loadBoard } from "@/lib/board";
 import { label, millCtx } from "@/lib/mill";
 import { formatMinor } from "@/lib/money";
@@ -22,10 +21,10 @@ export default async function BoardPage() {
   return (
     <div className="board">
       <header className="bd-head">
-        <Link href="/" className="bd-brand" title="Back to Henix">
+        <Link href="/" className="bd-brand" title={`Back to ${me.company.short_name}`}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={HENIX_LOGO} alt="" />
-          <span><b>Henix · {me.branch.name}</b><small>Morning meeting</small></span>
+          {me.company.logo_url && <img src={me.company.logo_url} alt="" />}
+          <span><b>{me.company.short_name} · {me.branch.name}</b><small>Morning meeting</small></span>
         </Link>
         <BoardClock />
         <BoardRefresh seconds={60} />

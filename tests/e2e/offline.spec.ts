@@ -9,7 +9,7 @@ test("offline: a clear page instead of a browser error, and no cached screens", 
   await context.setOffline(true);
   await page.goto("/login").catch(() => {});
   await expect(page.locator("h1")).toHaveText("No internet connection");
-  await expect(page.locator("body")).toContainText("Nothing was saved while you were offline");
+  await expect(page.locator("body")).toContainText("Nothing else is saved while offline");
   await page.goto("/stock").catch(() => {});
   await expect(page.locator("h1")).toHaveText("No internet connection");
   await context.setOffline(false);

@@ -3,7 +3,7 @@ import { SubmitButton } from "@/components/SubmitButton";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PrintButton } from "@/components/PrintButton";
-import { Flash, HENIX_LOGO, Shell } from "@/components/Shell";
+import { Flash, Shell } from "@/components/Shell";
 import { SharePdf } from "@/components/SharePdf";
 import { WaSend } from "@/components/WaSend";
 import { one, type SP } from "@/lib/flash";
@@ -12,6 +12,8 @@ import { formatMinor, TERMS, termsLabel } from "@/lib/money";
 import { dueText, invoiceText } from "@/lib/orders";
 import { PaymentForm } from "@/components/PaymentForm";
 import { ctx } from "@/lib/session";
+import { etimsConfig, group4 } from "@/lib/etims";
+import { qrSvg } from "@/lib/qr";
 import { supabaseServer } from "@/lib/supabase/server";
 import { correctInvoice, setInvoiceTerms, voidInvoice } from "./actions";
 import { correctSale } from "../../orders/actions";
@@ -43,6 +45,11 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
   const pdfKind = isReceipt ? "receipt" : "invoice";
   const open = Number(st.open_minor);
   const walkIn = !!i?.customers?.is_walk_in;
+  // KRA eTIMS (Kenya invoices only): off until ETIMS_ENABLED=1 and the KRA values are set
+  const kes = cur === "KES";
+  const etimsOn = kes && etimsConfig(process.env).on;
+  const { data: etims } = kes ? await sb.from("etims_submissions").select("*").eq("invoice_id", id).maybeSingle() : { data: null };
+  const etimsQr = etims?.status === "sent" && etims.qr_data ? await qrSvg(etims.qr_data) : null;
 
   return (
     <Shell ctx={c} title={`${isReceipt ? "Receipt" : "Invoice"} ${st.number}`} back="/money?tab=invoices">
@@ -63,10 +70,19 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
         </div>
       )}
 
+      {kes && (
+        <div className="card no-print small">
+          {etims?.status === "sent" ? <><span className="badge ok">eTIMS: sent</span> KRA receipt {etims.rcpt_no}</>
+            : !etimsOn ? <><span className="badge">eTIMS: off</span> <span className="muted">Kenya invoices are not sent to KRA until eTIMS is switched on.</span></>
+            : etims?.status === "failed" ? <><span className="badge bad">eTIMS: not sent</span> <span className="muted">{etims.last_error} (tried {etims.attempts}×)</span></>
+            : <><span className="badge warn">eTIMS: waiting</span> <span className="muted">Goes to KRA on the next run.</span></>}
+        </div>
+      )}
+
       <article className="paper">
         {isVoid && <div className="stamp">CANCELLED</div>}
         <header className="paper-head">
-          <img src={HENIX_LOGO} alt="Henix" />
+          {c.me.company.logo_url && <img src={c.me.company.logo_url} alt={c.me.company.short_name} />}
           <div><b>HENIX FEEDS</b><div>{i?.branches?.name}</div></div>
         </header>
         <div className="paper-title">
@@ -96,7 +112,17 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
             <div key={p.number}><span>{p.reverses_payment_id ? "Payment undone" : Number(p.amount_minor) < 0 ? "Refunded" : "Paid"} {fmtDate(p.paid_on)} {p.method}{p.reference ? ` ${p.reference}` : ""}</span><b>{m(p.amount_minor)}</b></div>))}
           <div><span>{open > 0 ? "Left to pay" : "Open"}</span><b>{m(st.open_minor)}</b></div>
         </div>
-        <footer className="paper-foot">Henix Feeds · internal document, not a tax invoice</footer>
+        {etims?.status === "sent" && (
+          <div className="row" style={{ gap: 12, alignItems: "center", marginTop: 12 }}>
+            {etimsQr && <div className="qr" style={{ width: 96 }} dangerouslySetInnerHTML={{ __html: etimsQr }} />}
+            <div className="small">
+              <b>KRA eTIMS</b><br />Invoice no. {etims.rcpt_no}{etims.total_rcpt_no ? ` / ${etims.total_rcpt_no}` : ""}<br />
+              {etims.sdc_id && <>SCU ID {etims.sdc_id}<br /></>}
+              Internal data {group4(etims.intrl_data)}<br />Signature {group4(etims.rcpt_sign)}
+            </div>
+          </div>
+        )}
+        <footer className="paper-foot">{etims?.status === "sent" ? `${c.me.company.name} · tax invoice reported to KRA eTIMS` : `${c.me.company.name} · internal document, not a tax invoice`}</footer>
       </article>
 
       {write && !isVoid && open > 0 && (

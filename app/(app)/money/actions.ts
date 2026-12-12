@@ -108,3 +108,62 @@ export async function setExpensePhoto(f: FormData) {
   revalidatePath("/money");
   back(path, "ok", "Photo saved.");
 }
+
+/** Owner: add money that will go out on a date (rent, a truck, salaries) to the cash forecast. */
+export async function addPlannedExpense(f: FormData) {
+  const { me, t } = await ctx({ roles: ["owner"] });
+  const path = "/money?tab=forecast";
+  const amount = toMinor(String(f.get("amount") ?? ""));
+  if (!amount) back(path, "err", t("err.generic", { what: t("common.amount") }));
+  const sb = await supabaseServer();
+  const { error } = await sb.rpc("add_planned_expense", {
+    p_branch: me.branch.id, p_due_on: String(f.get("due_on") || "") || null,
+    p_amount_minor: amount, p_note: String(f.get("note") ?? ""),
+  });
+  if (error) back(path, "err", dbError(t, error.message));
+  revalidatePath("/money");
+  back(path, "ok", t("common.saved"));
+}
+
+/** Owner: take a planned expense off the plan (paid, or no longer needed). It stays in the history. */
+export async function cancelPlannedExpense(f: FormData) {
+  const { t } = await ctx({ roles: ["owner"] });
+  const path = "/money?tab=forecast";
+  const sb = await supabaseServer();
+  const { error } = await sb.rpc("cancel_planned_expense", { p_id: String(f.get("id")) });
+  if (error) back(path, "err", dbError(t, error.message));
+  revalidatePath("/money");
+  back(path, "ok", "Taken off the plan.");
+}
+
+/** Owner: match an M-Pesa Paybill payment by hand to a customer, optionally to one invoice (by its number). */
+export async function matchMpesa(f: FormData) {
+  const { me, t } = await ctx({ roles: ["owner"] });
+  const path = "/money?tab=mpesa";
+  const sb = await supabaseServer();
+  const customer = String(f.get("customer_id") ?? "");
+  if (!/^[0-9a-f-]{36}$/i.test(customer)) back(path, "err", "Choose the customer who paid.");
+  const invNo = String(f.get("invoice_no") ?? "").trim().toUpperCase();
+  let invoice: string | null = null;
+  if (invNo) {
+    const { data } = await sb.from("invoices").select("id").eq("branch_id", me.branch.id).eq("customer_id", customer).eq("number", invNo).maybeSingle();
+    if (!data) back(path, "err", `Invoice ${invNo} of this customer was not found.`);
+    invoice = data!.id;
+  }
+  const { data, error } = await sb.rpc("mpesa_match", { p_tx: String(f.get("tx_id")), p_customer: customer, p_invoice: invoice });
+  if (error) back(path, "err", dbError(t, error.message));
+  revalidatePath("/money");
+  back(path, "ok", `Payment recorded (${String(data).slice(0, 8)}…).`);
+}
+
+/** Owner: put an M-Pesa payment aside with a reason, or bring it back to the list. */
+export async function ignoreMpesa(f: FormData) {
+  const { t } = await ctx({ roles: ["owner"] });
+  const path = "/money?tab=mpesa";
+  const sb = await supabaseServer();
+  const ignore = f.get("ignore") !== "0";
+  const { error } = await sb.rpc("mpesa_ignore", { p_tx: String(f.get("tx_id")), p_note: String(f.get("note") ?? ""), p_ignore: ignore });
+  if (error) back(path, "err", dbError(t, error.message));
+  revalidatePath("/money");
+  back(path, "ok", ignore ? "Put aside." : "Back on the list to match.");
+}

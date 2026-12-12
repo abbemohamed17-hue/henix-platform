@@ -3,16 +3,16 @@ import { useActionState } from "react";
 import { waLink } from "@/lib/phone";
 import { joinShop, type JoinState } from "./actions";
 
-export function JoinForm({ code, branch, whatsapp }: { code: string; branch: string; whatsapp: string | null }) {
+export function JoinForm({ code, branch, whatsapp, company = "Henix" }: { code: string; branch: string; whatsapp: string | null; company?: string }) {
   const [state, action, pending] = useActionState<JoinState, FormData>(joinShop, {});
   if (state.known) {
-    const text = `Hello Henix ${branch}, I am ${state.known.name} (${state.known.phone}). Please send me my Henix customer page.`;
+    const text = `Hello ${company} ${branch}, I am ${state.known.name} (${state.known.phone}). Please send me my ${company} customer page.`;
     return (
       <div className="card">
-        <div className="notice ok">You are already a Henix customer with this number. For your safety we send your page link only to your own WhatsApp.</div>
+        <div className="notice ok">You are already a {company} customer with this number. For your safety we send your page link only to your own WhatsApp.</div>
         {whatsapp
           ? <a className="btn wa block" target="_blank" rel="noreferrer" href={waLink(whatsapp, text)}>Ask for my page on WhatsApp</a>
-          : <p className="small">Henix will send the link to your WhatsApp soon.</p>}
+          : <p className="small">{company} will send the link to your WhatsApp soon.</p>}
       </div>
     );
   }

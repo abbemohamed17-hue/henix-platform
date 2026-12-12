@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Money, Shell } from "@/components/Shell";
+import { MorningNotice } from "@/components/MorningNotice";
 import { ProductArt } from "@/components/ProductArt";
 import { fmtDateTime, pname , todayLocal } from "@/lib/format";
 import { ctx } from "@/lib/session";
@@ -53,6 +54,7 @@ export default async function Overview() {
   );
   return (
     <Shell ctx={c} title={t("overview.title")} back="/">
+      <MorningNotice c={c} />
       <div className="tiles" style={{ marginBottom: 14 }}>
         <Link className="tile" href="/stock"><small>{t("overview.in_stock")}</small><span className="big">{(stock ?? []).reduce((a, s) => a + s.bags, 0)}</span></Link>
         <Link className="tile" href="/reports?r=balances"><small>{t("overview.owed")}</small><span className="big"><Money minor={owed} currency={cur} /></span></Link>

@@ -2,8 +2,9 @@ import "server-only";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
-import { SOMALI_ENABLED, translator, type Locale } from "./i18n";
+import { asLocale, isLocale, translator, type Locale, type T } from "./i18n";
 import { supabaseServer } from "./supabase/server";
+import { brandOf, brandT, type Brand } from "./company";
 
 export type Role = "owner" | "storekeeper" | "sales_clerk" | "accountant" | "gate_clerk" | "production_operator" | "hr" | "mechanic";
 export type Permission = "reports" | "invoices" | "payments" | "expenses" | "customer_balances" | "orders" | "stock" | "mill" | "payroll";
@@ -20,17 +21,23 @@ export type Me = {
   permissions: Permission[];
   branches: Branch[];
   branch: Branch; // the branch the screens work on
+  company: Brand; // the login's company (name, logo, colours); Henix values when unknown
 };
 
+/** The screen language: a logged-in user's own choice (profiles.locale, set under My account);
+ *  for visitors on public pages the "locale" cookie from the small language switch; else English. */
 export const getLocale = cache(async (): Promise<Locale> => {
-  if (!SOMALI_ENABLED) return "en";
-  const c = (await cookies()).get("locale")?.value;
-  if (c === "en" || c === "so") return c;
   const me = await getMe();
-  return me?.locale ?? "so";
+  if (me) return me.locale;
+  return asLocale((await cookies()).get("locale")?.value);
 });
 
-export const getT = cache(async () => translator(await getLocale()));
+// Staff screens speak for the login's company (texts that name Henix name that company instead).
+export const getT = cache(async (): Promise<T> => {
+  const t = translator(await getLocale());
+  const me = await getMe();
+  return me ? brandT(t, me.company) : t;
+});
 
 export const getMe = cache(async (): Promise<Me | null> => {
   const sb = await supabaseServer();
@@ -38,9 +45,11 @@ export const getMe = cache(async (): Promise<Me | null> => {
   if (!auth.user) return null;
   const { data: p } = await sb.from("profiles").select("*").eq("id", auth.user.id).maybeSingle();
   if (!p || !p.is_active) return null;
-  const [{ data: perms }, { data: branches }] = await Promise.all([
+  // RLS: a login sees only its own company and that company's branches
+  const [{ data: perms }, { data: branches }, { data: company }] = await Promise.all([
     sb.from("profile_permissions").select("permission").eq("profile_id", p.id),
     sb.from("branches").select("*").order("code"),
+    sb.from("companies").select("name, short_name, logo_url, primary_color, accent_color, phone, whatsapp").maybeSingle(),
   ]);
   const all = (branches ?? []) as Branch[];
   // the owner can also open the mill (Nairobi); other unbound logins see the sales branches
@@ -54,8 +63,9 @@ export const getMe = cache(async (): Promise<Me | null> => {
   if (!branch) return null;
   return {
     id: p.id, full_name: p.full_name, role: p.role, staff_id: p.staff_id, branch_id: p.branch_id,
-    locale: p.locale, permissions: (perms ?? []).map((x) => x.permission as Permission),
+    locale: isLocale(p.locale) ? p.locale : "en", permissions: (perms ?? []).map((x) => x.permission as Permission),
     branches: p.branch_id ? all.filter((b) => b.id === p.branch_id) : sales, branch,
+    company: brandOf(company as Partial<Brand> | null),
   };
 });
 

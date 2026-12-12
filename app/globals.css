@@ -22,6 +22,7 @@ h3 { font-size: 1rem; }
 .logo { display: inline-flex; align-items: center; gap: 8px; font-weight: 800; letter-spacing: .02em; }
 .logo-mark { width: 30px; height: 30px; border-radius: 8px; background: var(--accent); color: var(--green); display: grid; place-items: center; font-weight: 900; }
 .logo img { display: block; height: 30px; width: auto; background: #fff; padding: 3px 8px; border-radius: 8px; }
+.logo-text { color: var(--green); background: #fff; padding: 3px 8px; border-radius: 8px; font-size: 1rem; }
 
 main { max-width: 1100px; margin: 0 auto; padding: 14px; }
 .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 14px; }
@@ -819,3 +820,21 @@ a.me-chip, a.top-user { color: inherit; text-decoration: none; }
 @media (min-width: 860px) { .lp-sticky { display: none; } }
 /* web shop: buttons inside the padded card body keep the card's margins */
 .shop-card > .btn.block, .shop-card > .qty-wrap { width: auto; }
+.notice.bad { background: #fbe3e1; color: #8a1f17; border-color: #f0b8b2; }
+.credit-bar { height: 10px; border-radius: 999px; background: #ebe7dc; overflow: hidden; margin: 6px 0; }
+.credit-bar > span { display: block; height: 100%; background: var(--ok-text); }
+.credit-bar.warn > span { background: #c99a1d; }
+.credit-bar.block > span { background: #b3261e; }
+
+/* F4: small language switch on public pages (EN · SO · SW) */
+.lang-switch { display: inline-flex; gap: 4px; }
+.lang-switch .lang { min-height: 32px; min-width: 38px; padding: 0 8px; border: 1px solid var(--border); border-radius: 8px; background: #fff; color: var(--text); font: inherit; font-size: .8rem; font-weight: 600; cursor: pointer; }
+.header .lang-switch button.lang { min-height: 32px; }
+.lang-switch .lang.on, .header .lang-switch button.lang.on { background: var(--green); border-color: var(--green); color: #fff; }
+.lang-picker { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.lang-picker label { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; background: #fff; cursor: pointer; }
+/* demo site (DEMO_MODE=1) */
+.demo-banner { position: sticky; top: 0; z-index: 60; background: #7a4b00; color: #fff; text-align: center; font-size: 13px; font-weight: 600; padding: 6px 12px; }
+.demo-dialog { position: fixed; inset: 0; z-index: 70; background: rgba(0, 0, 0, .45); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.demo-dialog .card { max-width: 420px; width: 100%; margin: 0; }
+@media print { .demo-banner, .demo-dialog { display: none !important; } }

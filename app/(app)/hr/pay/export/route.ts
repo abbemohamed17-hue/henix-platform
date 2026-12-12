@@ -20,7 +20,7 @@ export async function GET(req: Request) {
   const name = new Map((names ?? []).map((n) => [n.id, n]));
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet(`Pay ${month}`);
-  ws.addRow([`Henix ${me.branch.name}`, "Pay records", month, me.branch.currency]);
+  ws.addRow([`${me.company.short_name} ${me.branch.name}`, "Pay records", month, me.branch.currency]);
   ws.addRow([]);
   ws.addRow(["Payslip", "Staff no", "Name", "Period from", "Period to", "Paid on", "Method", "Gross", "Deductions", "Net", "Note"]);
   ws.getRow(3).font = { bold: true };

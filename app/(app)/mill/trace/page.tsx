@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Shell } from "@/components/Shell";
 import { one, type SP } from "@/lib/flash";
-import { fmtDate } from "@/lib/format";
+import { fmtDate, fmtDateTime } from "@/lib/format";
 import { kg } from "@/lib/mill";
 import { ctx } from "@/lib/session";
 import { supabaseServer } from "@/lib/supabase/server";
@@ -25,6 +25,9 @@ export default async function TracePage({ searchParams }: { searchParams: SP }) 
     else if (!data) err = "No lot with that number.";
     else t = data as Trace;
   }
+  // the lot's QR code: labels for everyone here, scan count for the owner
+  const code = t ? (await (await supabaseServer()).from("lot_labels").select("lot_id, scan_count, last_scanned_at")
+    .eq("lot_no", t.lot.lot_no).maybeSingle()).data as { lot_id: string; scan_count: number; last_scanned_at: string | null } | null : null;
   const step = (n: number, title: string, body: React.ReactNode) => (
     <div className="card"><small className="muted">Step {n}</small><h3 style={{ margin: "2px 0" }}>{title}</h3><div>{body}</div></div>
   );
@@ -38,7 +41,12 @@ export default async function TracePage({ searchParams }: { searchParams: SP }) 
       {err && <div className="notice warn">{err}</div>}
       {t && (
         <>
-          {step(1, "The lot", <>{t.lot.product} · lot <b>{t.lot.lot_no}</b> in {t.lot.branch} · {t.lot.bags} bags · {fmtDate(t.lot.received_on)}</>)}
+          {step(1, "The lot", <>{t.lot.product} · lot <b>{t.lot.lot_no}</b> in {t.lot.branch} · {t.lot.bags} bags · {fmtDate(t.lot.received_on)}
+            {code && <div className="row" style={{ marginTop: 8, alignItems: "center" }}>
+              <Link className="btn secondary" href={`/mill/labels?lot=${code.lot_id}`}>Print labels</Link>
+              {c.me.role === "owner" && <span className="small muted">QR checked {code.scan_count} time{code.scan_count === 1 ? "" : "s"}
+                {code.last_scanned_at ? ` · last ${fmtDateTime(code.last_scanned_at)}` : ""}</span>}
+            </div>}</>)}
           {t.batch ? step(2, "The production batch", <>Batch <b>{t.batch.number}</b> made at Nairobi on {fmtDate(t.batch.produced_on)} · {t.batch.bags} bags{t.batch.recipe_version ? ` · recipe v${t.batch.recipe_version}` : ""}</>)
             : step(2, "The production batch", <span className="muted">This lot came in before Nairobi recorded production in the system.</span>)}
           {t.inputs.length > 0 && (

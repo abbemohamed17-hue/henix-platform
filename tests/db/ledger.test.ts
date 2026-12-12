@@ -179,8 +179,7 @@ describe("selling (phase 2)", () => {
       await c.query("select record_payment($1, 6000, 'bank', $2)", [cust, inv]);
       expect((await one<{ status: string }>(c, "select status from orders where id = $1", [ord])).status).toBe("paid");
       expect(await all(c, "select * from orders where sold_by_staff_id is null")).toHaveLength(0);
-      // credit limit: 1000 USD limit, a 41-bag order (1025 USD) is refused
-      const big = (await one<{ id: string }>(c, "select create_order($1, $2, 'whatsapp', $3::jsonb) id", [w.mog, cust, lines([w.dairy, 41])])).id;
-      expect(await errorOf(c, "select confirm_order($1)", [big])).toMatch(/credit limit/);
+      // credit limit: 1000 USD limit, a 41-bag order (1025 USD) is refused (since 0062 already when it is made)
+      expect(await errorOf(c, "select create_order($1, $2, 'whatsapp', $3::jsonb)", [w.mog, cust, lines([w.dairy, 41])])).toMatch(/credit limit/);
     }));
 });

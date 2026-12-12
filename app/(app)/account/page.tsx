@@ -3,7 +3,8 @@ import type { SP } from "@/lib/flash";
 import { googleEnabled } from "@/lib/google";
 import { ctx } from "@/lib/session";
 import { supabaseServer } from "@/lib/supabase/server";
-import { changePassword, connectGoogle, disconnectGoogle, saveMyDetails } from "./actions";
+import { changePassword, connectGoogle, disconnectGoogle, saveMyDetails, saveMyLanguage } from "./actions";
+import { LOCALES, LOCALE_NAMES } from "@/lib/i18n";
 import { PasswordInput } from "@/components/PasswordInput";
 
 // "My account": how this person logs in. Open to every role.
@@ -18,8 +19,20 @@ export default async function AccountPage({ searchParams }: { searchParams: SP }
     ? await sb.from("staff").select("title, staff_no").eq("id", c.me.staff_id).maybeSingle()
     : { data: null };
   return (
-    <Shell ctx={c} title="My account" back="/">
+    <Shell ctx={c} title={c.t("account.title")} back="/">
       <Flash sp={sp} />
+      <div className="card" id="language">
+        <h2>{c.t("account.lang_title")}</h2>
+        <p className="muted">{c.t("account.lang_help")}</p>
+        <form action={saveMyLanguage}>
+          <div className="lang-picker" role="radiogroup" aria-label={c.t("account.lang_title")}>
+            {LOCALES.map((l) => (
+              <label key={l}><input type="radio" name="locale" value={l} defaultChecked={l === c.locale} /> {LOCALE_NAMES[l]}</label>
+            ))}
+          </div>
+          <button className="btn" type="submit">{c.t("common.save")}</button>
+        </form>
+      </div>
       <div className="card">
         <h2>Name and job title</h2>
         <form action={saveMyDetails} className="grid2">

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Flash, Shell } from "@/components/Shell";
-import type { SP } from "@/lib/flash";
+import { one, type SP } from "@/lib/flash";
 import { fmtDate , todayLocal } from "@/lib/format";
 import { millCtx } from "@/lib/mill";
 import { supabaseServer } from "@/lib/supabase/server";
@@ -25,6 +25,9 @@ export default async function ProductionPage({ searchParams }: { searchParams: S
   const todayBags = posted.filter((b) => b.produced_on === today).reduce((a, b) => a + b.bags_out, 0);
   const weekBags = posted.filter((b) => b.produced_on >= todayLocal(new Date(Date.now() - 6 * 864e5))).reduce((a, b) => a + b.bags_out, 0);
   const canMake = me.role === "owner" || me.role === "production_operator";
+  // prefill from the production plan (/mill/plan): ?product=<id>&bags=<n>
+  const preProduct = (products ?? []).some((p) => p.id === one(sp.product)) ? one(sp.product) : undefined;
+  const preBags = /^\d{1,6}$/.test(one(sp.bags)) ? one(sp.bags) : undefined;
   return (
     <Shell ctx={c} title="Production batches" back="/">
       <Flash sp={sp} />
@@ -39,9 +42,9 @@ export default async function ProductionPage({ searchParams }: { searchParams: S
           <h2>New batch</h2>
           <form action={createBatch}>
             <div className="form-grid">
-              <div className="field"><label>Product</label><select name="product_id" required>
+              <div className="field"><label>Product</label><select name="product_id" required defaultValue={preProduct}>
                 {(products ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}{hasRecipe.has(p.id) ? "" : " (no recipe)"}</option>)}</select></div>
-              <div className="field"><label>Bags produced</label><input name="bags" inputMode="numeric" required /></div>
+              <div className="field"><label>Bags produced</label><input name="bags" inputMode="numeric" required defaultValue={preBags} /></div>
               <div className="field"><label>Date</label><input type="date" name="produced_on" defaultValue={today} /></div>
               <div className="field"><label>Note (optional)</label><input name="note" placeholder="Shift A, pellet mill PM-1" /></div>
             </div>

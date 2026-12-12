@@ -10,6 +10,9 @@ import { ctx } from "@/lib/session";
 import { supabaseServer } from "@/lib/supabase/server";
 import { addExpense, cancelExpense, editExpense, setExpensePhoto, undoPayment } from "./actions";
 import { PhotoInput } from "@/components/PhotoInput";
+import { methodWithRef } from "@/lib/payments";
+import { Forecast } from "./Forecast";
+import { Mpesa } from "./Mpesa";
 
 const CATEGORIES = ["Transport", "Fuel", "Rent", "Wages", "Loading", "Phone and internet", "Repairs", "Other"];
 
@@ -17,10 +20,12 @@ export default async function MoneyPage({ searchParams }: { searchParams: SP }) 
   const c = await ctx();
   const { t, me } = c;
   const tabs = moneyTabs(me);
-  if (!tabs.invoices && !tabs.payments && !tabs.expenses) redirect(`/?err=${encodeURIComponent("You do not have access to money. Ask the owner if you need it.")}`);
+  if (!tabs.invoices && !tabs.payments && !tabs.expenses && !tabs.forecast && !tabs.mpesa) redirect(`/?err=${encodeURIComponent("You do not have access to money. Ask the owner if you need it.")}`);
   const sp = await searchParams;
-  const tab = (["invoices", "payments", "expenses"] as const).find((x) => x === one(sp.tab) && tabs[x])
-    ?? (tabs.invoices ? "invoices" : tabs.payments ? "payments" : "expenses");
+  const tab = (["invoices", "payments", "expenses", "forecast", "mpesa"] as const).find((x) => x === one(sp.tab) && tabs[x])
+    ?? (tabs.invoices ? "invoices" : tabs.payments ? "payments" : tabs.expenses ? "expenses" : tabs.forecast ? "forecast" : "mpesa");
+  // payments search: payment number or transaction reference (characters that break the filter are dropped)
+  const q = (one(sp.q) || "").trim().slice(0, 60).replace(/[%,()"\\_*]/g, "");
   const write = ["owner", "sales_clerk"].includes(me.role);
   const showCancelled = one(sp.cancelled) === "1";
   const sb = await supabaseServer();
@@ -29,9 +34,11 @@ export default async function MoneyPage({ searchParams }: { searchParams: SP }) 
   if (!showCancelled) invQ = invQ.eq("is_void", false);
   let expQ = sb.from("expenses").select("*").eq("branch_id", b).order("spent_on", { ascending: false }).limit(100);
   if (!showCancelled) expQ = expQ.is("cancelled_at", null);
+  let payQ = sb.from("customer_payments").select("*, customers(name), invoices(number)").eq("branch_id", b).order("paid_on", { ascending: false }).limit(100);
+  if (q) payQ = payQ.or(`number.ilike.%${q}%,reference.ilike.%${q}%,reference.ilike.%${q.replace(/\s/g, "")}%`);
   const [inv, pay, exp, custs] = await Promise.all([
     tab === "invoices" ? invQ : null,
-    tab === "payments" ? sb.from("customer_payments").select("*, customers(name), invoices(number)").eq("branch_id", b).order("paid_on", { ascending: false }).limit(100) : null,
+    tab === "payments" ? payQ : null,
     tab === "expenses" ? expQ : null,
     tab === "invoices" ? sb.from("customers").select("id, name").eq("branch_id", b) : null,
   ]);
@@ -54,7 +61,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: SP }) 
       <Flash sp={sp} />
       {me.role === "accountant" && <div className="notice info">{t("common.read_only")}</div>}
       <div className="row" style={{ marginBottom: 12 }}>
-        {(["invoices", "payments", "expenses"] as const).filter((x) => tabs[x]).map((x) => (
+        {(["invoices", "payments", "expenses", "forecast", "mpesa"] as const).filter((x) => tabs[x]).map((x) => (
           <Link key={x} href={`/money?tab=${x}`} className={`btn small ${tab === x ? "" : "secondary"}`}>{t(`money.${x}`)}</Link>
         ))}
       </div>
@@ -74,11 +81,18 @@ export default async function MoneyPage({ searchParams }: { searchParams: SP }) 
       {pay && (
         <div className="card table-wrap">
           {write && <p className="small muted">{t("money.add_payment")}: <Link href="/customers">{t("menu.customers")}</Link></p>}
+          <form className="row" role="search" style={{ gap: 6, marginBottom: 8 }}>
+            <input type="hidden" name="tab" value="payments" />
+            <input name="q" defaultValue={q} placeholder={t("money.search_payments")} style={{ flex: 1 }} />
+            <button className="btn small" type="submit">Search</button>
+            {q && <Link className="btn small secondary" href="/money?tab=payments">Clear</Link>}
+          </form>
+          {q && (pay.data ?? []).length === 0 && <p className="muted small">Nothing found for “{q}”.</p>}
           <table>
             <thead><tr><th>#</th><th>{t("common.date")}</th><th>{t("orders.customer")}</th><th>{t("money.method")}</th><th>{t("invoice.number")}</th><th className="right">{t("common.amount")}</th>{write && <th></th>}</tr></thead>
             <tbody>{(pay.data ?? []).map((p) => (
               <tr key={p.id}><td className="small">{p.number}{undone.has(p.id) && <> <span className="badge warn">Undone</span></>}</td><td>{fmtDate(p.paid_on)}</td><td>{p.customers?.name}</td>
-                <td>{t(`method.${p.method}` as never)}{p.reference ? <div className="small muted">{p.reference}</div> : null}</td>
+                <td>{t(`method.${p.method}` as never)}{p.reference ? <div className="small muted" title={methodWithRef(p.method, p.reference)}>{p.reference}</div> : null}</td>
                 <td className="small">{p.invoices?.number}</td><td className="right"><Money minor={p.amount_minor} currency={p.currency} /></td>
                 {write && <td>{Number(p.amount_minor) > 0 && !undone.has(p.id) && (
                   <details><summary className="small">Undo</summary>
@@ -92,6 +106,8 @@ export default async function MoneyPage({ searchParams }: { searchParams: SP }) 
           </table>
         </div>
       )}
+      {tab === "mpesa" && <Mpesa me={me} all={one(sp.all) === "1"} />}
+      {tab === "forecast" && <Forecast me={me} start={one(sp.start) ?? ""} late={one(sp.set) === "1" ? one(sp.late) === "1" : true} />}
       {exp && (
         <>
           {write && (

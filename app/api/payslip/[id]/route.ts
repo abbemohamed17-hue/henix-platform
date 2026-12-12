@@ -8,7 +8,8 @@ export const dynamic = "force-dynamic";
 
 // Payslip PDF. Read through RLS: the person, HR/owner of the branch, or the accountant with the payroll tick.
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  if (!(await getMe())) return new Response("Unauthorized", { status: 401 });
+  const me = await getMe();
+  if (!me) return new Response("Unauthorized", { status: 401 });
   const { id } = await params;
   const sb = await supabaseServer();
   const { data: p } = await sb.from("salary_payments").select("*, branches(name)").eq("id", id).maybeSingle();
@@ -16,7 +17,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const { data: n } = await sb.from("staff_names").select("staff_no, full_name").eq("id", p.staff_id).maybeSingle();
   const money = (v: number) => formatMinor(v, p.currency);
   const bytes = await renderDoc({
-    title: "Payslip", number: p.number ?? "", branch: (p.branches as { name: string } | null)?.name ?? "",
+    brand: me.company, title: "Payslip", number: p.number ?? "", branch: (p.branches as { name: string } | null)?.name ?? "",
     meta: [["Name", n?.full_name ?? ""], ["Staff no", n?.staff_no ?? ""], ["Period", `${fmtDate(p.period_from)} - ${fmtDate(p.period_to)}`],
       ["Paid on", fmtDate(p.paid_on)], ["Paid by", p.method.replace("_", " ")]],
     columns: [{ label: "Item", width: 380 }, { label: `Amount (${p.currency})`, width: 135, align: "right" }],

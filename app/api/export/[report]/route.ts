@@ -21,7 +21,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ report: 
   const ws = wb.addWorksheet(t(rep.title).slice(0, 31));
   // balances and stock value are the position right now: they ignore the date range, so say so
   const asOf = report === "balances" || report === "stock_value";
-  ws.addRow([`Henix ${me.branch.name}`, t(rep.title), asOf ? `as of ${today}` : `${from} – ${to}`]);
+  ws.addRow([`${me.company.short_name} ${me.branch.name}`, t(rep.title), asOf ? `as of ${today}` : `${from} – ${to}`]);
   ws.addRow([]);
   ws.addRow(rep.cols.map((c) => t(c.label) + (c.money ? ` (${rep.currency})` : "")));
   ws.getRow(3).font = { bold: true };

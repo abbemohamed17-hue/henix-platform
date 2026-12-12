@@ -16,7 +16,7 @@ insert into public.products (name, name_so, bag_size_kg, import_name) values
   ('Broiler Finisher 50kg', 'Quudka Digaagga Hilibka (Dhammaad) 50kg', 50, 'Broiler Finisher'),
   ('Goat and Sheep Pellets 50kg', 'Quudka Riyaha iyo Idaha 50kg', 50, 'Goat Pellets'),
   ('Camel Supplement 50kg', 'Kaabka Geela 50kg', 50, 'Camel Supplement')
-on conflict (import_name, bag_size_kg) do nothing;
+on conflict (company_id, import_name, bag_size_kg) do nothing;
 
 insert into public.product_prices (product_id, branch_id, price_minor, currency, valid_from)
 select p.id, b.id, v.price, 'USD', now() - interval '1 minute'
