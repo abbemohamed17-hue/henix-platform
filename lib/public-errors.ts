@@ -12,6 +12,10 @@ const KNOWN: [RegExp, string][] = [
   [/not enough stock/i, "We do not have that many bags right now. Please order fewer."],
   [/not sold|unknown product|no price/i, "One of the products is not for sale right now."],
   [/still being processed/i, "Your order is being sent. Please wait a moment."],
+  [/too many complaints/i, "You sent several messages today. Please message Henix on WhatsApp."],
+  [/delivery you received/i, "Choose one of the deliveries you received."],
+  [/kind of complaint/i, "Choose what kind of problem it is."],
+  [/write what is wrong/i, "Write what is wrong."],
 ];
 
 export function publicError(message: string | null | undefined): string {
