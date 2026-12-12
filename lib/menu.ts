@@ -142,4 +142,6 @@ export const moneyTabs = (me: Me) => ({
   invoices: me.role !== "accountant" || me.permissions.includes("invoices"),
   payments: me.role !== "accountant" || me.permissions.includes("payments"),
   expenses: me.role !== "accountant" || me.permissions.includes("expenses"),
+  // cash forecast: the owner, or an accountant with the reports tick
+  forecast: me.role === "owner" || (me.role === "accountant" && me.permissions.includes("reports")),
 });

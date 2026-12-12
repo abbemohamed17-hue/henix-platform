@@ -108,3 +108,30 @@ export async function setExpensePhoto(f: FormData) {
   revalidatePath("/money");
   back(path, "ok", "Photo saved.");
 }
+
+/** Owner: add money that will go out on a date (rent, a truck, salaries) to the cash forecast. */
+export async function addPlannedExpense(f: FormData) {
+  const { me, t } = await ctx({ roles: ["owner"] });
+  const path = "/money?tab=forecast";
+  const amount = toMinor(String(f.get("amount") ?? ""));
+  if (!amount) back(path, "err", t("err.generic", { what: t("common.amount") }));
+  const sb = await supabaseServer();
+  const { error } = await sb.rpc("add_planned_expense", {
+    p_branch: me.branch.id, p_due_on: String(f.get("due_on") || "") || null,
+    p_amount_minor: amount, p_note: String(f.get("note") ?? ""),
+  });
+  if (error) back(path, "err", dbError(t, error.message));
+  revalidatePath("/money");
+  back(path, "ok", t("common.saved"));
+}
+
+/** Owner: take a planned expense off the plan (paid, or no longer needed). It stays in the history. */
+export async function cancelPlannedExpense(f: FormData) {
+  const { t } = await ctx({ roles: ["owner"] });
+  const path = "/money?tab=forecast";
+  const sb = await supabaseServer();
+  const { error } = await sb.rpc("cancel_planned_expense", { p_id: String(f.get("id")) });
+  if (error) back(path, "err", dbError(t, error.message));
+  revalidatePath("/money");
+  back(path, "ok", "Taken off the plan.");
+}
