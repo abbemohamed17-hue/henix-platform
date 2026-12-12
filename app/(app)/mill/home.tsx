@@ -8,6 +8,7 @@ import { SECTIONS } from "@/lib/demo-mill";
 import { greeting, NeedsAttention, type Attention } from "@/components/Modules";
 import { Icon } from "@/components/Icon";
 import { kg, tonnes } from "@/lib/mill";
+import { loadCost } from "@/lib/mill-plan-data";
 import { opsAttention } from "@/lib/ops-attention";
 import type { Ctx } from "@/lib/session";
 import { supabaseServer } from "@/lib/supabase/server";
@@ -42,6 +43,11 @@ export async function MillLiveHome({ c, view = {} }: { c: Ctx; view?: Record<str
   for (const m of (mach ?? []).filter((x) => x.status === "down")) attn.push({ tag: "Stopped", title: `${m.code} ${m.name} is not running`, href: `/mill/machines/${m.id}`, action: "Open", tone: "bad" });
   for (const m of (mach ?? []).filter((x) => x.status !== "down" && x.next_service_on && x.next_service_on <= today)) attn.push({ tag: "Service due", title: `${m.code} ${m.name}, due ${m.next_service_on}`, href: `/mill/machines/${m.id}`, action: "Plan work" });
   for (const r of low) attn.push({ tag: "Low", title: `${r.name}: ${kg(r.kg)} left`, href: "/mill/raw-store", action: "View store" });
+  // cost per bag today (D1): products whose margin fell under the owner's alert
+  if (me.role === "owner" || (me.role === "accountant" && me.permissions.includes("mill"))) {
+    const under = (await loadCost(sb, me.branch).catch(() => ({ rows: [] }))).rows.filter((r) => r.alert);
+    if (under.length) attn.push({ tag: "Margin", title: under.length === 1 ? `${under[0].name}: margin ${under[0].margin?.pct}% is under ${under[0].thresholdPct}%` : `${under.length} products under the margin alert`, href: "/mill/cost", action: "See costs", tone: "bad" });
+  }
   attn.push(...(await opsAttention(c)));
   const demo = demoEnabled() ? SECTIONS.filter((s) => !REAL.has(s.key)) : [];
   const list = view.list === "batches" ? "batches" : view.list === "machines" ? "machines" : "deliveries";
