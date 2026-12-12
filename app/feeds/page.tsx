@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ContactForm } from "@/components/ContactForm";
 import { Logo } from "@/components/Shell";
 import { ProductArt, productPhoto } from "@/components/ProductArt";
 import { appUrl } from "@/lib/format";
@@ -185,6 +186,13 @@ export default async function Landing() {
         </div>
       </section>
 
+      <section id="ask" className="lp-section">
+        <div className="lp-wrap" style={{ maxWidth: 720 }}>
+          <div className="lp-head"><h2>Ask us anything</h2><p>Prices for a big order, delivery, or a problem with a bag. We answer on WhatsApp or by email.</p></div>
+          <div className="card"><ContactForm code={SHOP} /></div>
+        </div>
+      </section>
+
       <footer id="contact" className="lp-foot">
         <div className="lp-wrap lp-foot-grid">
           <div><Logo /><p>Quality animal feed from our mill in Nairobi, Kenya.</p></div>
@@ -199,6 +207,7 @@ export default async function Landing() {
             <b>Shop</b>
             <p><a href={shopUrl}>Order online</a></p>
             <p><a href={`${shopUrl}/join`}>Your own customer page</a></p>
+            <p><a href="#ask">Ask a question</a></p>
           </div>
         </div>
         <div className="lp-wrap lp-foot-end">

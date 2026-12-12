@@ -93,3 +93,4 @@ public website and automatic WhatsApp messages are phase 7. Do not connect scale
 - Invoice/receipt PDFs sent on WhatsApp use signed, expiring links (`PDF_LINK_SECRET`).
 - Tests: `npm test` rebuilds a local Postgres DB (`scripts/local-db.sh`, auth stub in `supabase/local/`).
 - The app runs in English only (user request 2026-12-06); Somali texts kept in dict.ts behind `SOMALI_ENABLED` in lib/i18n.
+- Inbox (`/inbox`, migration 0059): `inbox_items` filled by triggers (public `link` orders, self sign-ups, page requests), the website contact form (`public_inbox_message`) and the email webhook `/api/inbox/email?branch=<code>` (secret `INBOX_WEBHOOK_SECRET`, header `x-inbox-key`). Owner sees email; sales clerk the rest. The top bar bell counts new inbox rows.
