@@ -44,6 +44,7 @@ machine_status: DELETE,INSERT,SELECT,UPDATE
 machines: INSERT,SELECT,UPDATE
 material_branch_settings: DELETE,INSERT,SELECT,UPDATE
 materials: DELETE,INSERT,SELECT,UPDATE
+mill_plan_settings: SELECT
 mill_stock_by_product: DELETE,INSERT,SELECT,UPDATE
 morning_report_reads: SELECT
 order_lines: SELECT
@@ -55,6 +56,7 @@ price_list_tiers: SELECT
 price_lists: SELECT
 planned_expenses: SELECT
 product_branch_settings: DELETE,INSERT,SELECT,UPDATE
+product_margin_alerts: SELECT
 product_prices: DELETE,INSERT,SELECT,UPDATE
 products: DELETE,INSERT,SELECT,UPDATE
 profile_permissions: DELETE,INSERT,SELECT,UPDATE
@@ -64,6 +66,7 @@ quote_lines: SELECT
 quote_views: SELECT
 quotes: SELECT
 raw_by_delivery: DELETE,INSERT,SELECT,UPDATE
+raw_price_overrides: SELECT
 raw_stock: DELETE,INSERT,SELECT,UPDATE
 receipt_lines: DELETE,INSERT,SELECT,UPDATE
 receipts: DELETE,INSERT,SELECT,UPDATE
