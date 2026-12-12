@@ -79,6 +79,8 @@ lot_recall(uuid) [definer]
 make_customer_page(uuid,boolean) [definer]
 mark_delivered(uuid) [definer]
 mark_inbox_seen(uuid) [definer]
+mark_morning_read(uuid,date) [definer]
+morning_report(uuid,date,integer) [definer]
 normalize_phone(text)
 order_status_link(uuid) [definer]
 order_total(uuid) [definer]
