@@ -3,6 +3,7 @@ audit_log: SELECT
 batch_inputs: DELETE,INSERT,SELECT,UPDATE
 batches: DELETE,INSERT,SELECT,UPDATE
 branches: DELETE,INSERT,SELECT,UPDATE
+complaints: SELECT
 current_prices: DELETE,INSERT,SELECT,UPDATE
 current_salaries: DELETE,INSERT,SELECT,UPDATE
 customer_balances: DELETE,INSERT,SELECT,UPDATE
@@ -29,6 +30,7 @@ invites: DELETE,INSERT,SELECT,UPDATE
 invoice_adjustments: SELECT
 invoice_status: DELETE,INSERT,SELECT,UPDATE
 invoices: SELECT,UPDATE
+lab_results: SELECT
 leave_balances: DELETE,INSERT,SELECT,UPDATE
 leave_requests: SELECT
 leave_types: DELETE,INSERT,SELECT,UPDATE
@@ -48,6 +50,7 @@ product_prices: DELETE,INSERT,SELECT,UPDATE
 products: DELETE,INSERT,SELECT,UPDATE
 profile_permissions: DELETE,INSERT,SELECT,UPDATE
 profiles: DELETE,INSERT,SELECT,UPDATE
+qc_holds: SELECT
 quote_lines: SELECT
 quotes: SELECT
 raw_by_delivery: DELETE,INSERT,SELECT,UPDATE
