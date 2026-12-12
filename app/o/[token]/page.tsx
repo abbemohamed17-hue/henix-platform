@@ -14,7 +14,8 @@ import { submitOrder } from "./actions";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Henix", robots: { index: false, follow: false } };
 
-type Prod = { id: string; name: string; name_so: string | null; bag_size_kg: number; price_minor: number; currency: string; stock: "in" | "low" | "out" };
+type Prod = { id: string; name: string; name_so: string | null; bag_size_kg: number; price_minor: number; currency: string; stock: "in" | "low" | "out";
+  tiers?: { min_bags: number; price_minor: number }[] };
 type Order = { number: string; status: string; currency: string; customer_name: string; total_minor: number;
   lines: { name: string; name_so: string | null; bags: number; unit_price_minor: number }[] };
 type View = { state: "open" | "ordered" | "expired"; branch: { name: string; whatsapp: string | null; currency?: string };
@@ -76,7 +77,8 @@ export default async function PublicOrder({ params, searchParams }: { params: Pr
           <ProductArt name={p.name} kg={p.bag_size_kg} size={52} />
           <div style={{ flex: 1 }}>
             <b>{pname(p, locale)}</b>
-            <div className="small">{formatMinor(p.price_minor, p.currency)} ·{" "}
+            <div className="small">{formatMinor(p.price_minor, p.currency)}
+              {(p.tiers ?? []).map((x) => <span key={x.min_bags}> · {x.min_bags}+ {t("common.bags")}: {formatMinor(x.price_minor, p.currency)}</span>)} ·{" "}
               <span className={`badge ${p.stock === "in" ? "ok" : "warn"}`}>{p.stock === "in" ? t("stock.in") : p.stock === "low" ? t("stock.low_word") : t("stock.out")}</span>
             </div>
           </div>

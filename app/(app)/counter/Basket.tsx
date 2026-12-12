@@ -4,6 +4,10 @@ import { SubmitButton } from "@/components/SubmitButton";
 import { ProductArt } from "@/components/ProductArt";
 import { QtyInput } from "@/components/QtyInput";
 import { toMinor } from "@/lib/money";
+import { CreditNotice } from "@/components/CreditNotice";
+import { customerPrice } from "@/lib/pricing";
+import type { CreditNumbers } from "@/lib/credit";
+import type { CustomerList } from "@/lib/pricing";
 
 type P = { id: string; name: string; kg: number; price_minor: number; currency: string; available: number; stockWord: string; low: boolean };
 type L = Record<string, string>;
@@ -12,23 +16,32 @@ const fmt = (minor: number, cur: string) =>
   `${cur === "USD" ? "$" : cur + " "}${Math.floor(minor / 100).toLocaleString("en-US")}.${String(minor % 100).padStart(2, "0")}`;
 
 /** Product tiles + basket. A typed price can only lower the list price (discount); the database checks it again. */
-export function Basket({ products, customers, labels, action }: {
+export function Basket({ products, customers, labels, action, terms = {}, isOwner = false, creditLabels }: {
   products: P[]; customers: { id: string; name: string }[]; labels: L; action: (f: FormData) => void;
+  terms?: Record<string, { credit: CreditNumbers; list: CustomerList; listName: string | null }>; isOwner?: boolean;
+  creditLabels: { warn: string; block: string; ownerOnly: string; letThrough: string; reason: string };
 }) {
   const [bags, setBags] = useState<Record<string, number>>({});
   const [price, setPrice] = useState<Record<string, string>>({}); // typed price per bag (discount), as text
+  const [customer, setCustomer] = useState("");
+  const term = customer ? terms[customer] : undefined;
+  // the customer's price (price list + volume tier), the same rule as the database
+  const listPrice = (p: P) => customerPrice(p.price_minor, term?.list ?? null, p.id, bags[p.id] ?? 1);
   const unit = (p: P) => {
     const v = price[p.id];
-    if (v === undefined || v.trim() === "") return p.price_minor;
+    const lp = listPrice(p);
+    if (v === undefined || v.trim() === "") return lp;
     const n = toMinor(v); // integer maths on the text, never float cents
-    return n !== null ? Math.min(n, p.price_minor) : p.price_minor;
+    return n !== null ? Math.min(n, lp) : lp;
   };
   const [requestKey] = useState(() => crypto.randomUUID()); // one key per basket: a double tap sells once
   const [method, setMethod] = useState("cash");
-  const [customer, setCustomer] = useState("");
   const [paid, setPaid] = useState(""); // part payment: empty = pays everything
   const lines = products.filter((p) => (bags[p.id] ?? 0) > 0);
-  const total = useMemo(() => lines.reduce((a, p) => a + unit(p) * bags[p.id], 0), [lines, bags, price]); // eslint-disable-line react-hooks/exhaustive-deps
+  const total = useMemo(() => lines.reduce((a, p) => a + unit(p) * bags[p.id], 0), [lines, bags, price, customer]); // eslint-disable-line react-hooks/exhaustive-deps
+  const paidMinor = toMinor(paid);
+  // the part that goes on the customer's balance: all of it on credit, the rest of a part payment
+  const onCredit = !customer ? 0 : method === "credit" ? total : paid.trim() && paidMinor !== null && paidMinor < total ? total - paidMinor : 0;
   const cur = products[0]?.currency ?? "USD";
   const set = (id: string, n: number) => setBags((b) => ({ ...b, [id]: Math.max(0, Math.floor(n || 0)) }));
 
@@ -40,7 +53,7 @@ export function Basket({ products, customers, labels, action }: {
             onClick={() => set(p.id, (bags[p.id] ?? 0) + 1)} disabled={p.available <= 0}>
             <ProductArt name={p.name} kg={p.kg} size={56} />
             <span>{p.name}</span>
-            <span className="small muted">{fmt(p.price_minor, p.currency)} · <span className={p.low ? "badge warn" : ""}>{p.stockWord}</span></span>
+            <span className="small muted">{fmt(listPrice(p), p.currency)} · <span className={p.low ? "badge warn" : ""}>{p.stockWord}</span></span>
             {(bags[p.id] ?? 0) > 0 && <span className="big">× {bags[p.id]}</span>}
           </button>
         ))}
@@ -52,9 +65,9 @@ export function Basket({ products, customers, labels, action }: {
         {lines.map((p) => (
           <div key={p.id} className="row between" style={{ marginBottom: 8 }}>
             <div style={{ flex: 1 }}>{p.name}
-              <div className="small muted">{fmt(unit(p) * bags[p.id], cur)}{unit(p) < p.price_minor && <> · discount {fmt((p.price_minor - unit(p)) * bags[p.id], cur)}</>}</div>
-              <label className="small" style={{ marginTop: 4 }}>Price per bag (list {fmt(p.price_minor, cur)})
-                <input inputMode="decimal" style={{ maxWidth: 140, minHeight: 36 }} value={price[p.id] ?? (p.price_minor / 100).toFixed(2)}
+              <div className="small muted">{fmt(unit(p) * bags[p.id], cur)}{unit(p) < listPrice(p) && <> · discount {fmt((listPrice(p) - unit(p)) * bags[p.id], cur)}</>}</div>
+              <label className="small" style={{ marginTop: 4 }}>Price per bag ({term?.listName ?? "list"} {fmt(listPrice(p), cur)})
+                <input inputMode="decimal" style={{ maxWidth: 140, minHeight: 36 }} value={price[p.id] ?? (listPrice(p) / 100).toFixed(2)}
                   onChange={(e) => setPrice((x) => ({ ...x, [p.id]: e.target.value }))} /></label>
             </div>
             <QtyInput value={bags[p.id]} onChange={(x) => set(p.id, x)} label={labels.bags} max={Math.max(p.available, 1)} quick />
@@ -97,6 +110,7 @@ export function Basket({ products, customers, labels, action }: {
             <div className="field"><label>{labels.reference}</label><input name="reference" /></div>
           )}
         </div>
+        {term && <CreditNotice n={term.credit} extra={onCredit} currency={cur} isOwner={isOwner} labels={creditLabels} />}
         <SubmitButton className="btn accent block" disabled={lines.length === 0} pendingText="Selling…">{labels.post} · {fmt(total, cur)}</SubmitButton>
       </div>
     </form>

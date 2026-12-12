@@ -6,6 +6,7 @@ import { dbError } from "@/lib/i18n";
 import { toBags, toMinor } from "@/lib/money";
 import { ctx } from "@/lib/session";
 import { supabaseServer } from "@/lib/supabase/server";
+import { creditPass, dropPass } from "@/lib/credit-server";
 
 const s = (f: FormData, k: string) => { const v = String(f.get(k) ?? "").trim(); return v === "" ? null : v; };
 
@@ -25,10 +26,12 @@ export async function createQuote(f: FormData) {
 }
 
 export async function convertQuote(f: FormData) {
-  const { t } = await ctx({ roles: ["owner", "sales_clerk"] });
+  const { me, t } = await ctx({ roles: ["owner", "sales_clerk"] });
   const id = String(f.get("quote_id"));
   const sb = await supabaseServer();
+  const pass = await creditPass(sb, me, f, String(f.get("customer_id") ?? "") || null);
   const { data, error } = await sb.rpc("convert_quote", { p_quote: id });
+  await dropPass(sb, pass);
   if (error) back(`/quotes/${id}`, "err", dbError(t, error.message));
   revalidatePath("/quotes");
   revalidatePath("/orders");

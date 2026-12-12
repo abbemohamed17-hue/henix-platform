@@ -24,6 +24,7 @@ export function dbError(t: T, message: string | undefined | null): string {
   const stock = /not enough stock: (.*)/i.exec(m);
   if (stock) return t("err.not_enough_stock", { what: stock[1] });
   if (/not enough (bags|stock)/i.test(m)) return t("err.not_enough_stock", { what: "" });
+  if (/credit blocked: .*overdue/i.test(m)) return t("err.credit_overdue");
   if (/credit limit/i.test(m)) return t("err.credit_limit");
   // never show internal database details (constraint names, types) to staff either
   return t("err.generic", { what: isInternalError(m) ? "the data was not accepted" : m });

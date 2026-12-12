@@ -15,7 +15,8 @@ import { customerOrder } from "./actions";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "My Henix page", robots: { index: false, follow: false } };
 
-type Prod = { id: string; name: string; bag_size_kg: number; price_minor: number; currency: string; stock: "in" | "low" | "out" };
+type Prod = { id: string; name: string; bag_size_kg: number; price_minor: number; currency: string; stock: "in" | "low" | "out";
+  tiers?: { min_bags: number; price_minor: number }[] };
 type View = {
   customer: { name: string; phone: string | null; location: string | null; whatsapp_confirmed: boolean };
   branch: { code: string; name: string; currency: string; address: string | null; phone: string | null; whatsapp: string | null };
@@ -69,6 +70,7 @@ export default async function CustomerHome({ params, searchParams }: { params: P
               <div style={{ flex: 1 }}>
                 <b>{p.name}</b>
                 <div className="small muted">{formatMinor(p.price_minor, p.currency)} / {Number(p.bag_size_kg)} kg bag
+                  {(p.tiers ?? []).map((x) => <span key={x.min_bags}> · {x.min_bags}+ bags: {formatMinor(x.price_minor, p.currency)}</span>)}
                   {p.stock === "low" && " · few left"}{p.stock === "out" && " · sold out"}</div>
               </div>
               {p.stock !== "out" && (<>

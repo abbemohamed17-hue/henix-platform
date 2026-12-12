@@ -12,6 +12,9 @@ import { LoggedLink } from "@/components/LoggedLink";
 import { ctx } from "@/lib/session";
 import { supabaseServer } from "@/lib/supabase/server";
 import { QtyInput } from "@/components/QtyInput";
+import { CreditNotice } from "@/components/CreditNotice";
+import { creditLabels } from "@/lib/credit";
+import { loadTerms } from "@/lib/credit-server";
 import { addLine, confirmOrder, correctSale, editDetails, editLine, markDelivered, removeLine, removeOrder } from "../actions";
 
 export default async function OrderPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SP }) {
@@ -39,6 +42,9 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
     sb.from("orders").select("id, number").eq("corrects_order_id", id).maybeSingle(),
     o.corrects_order_id ? sb.from("orders").select("id, number").eq("id", o.corrects_order_id).maybeSingle() : Promise.resolve({ data: null }),
   ]);
+  // credit for confirming: the open balance without this order, plus this order
+  const orderTotal = (lines ?? []).reduce((a, l) => a + l.bags * Number(l.unit_price_minor), 0);
+  const term = sell && o.status === "new" && !o.credit_override_at ? (await loadTerms(sb, o.branch_id, o.customer_id))[o.customer_id] : undefined;
   const short = o.status === "new" && (lines ?? []).some((l) => (avail?.find((a) => a.product_id === l.product_id)?.available_bags ?? 0) < l.bags);
   const branchName = o.branches?.name ?? me.branch.name;
   const showConfirmWa = sell && ["confirmed", "loaded", "delivered"].includes(o.status);
@@ -132,11 +138,16 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
         </details>
       )}
       {short && <div className="notice warn">⚠ {t("orders.stock_warning")}</div>}
+      {o.credit_override_at && (
+        <div className="notice info">Credit: let through by {o.credit_override_by_name ?? "the owner"} on {fmtDateTime(o.credit_override_at)}{o.credit_override_reason ? ` · ${o.credit_override_reason}` : ""}.</div>
+      )}
 
       {sell && (
         <div className="row" style={{ marginBottom: 14 }}>
           {o.status === "new" && (
-            <form action={confirmOrder}><input type="hidden" name="order_id" value={o.id} /><button className="btn accent" type="submit">{t("orders.confirm")}</button></form>
+            <form action={confirmOrder}><input type="hidden" name="order_id" value={o.id} /><input type="hidden" name="customer_id" value={o.customer_id} />
+              {term && <CreditNotice n={{ ...term.credit, used: term.credit.used - orderTotal }} extra={orderTotal} currency={o.currency} isOwner={me.role === "owner"} labels={creditLabels(t)} />}
+              <button className="btn accent" type="submit">{t("orders.confirm")}</button></form>
           )}
           {o.status === "confirmed" && <Link className="btn accent" href={`/orders/${o.id}/dispatch`}>{t("orders.dispatch")}</Link>}
           {o.status === "loaded" && (

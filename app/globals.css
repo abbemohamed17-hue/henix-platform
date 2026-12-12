@@ -819,3 +819,8 @@ a.me-chip, a.top-user { color: inherit; text-decoration: none; }
 @media (min-width: 860px) { .lp-sticky { display: none; } }
 /* web shop: buttons inside the padded card body keep the card's margins */
 .shop-card > .btn.block, .shop-card > .qty-wrap { width: auto; }
+.notice.bad { background: #fbe3e1; color: #8a1f17; border-color: #f0b8b2; }
+.credit-bar { height: 10px; border-radius: 999px; background: #ebe7dc; overflow: hidden; margin: 6px 0; }
+.credit-bar > span { display: block; height: 100%; background: var(--ok-text); }
+.credit-bar.warn > span { background: #c99a1d; }
+.credit-bar.block > span { background: #b3261e; }

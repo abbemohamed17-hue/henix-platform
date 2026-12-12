@@ -11,6 +11,7 @@ const KNOWN: [RegExp, string][] = [
   [/not open yet|shop .*closed/i, "The shop is not open yet. Please message Henix on WhatsApp."],
   [/not enough stock/i, "We do not have that many bags right now. Please order fewer."],
   [/not sold|unknown product|no price/i, "One of the products is not for sale right now."],
+  [/credit limit|credit blocked/i, "We cannot take this order online right now. Please call or message Henix on WhatsApp."],
   [/still being processed/i, "Your order is being sent. Please wait a moment."],
 ];
 

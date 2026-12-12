@@ -48,7 +48,7 @@ export default async function QuotesPage({ searchParams }: { searchParams: SP })
               <span className="small muted">New customer? Add them under <Link href="/customers">{t("menu.customers")}</Link> first.</span></div>
             <div className="field"><label>Valid until</label><input type="date" name="valid_until" min={today} defaultValue={in14} required /></div>
           </div>
-          <p className="muted small" style={{ margin: "8px 0 6px" }}>Bags, then price per bag. Leave the price empty for the list price, or type a lower price.</p>
+          <p className="muted small" style={{ margin: "8px 0 6px" }}>Bags, then price per bag. Leave the price empty for the list price (a customer with a price list gets their own price and volume price), or type a lower price.</p>
           <table>
             <tbody>
               {priced.map((p) => {

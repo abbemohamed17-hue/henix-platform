@@ -16,6 +16,9 @@ import { CrmMessage } from "@/components/CrmMessage";
 import { finishFollowUp, setStage, updateCrmDetails } from "../../crm/actions";
 import { todayLocal } from "@/lib/format";
 import { closePageRequest, confirmWhatsapp, makeCustomerPage } from "../page-actions";
+import { CreditBar } from "@/components/CreditNotice";
+import { loadTerms } from "@/lib/credit-server";
+import { setCustomerList } from "../../price-lists/actions";
 
 export default async function CustomerPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SP }) {
   const c = await ctx({ roles: ["owner", "sales_clerk"], perm: "customer_balances" });
@@ -38,6 +41,11 @@ export default async function CustomerPage({ params, searchParams }: { params: P
   ]) : [{ data: null }, { data: null }, { data: null }];
   const crm = crmRow as CrmRow | null;
   if (!cust) notFound();
+  // credit bar and price list: owner and sales clerk only (the accountant reads balances only)
+  const term = crmOn && !cust.is_walk_in ? (await loadTerms(sb, cust.branch_id, cust.id))[cust.id] : undefined;
+  const { data: priceLists } = me.role === "owner" && !cust.is_walk_in
+    ? await sb.from("price_lists").select("id, name").eq("branch_id", cust.branch_id).eq("is_active", true).order("name")
+    : { data: [] as { id: string; name: string }[] };
   const write = me.role !== "accountant";
   const cur = bal?.currency ?? me.branch.currency;
   return (
@@ -48,6 +56,18 @@ export default async function CustomerPage({ params, searchParams }: { params: P
           <div className="muted small">{cust.phone} · {cust.location}</div>
           <div>{t("customers.balance")}: <b><Money minor={bal?.balance_minor ?? 0} currency={cur} /></b>
             {cust.credit_limit_minor != null && <span className="muted small"> / {t("customers.credit_limit")} <Money minor={cust.credit_limit_minor} currency={cur} /></span>}</div>
+          {term && <div style={{ marginTop: 6, maxWidth: 360 }}><CreditBar n={term.credit} currency={cur} /></div>}
+          {term && <div className="small" style={{ marginTop: 4 }}>{t("prices.list")}: <b>{term.listName ?? t("prices.normal")}</b></div>}
+          {me.role === "owner" && !cust.is_walk_in && (
+            <form action={setCustomerList} className="row" style={{ gap: 6, marginTop: 6 }}>
+              <input type="hidden" name="customer_id" value={cust.id} />
+              <select name="price_list_id" defaultValue={cust.price_list_id ?? ""} aria-label={t("prices.list")}>
+                <option value="">{t("prices.normal")}</option>
+                {(priceLists ?? []).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+              </select>
+              <button className="btn small secondary" type="submit">{t("common.save")}</button>
+            </form>
+          )}
         </div>
         {write && !cust.is_walk_in && (
           <div className="row">

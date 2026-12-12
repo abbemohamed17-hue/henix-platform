@@ -33,3 +33,9 @@ export function creditText(r: CreditReason, overdueDays: number): string {
   if (r === "over_limit") return "This sale goes over the credit limit.";
   return `Over ${CREDIT_WARN_PCT}% of the credit limit is used.`;
 }
+
+/** Labels for CreditNotice from the translation keys. */
+export const creditLabels = (t: (k: "credit.warn" | "credit.block" | "credit.owner_only" | "credit.let_through" | "credit.reason") => string) => ({
+  warn: t("credit.warn"), block: t("credit.block"), ownerOnly: t("credit.owner_only"),
+  letThrough: t("credit.let_through"), reason: t("credit.reason"),
+});

@@ -13,6 +13,9 @@ import { signDoc } from "@/lib/sign";
 import { ctx } from "@/lib/session";
 import { supabaseServer } from "@/lib/supabase/server";
 import { cancelQuote, convertQuote } from "../actions";
+import { CreditNotice } from "@/components/CreditNotice";
+import { creditLabels } from "@/lib/credit";
+import { loadTerms } from "@/lib/credit-server";
 
 /** One quote as the paper document: print, PDF, WhatsApp, make order, cancel. */
 export default async function QuotePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SP }) {
@@ -29,6 +32,7 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
   const m = (v: number | string) => formatMinor(v, x.currency);
   const total = ((lines ?? []) as any[]).reduce((a, l) => a + l.bags * Number(l.unit_price_minor), 0);
   const open = x.status === "open";
+  const term = open ? (await loadTerms(sb, x.branch_id, x.customer_id))[x.customer_id] : undefined;
   const expired = open && x.valid_until < todayLocal();
   const text = `Henix ${x.branches?.name ?? ""}: quote ${x.number}. ${((lines ?? []) as any[]).map((l) => `${l.bags} x ${l.products?.name} at ${m(l.unit_price_minor)}`).join(", ")}. Total ${m(total)}. Valid until ${fmtDate(x.valid_until)}. Reply here to order. PDF: ${signDoc("quote", id, 30)}`;
 
@@ -72,6 +76,8 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
           <p className="small muted">Makes a normal order with these bags and prices. Then confirm and send it out as usual.</p>
           <form action={convertQuote}>
             <input type="hidden" name="quote_id" value={id} />
+            <input type="hidden" name="customer_id" value={x.customer_id} />
+            {term && <CreditNotice n={term.credit} extra={total} currency={x.currency} isOwner={c.me.role === "owner"} labels={creditLabels(c.t)} />}
             <SubmitButton className="btn accent block" pendingText="Making order…">Make order</SubmitButton>
           </form>
         </div>
@@ -91,6 +97,8 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
           <h2>Cancel this quote</h2>
           <form action={cancelQuote}>
             <input type="hidden" name="quote_id" value={id} />
+            <input type="hidden" name="customer_id" value={x.customer_id} />
+            {term && <CreditNotice n={term.credit} extra={total} currency={x.currency} isOwner={c.me.role === "owner"} labels={creditLabels(c.t)} />}
             <SubmitButton className="btn danger">Cancel quote</SubmitButton>
           </form>
         </div>

@@ -10,6 +10,8 @@ import { signDoc } from "@/lib/sign";
 import { supabaseServer } from "@/lib/supabase/server";
 import { counterSale } from "../orders/actions";
 import { Basket } from "./Basket";
+import { loadTerms } from "@/lib/credit-server";
+import { creditLabels } from "@/lib/credit";
 
 export default async function CounterPage({ searchParams }: { searchParams: SP }) {
   const c = await ctx({ roles: ["owner", "sales_clerk"] });
@@ -44,10 +46,11 @@ export default async function CounterPage({ searchParams }: { searchParams: SP }
       </Shell>
     );
   }
-  const [{ data: stock }, { data: prices }, { data: customers }] = await Promise.all([
+  const [{ data: stock }, { data: prices }, { data: customers }, terms] = await Promise.all([
     sb.from("stock_available").select("*").eq("branch_id", me.branch.id).order("name"),
     sb.from("current_prices").select("*").eq("branch_id", me.branch.id),
     sb.from("customers").select("id, name").eq("branch_id", me.branch.id).eq("is_walk_in", false).eq("is_active", true).order("name"),
+    loadTerms(sb, me.branch.id),
   ]);
   const products = (stock ?? []).flatMap((s) => {
     const p = prices?.find((x) => x.product_id === s.product_id);
@@ -65,7 +68,8 @@ export default async function CounterPage({ searchParams }: { searchParams: SP }
   return (
     <Shell ctx={c} title={t("counter.title")} back="/">
       <Flash sp={sp} />
-      <Basket products={products} customers={customers ?? []} labels={labels} action={counterSale} />
+      <Basket products={products} customers={customers ?? []} labels={labels} action={counterSale}
+        terms={terms} isOwner={me.role === "owner"} creditLabels={creditLabels(t)} />
     </Shell>
   );
 }

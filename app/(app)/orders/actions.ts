@@ -8,6 +8,7 @@ import { recordHandler, requireStaffNo } from "@/lib/handler";
 import { requestId } from "@/lib/request";
 import { ctx } from "@/lib/session";
 import { supabaseServer } from "@/lib/supabase/server";
+import { creditPass, dropPass } from "@/lib/credit-server";
 
 const s = (f: FormData, k: string) => String(f.get(k) ?? "").trim() || null;
 const SELL = ["owner", "sales_clerk"] as const;
@@ -45,11 +46,13 @@ export async function createOrder(f: FormData) {
     .filter((l) => l.bags > 0);
   if (!lines.length) back("/orders/new", "err", t("public.nothing"));
   const sb = await supabaseServer();
+  const pass = await creditPass(sb, me, f, s(f, "customer_id"));
   const { data, error } = await sb.rpc("create_order", {
     p_branch: me.branch.id, p_customer: s(f, "customer_id"), p_channel: "whatsapp", p_lines: lines, p_note: s(f, "note"),
     p_request: requestId(f),
   });
-  if (error) back("/orders/new", "err", dbError(t, error.message));
+  await dropPass(sb, pass);
+  if (error) back(`/orders/new?customer=${s(f, "customer_id") ?? ""}`, "err", dbError(t, error.message));
   revalidatePath("/orders");
   redirect(`/orders/${data}`);
 }
@@ -76,7 +79,17 @@ export async function setLinePrice(f: FormData) {
   back(`/orders/${id}`, "ok", t("common.saved"));
 }
 
-export async function confirmOrder(f: FormData) { await orderRpc(f, "confirm_order", "status.confirmed"); }
+export async function confirmOrder(f: FormData) {
+  const { me, t } = await ctx({ roles: [...SELL] });
+  const id = String(f.get("order_id"));
+  const sb = await supabaseServer();
+  const pass = await creditPass(sb, me, f, s(f, "customer_id"));
+  const { error } = await sb.rpc("confirm_order", { p_order: id });
+  await dropPass(sb, pass);
+  if (error) back(`/orders/${id}`, "err", dbError(t, error.message));
+  revalidatePath(`/orders/${id}`);
+  back(`/orders/${id}`, "ok", t("status.confirmed"));
+}
 export async function cancelOrder(f: FormData) { await orderRpc(f, "cancel_order", "status.cancelled"); }
 
 /** One button for a wrong order: cancels it, or for a sale already sent out cancels the invoice,
@@ -142,11 +155,13 @@ export async function counterSale(f: FormData) {
   const paidNow = paidText && f.get("customer_id") ? toMinor(paidText) : null;
   if (paidText && f.get("customer_id") && paidNow === null) back("/counter", "err", "Write the amount paid now, for example 50.00");
   const sb = await supabaseServer();
+  const pass = await creditPass(sb, me, f, s(f, "customer_id"));
   const { data, error } = await sb.rpc("post_counter_sale", {
     p_branch: me.branch.id, p_lines: lines, p_customer: s(f, "customer_id"),
     p_method: method === "credit" ? null : method, p_reference: s(f, "reference"),
     p_request: requestId(f), p_paid_minor: paidNow,
   });
+  await dropPass(sb, pass);
   if (error) back("/counter", "err", dbError(t, error.message));
   // money left on the invoice: when must the rest be paid (7, 14 or 30 days)
   const terms = Number(f.get("terms_days") ?? 0);
