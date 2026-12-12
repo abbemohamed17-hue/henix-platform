@@ -4,7 +4,7 @@ import type { SP } from "@/lib/flash";
 import { formatMinor } from "@/lib/money";
 import { ctx } from "@/lib/session";
 import { supabaseServer } from "@/lib/supabase/server";
-import { addProduct, setPrice, setProductActive, setReorder } from "./actions";
+import { addProduct, setPrice, setProductActive, setReorder, setShelfLife } from "./actions";
 
 export default async function ProductsPage({ searchParams }: { searchParams: SP }) {
   const c = await ctx({ roles: ["owner"] });
@@ -47,6 +47,12 @@ export default async function ProductsPage({ searchParams }: { searchParams: SP 
                 <div style={{ width: 170 }}><label>{t("products.reorder")}</label>
                   <input name="reorder" inputMode="numeric" defaultValue={st?.reorder_level_bags ?? 0} /></div>
                 <label className="check"><input type="checkbox" name="is_sold_here" defaultChecked={st?.is_sold_here ?? true} /> {me.branch.code}</label>
+                <button className="btn small secondary" type="submit">{t("common.save")}</button>
+              </form>
+              <form action={setShelfLife} className="row" style={{ alignItems: "flex-end" }}>
+                <input type="hidden" name="product_id" value={p.id} />
+                <div style={{ width: 170 }}><label>{t("products.shelf_life")}</label>
+                  <input name="shelf_life_days" inputMode="numeric" defaultValue={p.shelf_life_days ?? 90} /></div>
                 <button className="btn small secondary" type="submit">{t("common.save")}</button>
               </form>
               <form action={setProductActive}>

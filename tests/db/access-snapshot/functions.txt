@@ -65,6 +65,7 @@ leave_days(date,date)
 local_today()
 log_activity(text,uuid,jsonb) [definer]
 log_customer_contact(uuid,text,text,text,date) [definer]
+lot_made_on(uuid) [definer]
 make_customer_page(uuid,boolean) [definer]
 mark_delivered(uuid) [definer]
 mark_inbox_seen(uuid) [definer]

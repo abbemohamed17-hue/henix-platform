@@ -36,6 +36,8 @@ leave_requests: SELECT
 leave_types: DELETE,INSERT,SELECT,UPDATE
 lockouts: SELECT
 log_entries: SELECT
+lot_labels: SELECT
+lot_verify_codes: SELECT
 machine_status: DELETE,INSERT,SELECT,UPDATE
 machines: INSERT,SELECT,UPDATE
 material_branch_settings: DELETE,INSERT,SELECT,UPDATE

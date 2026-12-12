@@ -44,6 +44,17 @@ export async function setReorder(f: FormData) {
   back("/products", "ok", t("common.saved"));
 }
 
+export async function setShelfLife(f: FormData) {
+  const { t } = await ctx({ roles: ["owner"] });
+  const days = String(f.get("shelf_life_days") ?? "").trim();
+  if (!/^\d{1,4}$/.test(days) || Number(days) < 1 || Number(days) > 3650) back("/products", "err", t("err.generic", { what: "days" }));
+  const sb = await supabaseServer();
+  const { error } = await sb.from("products").update({ shelf_life_days: Number(days) }).eq("id", String(f.get("product_id")));
+  if (error) back("/products", "err", dbError(t, error.message));
+  revalidatePath("/products");
+  back("/products", "ok", t("common.saved"));
+}
+
 export async function setProductActive(f: FormData) {
   const { t } = await ctx({ roles: ["owner"] });
   const sb = await supabaseServer();

@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { publicSiteRewrite } from "@/lib/site";
 
-const PUBLIC = [/^\/feeds$/, /^\/robots\.txt$/, /^\/sitemap\.xml$/, /^\/shop(\/|$)/, /^\/supplier\//, /^\/login/, /^\/auth\/callback/, /^\/invite\//, /^\/o\//, /^\/c\//, /^\/q\//, /^\/api\/o\//, /^\/api\/pdf\//, /^\/api\/inbox\/email$/, /^\/manifest/, /^\/icon/, /^\/install$/];
+const PUBLIC = [/^\/feeds$/, /^\/robots\.txt$/, /^\/sitemap\.xml$/, /^\/shop(\/|$)/, /^\/supplier\//, /^\/login/, /^\/auth\/callback/, /^\/invite\//, /^\/o\//, /^\/c\//, /^\/q\//, /^\/v\//, /^\/api\/o\//, /^\/api\/pdf\//, /^\/api\/inbox\/email$/, /^\/manifest/, /^\/icon/, /^\/install$/];
 
 // Refreshes the Supabase session cookie and sends visitors without a session to /login.
 export async function proxy(request: NextRequest) {
