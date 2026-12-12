@@ -13,6 +13,8 @@ export default async function MillStockPage() {
       .eq("branch_id", me.branch.id).gt("bags", 0).order("received_on"),
     sb.from("products").select("id, name"),
   ]);
+  const { data: heldRows } = await sb.rpc("blocked_lots", { p_branch: me.branch.id });
+  const held = new Set(((heldRows ?? []) as unknown as (string | { blocked_lots: string })[]).map((x) => (typeof x === "string" ? x : x.blocked_lots)));
   const pn = new Map((products ?? []).map((p) => [p.id, p.name]));
   const seeCost = me.role === "owner" || me.role === "accountant";
   const total = (byProduct ?? []).reduce((a, p) => a + Number(p.bags), 0);
@@ -36,7 +38,7 @@ export default async function MillStockPage() {
           <thead><tr><th>Lot (batch)</th><th>Made</th><th>Product</th><th className="right">Made</th><th className="right">Left</th>{seeCost && <th className="right">Raw cost / bag</th>}</tr></thead>
           <tbody>
             {((lots ?? []) as unknown as { lot_id: string; lot_no: string; received_on: string; bags_initial: number; bags: number; cost_per_bag_minor: number; currency: string; product_id: string }[]).map((l) => (
-              <tr key={l.lot_id}><td><a href={`/mill/trace?lot=${encodeURIComponent(l.lot_no)}`}>{l.lot_no}</a></td><td>{fmtDate(l.received_on)}</td><td>{pn.get(l.product_id)}</td>
+              <tr key={l.lot_id}><td><a href={`/lots/${l.lot_id}`}>{l.lot_no}</a>{held.has(l.lot_id) && <> <span className="badge warn">On hold</span></>}</td><td>{fmtDate(l.received_on)}</td><td>{pn.get(l.product_id)}</td>
                 <td className="right">{l.bags_initial}</td><td className="right"><b>{l.bags}</b></td>
                 {seeCost && <td className="right"><Money minor={l.cost_per_bag_minor} currency={l.currency} /></td>}</tr>
             ))}

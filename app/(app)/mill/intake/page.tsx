@@ -135,7 +135,7 @@ export default async function IntakePage({ searchParams }: { searchParams: SP })
           <tbody>
             {list.map((d) => (
               <tr key={d.id}>
-                <td>{d.number}</td><td>{fmtDate(d.received_on)}</td>
+                <td><Link href={`/lots/intake/${d.id}`}>{d.number}</Link></td><td>{fmtDate(d.received_on)}</td>
                 <td><Link href={`/mill/suppliers/${d.supplier_id}`}>{d.suppliers?.name}</Link></td><td>{d.materials?.name}</td>
                 <td className="right">{kg(d.net_kg)}</td><td>{d.moisture_pct != null ? `${d.moisture_pct}%` : ""}</td>
                 <td className="right">{d.value_minor != null && <Money minor={d.value_minor} currency={d.currency ?? me.branch.currency} />}</td>

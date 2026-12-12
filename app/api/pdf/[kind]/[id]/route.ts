@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { fmtDate, fmtDateTime } from "@/lib/format";
+import { certificateSpec, type Certificate } from "@/lib/lab";
 import { formatMinor, termsLabel } from "@/lib/money";
 import { pdfResponse, renderDoc, type DocSpec } from "@/lib/pdf/doc";
 import { getMe } from "@/lib/session";
@@ -9,10 +10,20 @@ import { supabaseServer } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-// Invoice, till receipt, delivery note and quote PDFs. A logged-in user reads through RLS; a
+// Invoice, till receipt, delivery note, quote and certificate of analysis PDFs. A logged-in user reads through RLS; a
 // customer opening a signed WhatsApp link gets exactly the one document named in the link.
 export async function GET(req: Request, { params }: { params: Promise<{ kind: string; id: string }> }) {
   const { kind, id } = await params;
+  if (kind === "certificate") {
+    // staff only, through the database's branch check; customers use /c/<token>/certificate/<lot>
+    if (!(await getMe())) return new Response("Unauthorized", { status: 401 });
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return new Response("Not found", { status: 404 });
+    const { data, error } = await (await supabaseServer()).rpc("lot_certificate", { p_lot: id });
+    if (error) return new Response("Not allowed", { status: 403 });
+    if (!data) return new Response("Not found", { status: 404 });
+    const cert = data as Certificate;
+    return pdfResponse(await renderDoc(certificateSpec(cert, fmtDate)), `COA-${cert.lot_no}`, new URL(req.url).searchParams.get("download") === "1");
+  }
   if (!["invoice", "receipt", "delivery-note", "quote"].includes(kind)) return new Response("Not found", { status: 404 });
   const u = new URL(req.url);
   const signed = verifyDoc(kind, id, u.searchParams.get("exp"), u.searchParams.get("sig"));

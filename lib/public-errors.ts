@@ -13,6 +13,10 @@ const KNOWN: [RegExp, string][] = [
   [/not sold|unknown product|no price/i, "One of the products is not for sale right now."],
   [/credit limit|credit blocked/i, "We cannot take this order online right now. Please call or message Henix on WhatsApp."],
   [/still being processed/i, "Your order is being sent. Please wait a moment."],
+  [/too many complaints/i, "You sent several messages today. Please message Henix on WhatsApp."],
+  [/delivery you received/i, "Choose one of the deliveries you received."],
+  [/kind of complaint/i, "Choose what kind of problem it is."],
+  [/write what is wrong/i, "Write what is wrong."],
 ];
 
 export function publicError(message: string | null | undefined): string {

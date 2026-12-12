@@ -11,7 +11,8 @@ import { formatMinor } from "@/lib/money";
 import { waLink } from "@/lib/phone";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { againLines, type LastOrder } from "@/lib/reorder";
-import { customerOrder } from "./actions";
+import { COMPLAINT_KINDS, KIND_LABEL } from "@/lib/lab";
+import { customerComplaint, customerOrder } from "./actions";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "My Henix page", robots: { index: false, follow: false } };
@@ -45,6 +46,8 @@ export default async function CustomerHome({ params, searchParams }: { params: P
     : [{ data: null }, { data: null }];
   const again = v ? againLines(lastData as LastOrder | null, v.products) : null;
   const acc = accData as Account | null;
+  const { data: lotData } = v ? await admin.rpc("public_customer_lots", { p_token: token }) : { data: null };
+  const myLots = (lotData ?? []) as { lot_id: string; lot_no: string; product: string; bags: number; last_at: string }[];
   const header = (name?: string) => (
     <header className="shop-top"><div className="shop-top-row"><Logo />{name && <span className="shop-loc">📍 {name}</span>}</div></header>
   );
@@ -59,6 +62,7 @@ export default async function CustomerHome({ params, searchParams }: { params: P
       <main style={{ maxWidth: 640 }}>
         {one(sp.welcome) && <div className="notice ok">Your page is ready. Save it: add it to your home screen or keep this link in WhatsApp.</div>}
         {one(sp.err) && <div className="notice warn">{one(sp.err)}</div>}
+        {one(sp.ok) && <div className="notice ok">{one(sp.ok)}</div>}
         <section className="shop-hero">
           <h1>Hello {me.name}</h1>
           <p>Order Henix feed here and follow your orders. We confirm every order on WhatsApp{me.phone ? ` (${me.phone})` : ""}.</p>
@@ -175,6 +179,28 @@ export default async function CustomerHome({ params, searchParams }: { params: P
             </tbody></table>
           )}
         </div>
+        {myLots.length > 0 && (
+          <div className="card" id="complaint">
+            <h2>My deliveries</h2>
+            <p className="small muted">Every Henix bag has a lot number. Open the lab certificate of a lot you received, or tell us about a problem.</p>
+            <table className="small"><tbody>
+              {myLots.map((l) => (
+                <tr key={l.lot_id}><td>{l.product}</td><td>Lot {l.lot_no}</td><td>{l.bags} bags · {fmtDate(l.last_at)}</td>
+                  <td className="right"><a href={`/c/${token}/certificate/${l.lot_id}`} target="_blank" rel="noreferrer">Certificate</a></td></tr>
+              ))}
+            </tbody></table>
+            <form action={customerComplaint} style={{ marginTop: 12 }}>
+              <h3>Report a problem</h3>
+              <input type="hidden" name="token" value={token} />
+              <div className="field"><label>Which delivery?</label>
+                <select name="lot_id" required>{myLots.map((l) => <option key={l.lot_id} value={l.lot_id}>{l.product} · lot {l.lot_no}</option>)}</select></div>
+              <div className="field"><label>What kind of problem?</label>
+                <select name="kind" defaultValue="quality">{COMPLAINT_KINDS.map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}</select></div>
+              <div className="field"><label>What is wrong?</label><textarea name="note" required minLength={3} maxLength={1000} rows={3} /></div>
+              <SubmitButton className="btn block">Send to Henix</SubmitButton>
+            </form>
+          </div>
+        )}
         <footer className="shop-foot">
           Henix Feeds {b.name}{b.address ? ` · ${b.address}` : ""}{b.phone ? ` · ${b.phone}` : ""}
           {b.whatsapp && <> · <a target="_blank" rel="noreferrer" href={waLink(b.whatsapp, `Hello Henix ${b.name}, this is ${me.name}.`)}>WhatsApp us</a></>}

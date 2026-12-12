@@ -30,3 +30,20 @@ export async function customerOrder(f: FormData) {
   if (error || !link) back(publicError(error?.message));
   redirect(`/o/${link}?ok=${encodeURIComponent("Thank you! Your order is sent. Henix will confirm it on WhatsApp.")}`);
 }
+
+// A complaint about a delivery the customer received. The database checks the lot is theirs and
+// allows at most 5 a day per customer; this caps it per phone (IP) as well.
+export async function customerComplaint(f: FormData) {
+  const token = String(f.get("token") ?? "");
+  const back = (kind: "err" | "ok", msg: string): never => redirect(`/c/${token}?${kind}=${encodeURIComponent(msg)}#complaint`);
+  const admin = supabaseAdmin();
+  const { data: ok } = await admin.rpc("rate_limit_hit", { p_key: `cust-complaint:${await clientIp()}`, p_max: 5, p_window_seconds: 3600 });
+  if (!ok) back("err", "Too many messages from this phone. Please wait or message us on WhatsApp.");
+  const note = String(f.get("note") ?? "").trim().slice(0, 1000);
+  if (note.length < 3) back("err", "Write what is wrong.");
+  const { error } = await admin.rpc("public_customer_complaint", {
+    p_token: token, p_lot: String(f.get("lot_id") ?? "") || null, p_kind: String(f.get("kind") ?? ""), p_note: note,
+  });
+  if (error) back("err", publicError(error.message));
+  back("ok", "Thank you. Henix has your complaint and will contact you.");
+}
