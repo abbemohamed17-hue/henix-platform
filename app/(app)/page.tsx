@@ -5,6 +5,7 @@ import { MillLiveHome } from "./mill/home";
 import { ProductShowcase } from "@/components/ProductShowcase";
 import { greeting, Modules, NeedsAttention, type Attention } from "@/components/Modules";
 import { Flash, Money, Shell } from "@/components/Shell";
+import { MorningNotice } from "@/components/MorningNotice";
 import { formatMinor } from "@/lib/money";
 import { opsAttention } from "@/lib/ops-attention";
 import { ctx, type Ctx } from "@/lib/session";
@@ -152,6 +153,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
     return (
       <Shell ctx={c} title={c.t("home.ops", { branch: c.me.branch.name })} hideTitle>
         <Flash sp={sp} />
+        <MorningNotice c={c} />
         <MillLiveHome c={c} view={view} />
       </Shell>
     );
@@ -159,6 +161,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
   return (
     <Shell ctx={c} title={staff ? c.t("home.ops", { branch: c.me.branch.name }) : c.t("common.home")} hideTitle>
       <Flash sp={sp} />
+      <MorningNotice c={c} />
       {c.me.role === "accountant" && <div className="notice info">{c.t("common.read_only")}</div>}
       {c.me.role === "mechanic" ? (
         <><section className="hello"><p className="eyebrow">{c.me.branch.name}</p><h1>{greeting(c.me.full_name)}</h1></section>

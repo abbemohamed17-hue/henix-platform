@@ -127,6 +127,7 @@ export const en = {
   "menu.shop": "Web shop",
   "menu.money": "Money",
   "menu.reports": "Reports",
+  "menu.morning": "Morning report",
   "menu.changes": "Change log",
 
   "staff.number": "Staff no.",
@@ -503,6 +504,7 @@ export const so: Record<DictKey, string> = {
   "menu.shop": "Dukaanka internetka",
   "menu.money": "Lacag",
   "menu.reports": "Warbixinno",
+  "menu.morning": "Warbixinta subaxda",
   "menu.changes": "Diiwaanka isbeddelka",
 
   "staff.number": "Lambarka shaqaalaha",
