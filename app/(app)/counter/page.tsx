@@ -5,6 +5,7 @@ import { Flash, Money, Shell } from "@/components/Shell";
 import { one, type SP } from "@/lib/flash";
 import { pname } from "@/lib/format";
 import { formatMinor } from "@/lib/money";
+import { methodsFor } from "@/lib/payments";
 import { ctx } from "@/lib/session";
 import { signDoc } from "@/lib/sign";
 import { supabaseServer } from "@/lib/supabase/server";
@@ -60,12 +61,13 @@ export default async function CounterPage({ searchParams }: { searchParams: SP }
     basket: t("counter.basket"), empty: t("counter.empty"), total: t("common.total"), bags: t("common.bags"),
     customer: t("counter.customer"), walk_in: t("customers.walk_in"), method: t("counter.method"),
     cash: t("method.cash"), mobile_money: t("method.mobile_money"), bank: t("method.bank"), credit: t("counter.credit"),
+    evc_plus: t("method.evc_plus"), zaad: t("method.zaad"), edahab: t("method.edahab"), mpesa: t("method.mpesa"),
     reference: t("counter.reference"), post: t("counter.post"),
   };
   return (
     <Shell ctx={c} title={t("counter.title")} back="/">
       <Flash sp={sp} />
-      <Basket products={products} customers={customers ?? []} labels={labels} action={counterSale} />
+      <Basket products={products} customers={customers ?? []} labels={labels} action={counterSale} methods={methodsFor(me.branch.currency)} />
     </Shell>
   );
 }

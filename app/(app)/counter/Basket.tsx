@@ -4,6 +4,7 @@ import { SubmitButton } from "@/components/SubmitButton";
 import { ProductArt } from "@/components/ProductArt";
 import { QtyInput } from "@/components/QtyInput";
 import { toMinor } from "@/lib/money";
+import { methodLabel, needsReference } from "@/lib/payments";
 
 type P = { id: string; name: string; kg: number; price_minor: number; currency: string; available: number; stockWord: string; low: boolean };
 type L = Record<string, string>;
@@ -12,8 +13,8 @@ const fmt = (minor: number, cur: string) =>
   `${cur === "USD" ? "$" : cur + " "}${Math.floor(minor / 100).toLocaleString("en-US")}.${String(minor % 100).padStart(2, "0")}`;
 
 /** Product tiles + basket. A typed price can only lower the list price (discount); the database checks it again. */
-export function Basket({ products, customers, labels, action }: {
-  products: P[]; customers: { id: string; name: string }[]; labels: L; action: (f: FormData) => void;
+export function Basket({ products, customers, labels, action, methods }: {
+  products: P[]; customers: { id: string; name: string }[]; labels: L; action: (f: FormData) => void; methods: string[];
 }) {
   const [bags, setBags] = useState<Record<string, number>>({});
   const [price, setPrice] = useState<Record<string, string>>({}); // typed price per bag (discount), as text
@@ -72,9 +73,7 @@ export function Basket({ products, customers, labels, action }: {
             </select></div>
           <div className="field"><label>{labels.method}</label>
             <select name="method" value={method} onChange={(e) => setMethod(e.target.value)}>
-              <option value="cash">{labels.cash}</option>
-              <option value="mobile_money">{labels.mobile_money}</option>
-              <option value="bank">{labels.bank}</option>
+              {methods.map((m) => <option key={m} value={m}>{labels[m] ?? methodLabel(m)}</option>)}
               {customer && <option value="credit">{labels.credit}</option>}
             </select></div>
           {customer && method !== "credit" && (
@@ -93,8 +92,10 @@ export function Basket({ products, customers, labels, action }: {
                 <option value="30">30 days</option>
               </select></div>
           )}
-          {(method === "mobile_money" || method === "bank") && (
-            <div className="field"><label>{labels.reference}</label><input name="reference" /></div>
+          {method !== "cash" && method !== "credit" && (
+            <div className="field"><label>{labels.reference}</label>
+              <input name="reference" maxLength={60} autoCapitalize="characters" required={needsReference(method)}
+                placeholder={needsReference(method) ? "Code from the SMS" : ""} /></div>
           )}
         </div>
         <SubmitButton className="btn accent block" disabled={lines.length === 0} pendingText="Selling…">{labels.post} · {fmt(total, cur)}</SubmitButton>

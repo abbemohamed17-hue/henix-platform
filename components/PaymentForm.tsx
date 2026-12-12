@@ -4,6 +4,7 @@ import { todayLocal } from "@/lib/format";
 import { recordPayment } from "@/app/(app)/orders/actions";
 import type { T } from "@/lib/i18n";
 import { formatMinor } from "@/lib/money";
+import { methodsFor } from "@/lib/payments";
 
 type Inv = { invoice_id: string; number: string; open_minor: number; currency: string };
 
@@ -27,11 +28,10 @@ export function PaymentForm({ t, customerId, invoices, backTo, currency, preset 
           <input name="amount" inputMode="decimal" required defaultValue={first ? (Number(first.open_minor) / 100).toFixed(2) : ""} /></div>
         <div className="field"><label>{t("money.method")}</label>
           <select name="method" defaultValue="cash">
-            <option value="cash">{t("method.cash")}</option>
-            <option value="mobile_money">{t("method.mobile_money")}</option>
-            <option value="bank">{t("method.bank")}</option>
+            {methodsFor(currency).map((m) => <option key={m} value={m}>{t(`method.${m}`)}</option>)}
           </select></div>
-        <div className="field"><label>{t("money.reference")}</label><input name="reference" /></div>
+        <div className="field"><label>{t("money.reference")}</label>
+          <input name="reference" maxLength={60} autoCapitalize="characters" placeholder={t("money.reference_hint")} /></div>
         <div className="field"><label>{t("common.date")}</label><input type="date" name="paid_on" defaultValue={todayLocal()} /></div>
       </div>
       <SubmitButton className="btn accent">{t("money.add_payment")}</SubmitButton>
