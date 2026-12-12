@@ -2,7 +2,7 @@ import "server-only";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
-import { SOMALI_ENABLED, translator, type Locale } from "./i18n";
+import { asLocale, isLocale, translator, type Locale } from "./i18n";
 import { supabaseServer } from "./supabase/server";
 
 export type Role = "owner" | "storekeeper" | "sales_clerk" | "accountant" | "gate_clerk" | "production_operator" | "hr" | "mechanic";
@@ -22,12 +22,12 @@ export type Me = {
   branch: Branch; // the branch the screens work on
 };
 
+/** The screen language: a logged-in user's own choice (profiles.locale, set under My account);
+ *  for visitors on public pages the "locale" cookie from the small language switch; else English. */
 export const getLocale = cache(async (): Promise<Locale> => {
-  if (!SOMALI_ENABLED) return "en";
-  const c = (await cookies()).get("locale")?.value;
-  if (c === "en" || c === "so") return c;
   const me = await getMe();
-  return me?.locale ?? "so";
+  if (me) return me.locale;
+  return asLocale((await cookies()).get("locale")?.value);
 });
 
 export const getT = cache(async () => translator(await getLocale()));
@@ -54,7 +54,7 @@ export const getMe = cache(async (): Promise<Me | null> => {
   if (!branch) return null;
   return {
     id: p.id, full_name: p.full_name, role: p.role, staff_id: p.staff_id, branch_id: p.branch_id,
-    locale: p.locale, permissions: (perms ?? []).map((x) => x.permission as Permission),
+    locale: isLocale(p.locale) ? p.locale : "en", permissions: (perms ?? []).map((x) => x.permission as Permission),
     branches: p.branch_id ? all.filter((b) => b.id === p.branch_id) : sales, branch,
   };
 });

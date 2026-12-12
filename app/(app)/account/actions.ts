@@ -1,5 +1,8 @@
 "use server";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { isLocale, translator } from "@/lib/i18n";
 import { back } from "@/lib/flash";
 import { googleEnabled, siteOrigin } from "@/lib/google";
 import { requireMe } from "@/lib/session";
@@ -60,4 +63,18 @@ export async function saveMyDetails(formData: FormData) {
   });
   if (error) back("/account", "err", /name required/.test(error.message) ? "Type your name." : "Could not save. Try again.");
   back("/account", "ok", "Saved.");
+}
+
+/** Choose the screen language for this login (English, Somali or Swahili). Only your own. */
+export async function saveMyLanguage(formData: FormData) {
+  await requireMe();
+  const locale = formData.get("locale");
+  if (!isLocale(locale)) back("/account", "err", "Pick a language.");
+  const sb = await supabaseServer();
+  const { error } = await sb.rpc("set_my_locale", { p_locale: locale });
+  const t = translator(locale);
+  if (error) back("/account", "err", t("account.lang_failed"));
+  (await cookies()).set("locale", locale, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
+  revalidatePath("/", "layout");
+  back("/account", "ok", t("account.lang_saved"));
 }
