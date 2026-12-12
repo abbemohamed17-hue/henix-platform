@@ -52,17 +52,38 @@ export function callList(rows: CrmRow[], today: string) {
     .sort((a, b) => b.reasons[0].score - a.reasons[0].score);
 }
 
-/** Prefilled WhatsApp texts. Plain and short; staff can edit them in WhatsApp before sending. */
-export const waText = {
-  reorder: (r: CrmRow, branch: string) =>
-    `Hello ${r.name}, this is Henix ${branch}. It is time to restock your feed${r.usual_bags ? ` (last time about ${r.usual_bags} bags)` : ""}. Shall we prepare your order? Reply with the bags you need.`,
-  payment: (r: CrmRow, branch: string) =>
-    `Hello ${r.name}, this is Henix ${branch}. A friendly reminder: ${formatMinor(r.overdue_minor || r.open_minor, r.currency)} is open on your account. Please tell us when you can pay. Thank you.`,
-  quiet: (r: CrmRow, branch: string) =>
-    `Hello ${r.name}, this is Henix ${branch}. We have not seen you for a while. Fresh feed is in stock. Can we help you with an order this week?`,
-  welcome: (r: CrmRow, branch: string) =>
-    `Hello ${r.name}, this is Henix ${branch}. Thank you for registering with us. Tell us which feed and how many bags you need and we will prepare it.`,
-};
+/** Ready-written messages. Staff pick one, can change the words, and send on WhatsApp or SMS. */
+export type MessageKey = "reorder" | "payment" | "quiet" | "welcome" | "new_stock" | "offer" | "thanks" | "follow_up";
+const amount = (r: CrmRow) => formatMinor(Number(r.overdue_minor) || Number(r.open_minor), r.currency);
+export const MESSAGES: { key: MessageKey; label: string; when: (r: CrmRow) => boolean; text: (r: CrmRow, branch: string) => string }[] = [
+  { key: "reorder", label: "Time to restock", when: (r) => r.orders_count > 0,
+    text: (r, b) => `Hello ${r.name}, this is Henix ${b}. It is time to restock your feed${r.usual_bags ? ` (last time about ${r.usual_bags} bags)` : ""}. Shall we prepare your order? Reply with the bags you need.` },
+  { key: "payment", label: "Payment reminder", when: (r) => Number(r.open_minor) > 0,
+    text: (r, b) => `Hello ${r.name}, this is Henix ${b}. A friendly reminder: ${amount(r)} is open on your account. Please tell us when you can pay. Thank you.` },
+  { key: "quiet", label: "We miss you", when: (r) => r.orders_count > 0,
+    text: (r, b) => `Hello ${r.name}, this is Henix ${b}. We have not seen you for a while. Fresh feed is in stock. Can we help you with an order this week?` },
+  { key: "welcome", label: "Welcome / first order", when: (r) => r.orders_count === 0,
+    text: (r, b) => `Hello ${r.name}, this is Henix ${b}. Thank you for choosing Henix. Tell us which feed and how many bags you need and we will prepare it for you.` },
+  { key: "new_stock", label: "New stock arrived", when: () => true,
+    text: (r, b) => `Hello ${r.name}, good news from Henix ${b}: a new truck of fresh feed has arrived. Order now while stock lasts. Reply with the feed and number of bags.` },
+  { key: "offer", label: "Price offer", when: () => true,
+    text: (r, b) => `Hello ${r.name}, this is Henix ${b}. We have a good price for you this week${r.usual_bags ? ` on ${r.usual_bags} bags` : ""}. Reply and we will send you a quote.` },
+  { key: "follow_up", label: "Follow-up", when: () => true,
+    text: (r, b) => `Hello ${r.name}, this is Henix ${b}, following up on our last talk. Are you ready to order? We can prepare and deliver your feed.` },
+  { key: "thanks", label: "Thank you", when: (r) => r.orders_count > 0,
+    text: (r, b) => `Hello ${r.name}, thank you for buying from Henix ${b}. We are happy to serve you. If you need anything, just reply here.` },
+];
+
+/** The messages that fit this customer, the best one for the reason first. */
+export function messagesFor(r: CrmRow, branch: string, first?: MessageKey) {
+  const list = MESSAGES.filter((m) => m.when(r)).map((m) => ({ key: m.key, label: m.label, text: m.text(r, branch) }));
+  const i = first ? list.findIndex((m) => m.key === first) : -1;
+  if (i > 0) list.unshift(...list.splice(i, 1));
+  return list;
+}
+
+/** Kept for the single-text buttons. */
+export const waText = Object.fromEntries(MESSAGES.map((m) => [m.key, m.text])) as Record<MessageKey, (r: CrmRow, b: string) => string>;
 
 export const OUTCOME_LABEL: Record<string, string> = {
   ordered: "Ordered", will_order: "Will order", no_answer: "No answer", not_now: "Not now",

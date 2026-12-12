@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { CrmContactForm } from "@/components/CrmContactForm";
 import { Flash, Money, Shell } from "@/components/Shell";
-import { callList, callReasons, waText, type CrmRow } from "@/lib/crm";
+import { callList, callReasons, messagesFor, type CrmRow, type MessageKey } from "@/lib/crm";
+import { CrmMessage } from "@/components/CrmMessage";
 import { one, type SP } from "@/lib/flash";
 import { fmtDate, todayLocal } from "@/lib/format";
-import { waLink } from "@/lib/phone";
 import { ctx } from "@/lib/session";
 import { supabaseServer } from "@/lib/supabase/server";
 
@@ -43,7 +43,7 @@ export default async function CrmPage({ searchParams }: { searchParams: SP }) {
   const backTo = `/crm?tab=${tab}${tab === "quiet" ? `&days=${quietDays}` : ""}`;
   const cur = me.branch.currency;
 
-  let list: { r: CrmRow; why: string[]; wa: "reorder" | "payment" | "quiet" | "welcome" }[];
+  let list: { r: CrmRow; why: string[]; wa: MessageKey }[];
   if (tab === "call") list = calls.map(({ r, reasons }) => ({ r, why: reasons.map((x) => x.text),
     wa: reasons[0].kind === "overdue" ? "payment" : reasons[0].kind === "first_order" ? "welcome" : "reorder" }));
   else if (tab === "owe") list = owe.map((r) => ({ r, why: [Number(r.overdue_minor) > 0
@@ -105,11 +105,14 @@ export default async function CrmPage({ searchParams }: { searchParams: SP }) {
           </div>
           <div className="row" style={{ gap: 6, marginTop: 8, flexWrap: "wrap" }}>
             {r.phone && <a className="btn small secondary" href={`tel:${r.phone}`}>📞 Call</a>}
-            {r.phone && <a className="btn small wa" target="_blank" rel="noreferrer" href={waLink(r.phone, waText[wa](r, branch))}>WhatsApp</a>}
             <Link className="btn small secondary" href={`/quotes?new=1&customer=${r.customer_id}`}>Quote</Link>
             <Link className="btn small secondary" href={`/orders/new?customer=${r.customer_id}`}>New order</Link>
           </div>
           <details style={{ marginTop: 8 }}>
+            <summary className="small"><b>✍️ Write message</b> (ready text, send on WhatsApp or SMS)</summary>
+            <div style={{ marginTop: 8 }}><CrmMessage customerId={r.customer_id} phone={r.phone} messages={messagesFor(r, branch, wa)} /></div>
+          </details>
+          <details style={{ marginTop: 6 }}>
             <summary className="small">Log call / note</summary>
             <div style={{ marginTop: 8 }}><CrmContactForm customerId={r.customer_id} backTo={backTo} compact /></div>
           </details>

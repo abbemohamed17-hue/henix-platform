@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { callList, callReasons, waText, type CrmRow } from "@/lib/crm";
+import { callList, callReasons, messagesFor, waText, type CrmRow } from "@/lib/crm";
 
 const base: CrmRow = {
   customer_id: "c1", branch_id: "b", name: "Hodan Farm", phone: "+252611", location: null, currency: "USD",
@@ -22,6 +22,16 @@ describe("CRM call list", () => {
     const r = callReasons({ ...base, next_follow_up_on: "2026-12-10", overdue_minor: 5000, oldest_due_on: "2026-12-01" }, today);
     expect(r.map((x) => x.kind)).toEqual(["follow_up", "reorder", "overdue"]);
     expect(r[0].text).toBe("Follow-up was due 2 days ago");
+  });
+  it("offers the ready messages that fit, the chosen one first", () => {
+    const keys = messagesFor({ ...base, open_minor: 900 }, "Mogadishu", "payment").map((m) => m.key);
+    expect(keys[0]).toBe("payment");
+    expect(keys).toContain("reorder");
+    expect(keys).not.toContain("welcome");
+    const fresh = messagesFor({ ...base, orders_count: 0 }, "Mogadishu").map((m) => m.key);
+    expect(fresh).toContain("welcome");
+    expect(fresh).not.toContain("payment");
+    expect(messagesFor(base, "Mogadishu")[0].text).toContain("Hodan Farm");
   });
   it("new customers without orders show after a week", () => {
     const fresh = { ...base, orders_count: 0, last_order_at: null, next_order_due_on: null, usual_gap_days: null, days_since_last_order: null };

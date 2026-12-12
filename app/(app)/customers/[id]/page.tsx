@@ -11,7 +11,8 @@ import { shareLink } from "../../links/actions";
 import { updateCustomer } from "../../orders/actions";
 import { CustomerFields } from "../fields";
 import { CrmContactForm } from "@/components/CrmContactForm";
-import { callReasons, KIND_LABEL, OUTCOME_LABEL, type CrmRow } from "@/lib/crm";
+import { callReasons, KIND_LABEL, messagesFor, OUTCOME_LABEL, type CrmRow } from "@/lib/crm";
+import { CrmMessage } from "@/components/CrmMessage";
 import { finishFollowUp } from "../../crm/actions";
 import { todayLocal } from "@/lib/format";
 import { closePageRequest, confirmWhatsapp, makeCustomerPage } from "../page-actions";
@@ -70,6 +71,11 @@ export default async function CustomerPage({ params, searchParams }: { params: P
           <div className="row" style={{ gap: 6, flexWrap: "wrap", marginBottom: 8 }}>
             {callReasons(crm, todayLocal()).map((x) => <span key={x.kind} className="badge warn">{x.text}</span>)}
           </div>
+          <details open style={{ marginBottom: 10 }}>
+            <summary><b>✍️ Write message</b></summary>
+            <div style={{ marginTop: 8 }}><CrmMessage customerId={cust.id} phone={cust.phone} messages={messagesFor(crm, me.branch.name)} /></div>
+          </details>
+          <h3 className="small">Log call / note</h3>
           <CrmContactForm customerId={cust.id} backTo={`/customers/${cust.id}`} />
           {(contacts ?? []).length > 0 && (
             <table className="small" style={{ marginTop: 12 }}><tbody>

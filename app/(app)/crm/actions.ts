@@ -53,3 +53,20 @@ export async function finishFollowUp(f: FormData) {
   revalidatePath(`/customers/${id}`);
   back(to, "ok", "Follow-up done.");
 }
+
+/** A ready message was opened in WhatsApp or SMS: note it on the customer (closes open follow-ups). Never throws. */
+export async function noteMessageSent(customerId: string, via: "whatsapp" | "sms", label: string, text: string) {
+  try {
+    await ctx({ roles: ["owner", "sales_clerk"] });
+    if (!/^[0-9a-f-]{36}$/i.test(customerId)) return;
+    const sb = await supabaseServer();
+    await sb.rpc("log_customer_contact", {
+      p_customer: customerId, p_kind: "whatsapp", p_outcome: null,
+      p_body: `${via === "sms" ? "SMS" : "WhatsApp"} sent: ${label.slice(0, 60)}. ${text}`.slice(0, 1000), p_follow_up_on: null,
+    });
+    revalidatePath("/crm");
+    revalidatePath(`/customers/${customerId}`);
+  } catch {
+    // the message itself was sent; a failed note must not block staff
+  }
+}
