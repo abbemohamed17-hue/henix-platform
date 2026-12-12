@@ -5,7 +5,12 @@ import type { SP } from "@/lib/flash";
 import { fmtDateTime } from "@/lib/format";
 import { ctx } from "@/lib/session";
 import { supabaseServer } from "@/lib/supabase/server";
-import { uploadSheet } from "./actions";
+import { PhotoInput } from "@/components/PhotoInput";
+import { SubmitButton } from "@/components/SubmitButton";
+import { photoReadingEnabled } from "@/lib/import/photo-sheet";
+import { uploadPhoto, uploadSheet } from "./actions";
+
+export const maxDuration = 120; // reading a photo with AI can take up to a minute
 
 export default async function ImportPage({ searchParams }: { searchParams: SP }) {
   const c = await ctx({ roles: ["owner", "storekeeper"] });
@@ -24,6 +29,17 @@ export default async function ImportPage({ searchParams }: { searchParams: SP })
           <li>Type the bags you have now and the cost per bag. Leave products you do not have empty.</li>
           <li>Upload it below, check the preview and press Post. Your stock starts from there.</li>
         </ol>
+      </div>
+      <div className="card">
+        <p className="eyebrow">Fastest</p>
+        <h2>{t("import.photo_title")}</h2>
+        {photoReadingEnabled() ? (
+          <form action={uploadPhoto}>
+            <p className="small">{t("import.photo_help")}</p>
+            <PhotoInput name="photo" label={t("import.photo_choose")} required camera={false} />
+            <SubmitButton className="btn accent" pendingText="Reading the photo… (up to a minute)">{t("import.photo_read")}</SubmitButton>
+          </form>
+        ) : <p className="muted small">{t("import.photo_off")}</p>}
       </div>
       <div className="card">
         <p className="eyebrow">Truck from Nairobi or a loading sheet</p>

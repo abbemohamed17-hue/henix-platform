@@ -32,6 +32,7 @@ export default async function ImportPreview({ params, searchParams }: { params: 
     <Shell ctx={c} title={`${t("import.preview")}: ${b.file_name}`} back="/import">
       <Flash sp={sp} />
       {one(sp.dup) && <div className="notice warn">{t("import.duplicate_file")}</div>}
+      {one(sp.photo) && <div className="notice warn">{one(sp.photo) === "1" ? t("import.photo_check") : t("import.photo_unsure", { lines: one(sp.photo)!.replace(/[^\d,]/g, "").replace(/,/g, ", ") })}</div>}
       {existing?.[0] && (
         <div className="notice warn">This loading sheet {wb} is already receipt <a href={`/receipts/${existing[0].id}`}><b>{existing[0].number}</b></a>. Importing it again would double the stock, so the receipt cannot be created. Discard this import.</div>
       )}

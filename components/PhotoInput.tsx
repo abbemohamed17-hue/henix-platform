@@ -1,7 +1,7 @@
 "use client";
 
 /** Photo of a paper receipt. Large phone photos are made smaller (max 1600 px, JPEG) before they are sent. */
-export function PhotoInput({ name = "photo", label = "Photo of the receipt (optional)" }: { name?: string; label?: string }) {
+export function PhotoInput({ name = "photo", label = "Photo of the receipt (optional)", required = false, camera = true }: { name?: string; label?: string; required?: boolean; camera?: boolean }) {
   async function shrink(e: React.ChangeEvent<HTMLInputElement>) {
     const input = e.currentTarget;
     const file = input.files?.[0];
@@ -22,7 +22,7 @@ export function PhotoInput({ name = "photo", label = "Photo of the receipt (opti
   }
   return (
     <div className="field"><label>{label}</label>
-      <input type="file" name={name} accept="image/jpeg,image/png,application/pdf" capture="environment" onChange={shrink} />
+      <input type="file" name={name} accept="image/jpeg,image/png,application/pdf" capture={camera ? "environment" : undefined} onChange={shrink} required={required} />
     </div>
   );
 }
