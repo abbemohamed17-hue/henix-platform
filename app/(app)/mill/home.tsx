@@ -68,7 +68,7 @@ export async function MillLiveHome({ c, view = {} }: { c: Ctx; view?: Record<str
       <div className="oc-head">
         <div>
           <p className="eyebrow">{branchTitle(me.branch)} · factory operations</p>
-          <h1>{greeting(me.full_name)}</h1>
+          <h1>{greeting(me.full_name, c.t)}</h1>
           <p className="muted small">Updated {now} · {pending ? `${pending} deliver${pending > 1 ? "ies" : "y"} at the gate` : "gate clear"}{down ? ` · ${down} machine${down > 1 ? "s" : ""} stopped` : ""}</p>
         </div>
         <nav className="seg" aria-label="View">
@@ -120,7 +120,7 @@ export async function MillLiveHome({ c, view = {} }: { c: Ctx; view?: Record<str
         </div>
 
         <div className="oc-right">
-          <NeedsAttention items={attn} />
+          <NeedsAttention items={attn} t={c.t} />
           {money && (
             <div className="panel money-panel">
               <div className="panel-head"><b>Money</b></div>

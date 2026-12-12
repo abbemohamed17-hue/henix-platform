@@ -30,16 +30,16 @@ export default async function CounterPage({ searchParams }: { searchParams: SP }
           <div className="card">
             <div className="notice ok">{t("counter.done", { number: inv.number })}</div>
             <p style={{ fontSize: "1.4rem" }}><b><Money minor={inv.total_minor} currency={inv.currency} /></b> {Number(inv.open_minor) > 0 && (Number(inv.paid_minor) > 0
-              ? <span className="badge warn">Paid <Money minor={inv.paid_minor} currency={inv.currency} /> · left <Money minor={inv.open_minor} currency={inv.currency} /></span>
+              ? <span className="badge warn">{t("counter.paid_left", { paid: formatMinor(inv.paid_minor, inv.currency), left: formatMinor(inv.open_minor, inv.currency) })}</span>
               : <span className="badge warn">{t("counter.credit")}</span>)}</p>
             <div className="row">
-              <Link className="btn secondary" href={`/invoices/${inv.invoice_id}?kind=receipt`}>Open receipt</Link>
-              <Link className="btn secondary" href={`/invoices/${inv.invoice_id}`}>Open invoice</Link>
+              <Link className="btn secondary" href={`/invoices/${inv.invoice_id}?kind=receipt`}>{t("counter.open_receipt")}</Link>
+              <Link className="btn secondary" href={`/invoices/${inv.invoice_id}`}>{t("counter.open_invoice")}</Link>
               <Link className="btn accent" href="/counter">{t("counter.new_sale")}</Link>
             </div>
-            <h2 style={{ marginTop: 16 }}>Send receipt to the customer</h2>
-            <SharePdf url={`/api/pdf/receipt/${inv.invoice_id}`} filename={inv.number} label="Send receipt PDF (WhatsApp)" />
-            <p className="small muted" style={{ marginTop: 12 }}>Or send a link as a message:</p>
+            <h2 style={{ marginTop: 16 }}>{t("counter.send_title")}</h2>
+            <SharePdf url={`/api/pdf/receipt/${inv.invoice_id}`} filename={inv.number} label={t("counter.send_pdf")} />
+            <p className="small muted" style={{ marginTop: 12 }}>{t("common.or_link")}</p>
             <WaSend phone={cust?.is_walk_in ? null : cust?.phone}
               text={t("receiptpdf.message", { branch: me.branch.name, number: inv.number, total: formatMinor(inv.total_minor, inv.currency), url: signDoc("receipt", inv.invoice_id) })} />
           </div>
@@ -66,6 +66,10 @@ export default async function CounterPage({ searchParams }: { searchParams: SP }
     cash: t("method.cash"), mobile_money: t("method.mobile_money"), bank: t("method.bank"), credit: t("counter.credit"),
     evc_plus: t("method.evc_plus"), zaad: t("method.zaad"), edahab: t("method.edahab"), mpesa: t("method.mpesa"),
     reference: t("counter.reference"), post: t("counter.post"),
+    list: t("counter.list"), on_spot: t("counter.on_spot"), pay_within: t("counter.pay_within"), sms_code: t("counter.sms_code"), selling: t("counter.selling"),
+    d7: t("counter.days", { n: 7 }), d14: t("counter.days", { n: 14 }), d30: t("counter.days", { n: 30 }),
+    // patterns filled in the browser: {amount}, {list}, {price}, {cur}
+    discount: t("counter.discount"), price_per_bag: t("counter.price_per_bag"), paid_now: t("counter.paid_now"), left_to_pay: t("counter.left_to_pay"),
   };
   return (
     <Shell ctx={c} title={t("counter.title")} back="/">

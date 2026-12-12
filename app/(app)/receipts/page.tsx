@@ -34,7 +34,7 @@ export default async function ReceiptsPage({ searchParams }: { searchParams: SP 
                 <td><Link href={`/receipts/${r.id}`}>{r.number ?? t("receipt.draft")}</Link></td>
                 <td>{fmtDate(r.received_on)}</td>
                 <td>{r.truck_plate}</td>
-                <td><span className={`badge ${r.status === "posted" ? "ok" : "warn"}`}>{r.status === "posted" ? t("receipt.posted") : r.status === "cancelled" ? "Undone" : t("receipt.draft")}</span></td>
+                <td><span className={`badge ${r.status === "posted" ? "ok" : "warn"}`}>{r.status === "posted" ? t("receipt.posted") : r.status === "cancelled" ? t("receipt.undone") : t("receipt.draft")}</span></td>
               </tr>
             ))}
           </tbody>
@@ -42,7 +42,7 @@ export default async function ReceiptsPage({ searchParams }: { searchParams: SP 
         {!data?.length && <p className="muted">{t("common.none")}</p>}
         {(undone ?? 0) > 0 && (
           <p className="small" style={{ marginTop: 10 }}>
-            {showUndone ? <Link href="/receipts">Hide undone entries</Link> : <Link href="/receipts?cancelled=1">Show undone entries ({undone})</Link>}
+            {showUndone ? <Link href="/receipts">{t("receipt.hide_undone")}</Link> : <Link href="/receipts?cancelled=1">{t("receipt.show_undone", { n: undone ?? 0 })}</Link>}
           </p>
         )}
       </div>
