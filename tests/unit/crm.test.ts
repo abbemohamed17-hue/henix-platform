@@ -1,0 +1,37 @@
+import { describe, expect, it } from "vitest";
+import { callList, callReasons, waText, type CrmRow } from "@/lib/crm";
+
+const base: CrmRow = {
+  customer_id: "c1", branch_id: "b", name: "Hodan Farm", phone: "+252611", location: null, currency: "USD",
+  credit_limit_minor: null, whatsapp_confirmed_at: null, orders_count: 3, first_order_at: "2026-11-01", last_order_at: "2026-11-21",
+  open_orders: 0, bags_total: 60, bags_90d: 60, usual_bags: 20, usual_gap_days: 10, next_order_due_on: "2026-12-01",
+  days_since_last_order: 21, open_minor: 0, overdue_minor: 0, oldest_due_on: null, last_contact_at: null,
+  next_follow_up_on: null, created_at: "2026-10-01T00:00:00Z",
+};
+const today = "2026-12-12";
+
+describe("CRM call list", () => {
+  it("a customer past their usual reorder day is on the list", () => {
+    expect(callReasons(base, today).map((r) => r.kind)).toEqual(["reorder"]);
+  });
+  it("an open order or a later follow-up takes them off", () => {
+    expect(callReasons({ ...base, open_orders: 1 }, today)).toEqual([]);
+    expect(callReasons({ ...base, next_follow_up_on: "2026-12-15" }, today)).toEqual([]);
+  });
+  it("a due follow-up comes first, then overdue money", () => {
+    const r = callReasons({ ...base, next_follow_up_on: "2026-12-10", overdue_minor: 5000, oldest_due_on: "2026-12-01" }, today);
+    expect(r.map((x) => x.kind)).toEqual(["follow_up", "reorder", "overdue"]);
+    expect(r[0].text).toBe("Follow-up was due 2 days ago");
+  });
+  it("new customers without orders show after a week", () => {
+    const fresh = { ...base, orders_count: 0, last_order_at: null, next_order_due_on: null, usual_gap_days: null, days_since_last_order: null };
+    expect(callReasons({ ...fresh, created_at: "2026-12-10T00:00:00Z" }, today)).toEqual([]);
+    expect(callReasons(fresh, today).map((x) => x.kind)).toEqual(["first_order"]);
+  });
+  it("sorts the most urgent first and fills WhatsApp texts", () => {
+    const list = callList([base, { ...base, customer_id: "c2", next_follow_up_on: today }, { ...base, customer_id: "c3", open_orders: 2 }], today);
+    expect(list.map((x) => x.r.customer_id)).toEqual(["c2", "c1"]);
+    expect(waText.reorder(base, "Mogadishu")).toContain("about 20 bags");
+    expect(waText.payment({ ...base, overdue_minor: 4200 }, "Mogadishu")).toContain("42");
+  });
+});

@@ -6,6 +6,8 @@ branches: DELETE,INSERT,SELECT,UPDATE
 current_prices: DELETE,INSERT,SELECT,UPDATE
 current_salaries: DELETE,INSERT,SELECT,UPDATE
 customer_balances: DELETE,INSERT,SELECT,UPDATE
+customer_contacts: SELECT
+customer_crm: SELECT
 customer_pages: DELETE,INSERT,SELECT,UPDATE
 customer_payments: SELECT
 customers: SELECT,UPDATE
