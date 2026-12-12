@@ -51,3 +51,63 @@ export async function closeStop(f: FormData) {
   revalidatePath("/deliveries");
   back(`/deliveries/${id}`, "ok", ok ? "Delivered and signed for." : "Marked as not delivered.");
 }
+
+// ---------------------------------------------------------------- trips (planning screen, driver link)
+const TRIPS = "/deliveries/trips";
+const runPath = (f: FormData) => `/deliveries/${String(f.get("run_id"))}`;
+
+/** New trip from the planning screen: date, vehicle (fleet or written), driver, area and the ticked orders. */
+export async function planTrip(f: FormData) {
+  const { me, t } = await ctx({ roles: [...FLEET] });
+  const ids = f.getAll("dispatch_id").map(String).filter(Boolean);
+  const { data, error } = await (await supabaseServer()).rpc("plan_trip", {
+    p_branch: me.branch.id, p_date: s(f, "run_date"), p_vehicle: s(f, "vehicle_id"), p_vehicle_text: s(f, "vehicle_text"),
+    p_driver_no: s(f, "driver_no"), p_driver_name: s(f, "driver_name"), p_driver_phone: s(f, "driver_phone"),
+    p_area: s(f, "area"), p_note: s(f, "note"), p_dispatches: ids,
+  });
+  if (error) back(TRIPS, "err", dbError(t, error.message));
+  revalidatePath("/deliveries");
+  back(`/deliveries/${data}`, "ok", "Trip planned. Send the driver his link.");
+}
+
+/** Add the ticked orders to a trip that has not left yet. */
+export async function addToTrip(f: FormData) {
+  const { t } = await ctx({ roles: [...FLEET] });
+  const run = s(f, "trip_id");
+  if (!run) back(TRIPS, "err", "Pick the trip to add to.");
+  const ids = f.getAll("dispatch_id").map(String).filter(Boolean);
+  const { data, error } = await (await supabaseServer()).rpc("add_trip_stops", { p_run: run, p_dispatches: ids });
+  if (error) back(TRIPS, "err", dbError(t, error.message));
+  revalidatePath("/deliveries");
+  back(`/deliveries/${run}`, "ok", `${data} drop(s) added.`);
+}
+
+export async function moveStop(f: FormData) {
+  const { t } = await ctx({ roles: [...FLEET] });
+  const { error } = await (await supabaseServer()).rpc("move_trip_stop", { p_stop: s(f, "stop_id"), p_up: f.get("dir") === "up" });
+  if (error) back(runPath(f), "err", dbError(t, error.message));
+  revalidatePath(runPath(f));
+  back(runPath(f), "ok", "Order of the drops changed.");
+}
+
+export async function removeStop(f: FormData) {
+  const { t } = await ctx({ roles: [...FLEET] });
+  const { error } = await (await supabaseServer()).rpc("remove_trip_stop", { p_stop: s(f, "stop_id") });
+  if (error) back(runPath(f), "err", dbError(t, error.message));
+  revalidatePath("/deliveries");
+  back(runPath(f), "ok", "Drop taken off the trip. The order waits for another trip.");
+}
+
+export async function makeTripLink(f: FormData) {
+  const { t } = await ctx({ roles: [...FLEET] });
+  const { error } = await (await supabaseServer()).rpc("trip_link", { p_run: String(f.get("run_id")) });
+  if (error) back(runPath(f), "err", dbError(t, error.message));
+  back(`${runPath(f)}#driver`, "ok", "Driver link ready. Send it on WhatsApp.");
+}
+
+export async function stopTripLinks(f: FormData) {
+  const { t } = await ctx({ roles: [...FLEET] });
+  const { error } = await (await supabaseServer()).rpc("revoke_trip_links", { p_run: String(f.get("run_id")) });
+  if (error) back(runPath(f), "err", dbError(t, error.message));
+  back(`${runPath(f)}#driver`, "ok", "The driver link no longer works.");
+}

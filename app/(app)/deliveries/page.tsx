@@ -4,7 +4,7 @@ import { type SP } from "@/lib/flash";
 import { fmtDate } from "@/lib/format";
 import { ctx } from "@/lib/session";
 import { supabaseServer } from "@/lib/supabase/server";
-import { addVehicle, planRun } from "./actions";
+import { addVehicle } from "./actions";
 
 const STATUS: Record<string, [string, string]> = {
   planned: ["Planned", ""], on_the_way: ["On the way", "warn"], done: ["Done", "ok"],
@@ -16,21 +16,22 @@ export default async function DeliveriesPage({ searchParams }: { searchParams: S
   const { me } = c;
   const sp = await searchParams;
   const sb = await supabaseServer();
-  const since = new Date(Date.now() - 30 * 864e5).toISOString();
+  const since = new Date(Date.now() - 90 * 864e5).toISOString();
   const [{ data: vehicles }, { data: runs }, { data: dispatches }, { data: onRun }] = await Promise.all([
     sb.from("vehicles").select("id, plate, name, capacity_bags").eq("branch_id", me.branch.id).eq("is_active", true).order("plate"),
-    sb.from("delivery_runs").select("id, number, run_date, status, vehicles(plate), delivery_stops(status)")
+    sb.from("delivery_runs").select("id, number, run_date, status, area, vehicle_text, vehicles(plate), delivery_stops(status)")
       .eq("branch_id", me.branch.id).order("run_date", { ascending: false }).order("created_at", { ascending: false }).limit(30),
-    sb.from("dispatches").select("id, number, dispatched_at, orders(number, customers(name, location)), dispatch_lines(bags)")
-      .eq("branch_id", me.branch.id).gte("dispatched_at", since).order("dispatched_at", { ascending: false }).limit(100),
-    sb.from("delivery_stops").select("dispatch_id").eq("branch_id", me.branch.id),
+    sb.from("dispatches").select("id, orders(status, delivered_at)")
+      .eq("branch_id", me.branch.id).gte("dispatched_at", since).order("dispatched_at", { ascending: false }).limit(400),
+    sb.from("delivery_stops").select("dispatch_id").eq("branch_id", me.branch.id).neq("status", "failed"),
   ]);
   const taken = new Set((onRun ?? []).map((x) => x.dispatch_id));
-  const open = (dispatches ?? []).filter((d) => !taken.has(d.id));
+  const open = (dispatches ?? []).filter((d) => {
+    const o = d.orders as unknown as { status: string; delivered_at: string | null } | null;
+    return !taken.has(d.id) && o && !o.delivered_at && o.status !== "cancelled";
+  });
   const canPlan = ["owner", "storekeeper", "sales_clerk"].includes(me.role);
   const canFleet = ["owner", "storekeeper"].includes(me.role);
-  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Nairobi" });
-  const bags = (d: { dispatch_lines: { bags: number }[] }) => d.dispatch_lines.reduce((a, l) => a + l.bags, 0);
   const active = (runs ?? []).filter((r) => r.status !== "done");
 
   return (
@@ -39,7 +40,7 @@ export default async function DeliveriesPage({ searchParams }: { searchParams: S
       <div className="kpi5">
         <div className="k"><span className="k-label">On the way</span><b>{(runs ?? []).filter((r) => r.status === "on_the_way").length}</b></div>
         <div className="k"><span className="k-label">Planned</span><b>{(runs ?? []).filter((r) => r.status === "planned").length}</b></div>
-        <div className="k"><span className="k-label">Waiting for a truck</span><b>{open.length}</b><small>Dispatched orders, last 30 days</small></div>
+        <div className="k"><span className="k-label">Waiting for a truck</span><b>{open.length}</b><small>Dispatched, not delivered</small></div>
         <div className="k"><span className="k-label">Vehicles</span><b>{(vehicles ?? []).length}</b></div>
       </div>
 
@@ -52,7 +53,7 @@ export default async function DeliveriesPage({ searchParams }: { searchParams: S
               const v = r.vehicles as unknown as { plate: string } | null;
               return (
                 <tr key={r.id}>
-                  <td><Link href={`/deliveries/${r.id}`}>{r.number}</Link></td><td>{fmtDate(r.run_date)}</td><td>{v?.plate}</td>
+                  <td><Link href={`/deliveries/${r.id}`}>{r.number}</Link></td><td>{fmtDate(r.run_date)}</td><td>{v?.plate ?? r.vehicle_text}{r.area ? ` · ${r.area}` : ""}</td>
                   <td>{st.filter((x) => x.status !== "pending").length} / {st.length}</td>
                   <td><span className={`badge ${STATUS[r.status][1]}`}>{STATUS[r.status][0]}</span></td>
                 </tr>
@@ -60,37 +61,16 @@ export default async function DeliveriesPage({ searchParams }: { searchParams: S
             })}
           </tbody></table>
         )}
-        {active.length > 0 && <p className="small muted">Drivers open the run on their phone and sign off each drop.</p>}
+        {active.length > 0 && <p className="small muted">Drivers open the trip link on their phone and sign off each drop.</p>}
       </div>
 
       {canPlan && (
-        <form action={planRun} className="card">
-          <p className="eyebrow">New run</p>
-          <h2>Plan a delivery run</h2>
-          {(vehicles ?? []).length === 0 ? <p className="muted">Add a vehicle first.</p> : (
-            <>
-              <div className="form-grid">
-                <div className="field"><label>Truck</label>
-                  <select name="vehicle_id" required>{(vehicles ?? []).map((v) => <option key={v.id} value={v.id}>{v.plate}{v.name ? ` · ${v.name}` : ""}{v.capacity_bags ? ` (${v.capacity_bags} bags)` : ""}</option>)}</select></div>
-                <div className="field"><label>Driver staff no. (optional)</label><input name="driver_no" placeholder="EMP-0007" autoCapitalize="characters" /></div>
-                <div className="field"><label>Date</label><input type="date" name="run_date" defaultValue={today} /></div>
-                <div className="field"><label>Note (optional)</label><input name="note" maxLength={300} placeholder="Route: Nairobi, Kiserian, Kajiado" /></div>
-              </div>
-              <p className="small"><b>Orders to drop</b> (dispatched, not on a truck yet)</p>
-              {open.length === 0 ? <p className="muted small">Nothing waiting. Dispatch an order first (Orders → Dispatch).</p> : open.map((d) => {
-                const o = d.orders as unknown as { number: string; customers: { name: string; location: string | null } | null } | null;
-                return (
-                  <label key={d.id} className="row" style={{ gap: 8, padding: "6px 0", borderBottom: "1px solid var(--line)" }}>
-                    <input type="checkbox" name="dispatch_id" value={d.id} />
-                    <span><b>{o?.customers?.name}</b>{o?.customers?.location ? `, ${o.customers.location}` : ""}<br />
-                      <small className="muted">{o?.number} · {d.number} · {bags(d)} bags · {fmtDate(d.dispatched_at)}</small></span>
-                  </label>
-                );
-              })}
-              <button className="btn" type="submit" style={{ marginTop: 10 }} disabled={open.length === 0}>Plan the run</button>
-            </>
-          )}
-        </form>
+        <div className="card">
+          <p className="eyebrow">Plan</p>
+          <h2>Delivery trips</h2>
+          <p className="muted small">Group the waiting orders by area, put them on a truck in driving order, and send the driver his link.</p>
+          <Link className="btn" href="/deliveries/trips">Plan trips ({open.length} waiting)</Link>
+        </div>
       )}
 
       <div className="card">

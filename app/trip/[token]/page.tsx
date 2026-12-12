@@ -1,0 +1,104 @@
+import type { Metadata } from "next";
+import { PhotoInput } from "@/components/PhotoInput";
+import { Logo } from "@/components/Shell";
+import { SubmitButton } from "@/components/SubmitButton";
+import { one, type SP } from "@/lib/flash";
+import { fmtDate, fmtDateTime } from "@/lib/format";
+import { clientIp } from "@/lib/ip";
+import { waLink } from "@/lib/phone";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+import { driverCloseStop } from "./actions";
+
+export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Henix delivery trip", robots: { index: false, follow: false } };
+
+type Line = { product: string; bags: number };
+type Stop = {
+  id: string; seq: number; status: string; customer: string; phone: string | null; area: string | null; address: string | null;
+  order: string; lines: Line[]; received_by: string | null; note: string | null; closed_at: string | null; photo: boolean;
+};
+type View = {
+  state: "ok" | "expired" | "busy";
+  trip?: { number: string; date: string; status: string; area: string | null; vehicle: string | null; driver: string | null; note: string | null; expires_at: string };
+  branch?: { name: string; phone: string | null };
+  stops?: Stop[]; load?: Line[];
+};
+
+/** The driver's trip page: no login, only this trip's drops, no prices. */
+export default async function DriverTrip({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: SP }) {
+  const { token } = await params;
+  const sp = await searchParams;
+  const admin = supabaseAdmin();
+  const { data: allowed } = await admin.rpc("rate_limit_hit", { p_key: `trip-view-ip:${await clientIp()}`, p_max: 200, p_window_seconds: 600 });
+  const { data } = allowed ? await admin.rpc("public_trip", { p_token: token }) : { data: null };
+  const v = data as View | null;
+  const page = (body: React.ReactNode) => (
+    <div className="shop">
+      <header className="shop-top"><div className="shop-top-row"><Logo />{v?.branch && <span className="shop-loc">📍 {v.branch.name}</span>}</div></header>
+      <main style={{ maxWidth: 640 }}>{body}</main>
+    </div>
+  );
+  if (!allowed || v?.state === "busy") return page(<div className="notice warn">Too many visits. Please wait a few minutes and open the link again.</div>);
+  if (!v || v.state !== "ok" || !v.trip) return page(<div className="notice warn">This trip link is not valid any more. Ask the Henix office for a new link.</div>);
+
+  const { trip, stops = [], load = [] } = v;
+  const open = stops.filter((s) => s.status === "pending").length;
+  const total = load.reduce((a, l) => a + l.bags, 0);
+  return page(
+    <>
+      {one(sp.ok) && <div className="notice ok">{one(sp.ok)}</div>}
+      {one(sp.err) && <div className="notice warn">{one(sp.err)}</div>}
+      <section className="shop-hero">
+        <h1>Trip {trip.number}</h1>
+        <p>{fmtDate(trip.date)}{trip.area ? ` · ${trip.area}` : ""}{trip.vehicle ? ` · ${trip.vehicle}` : ""}{trip.driver ? ` · ${trip.driver}` : ""}</p>
+        <p><b>{open}</b> of {stops.length} drops still to deliver · {total} bags</p>
+        {trip.note && <p className="small muted">{trip.note}</p>}
+      </section>
+
+      <details className="card">
+        <summary style={{ cursor: "pointer", fontWeight: 600 }}>On the truck: {total} bags</summary>
+        <table style={{ marginTop: 8 }}><tbody>
+          {load.map((l) => <tr key={l.product}><td>{l.product}</td><td className="right"><b>{l.bags}</b></td></tr>)}
+        </tbody></table>
+      </details>
+
+      {stops.map((s) => (
+        <div key={s.id} id={`s-${s.id}`} className="card" style={{ borderLeft: `4px solid ${s.status === "delivered" ? "var(--green)" : s.status === "failed" ? "#B45309" : "#d6ddd3"}` }}>
+          <div className="row" style={{ justifyContent: "space-between" }}>
+            <div><span className="eyebrow">Drop {s.seq}</span><br /><b>{s.customer}</b></div>
+            <span className={`badge ${s.status === "delivered" ? "ok" : s.status === "failed" ? "warn" : ""}`}>
+              {s.status === "delivered" ? "Delivered" : s.status === "failed" ? "Not delivered" : "To deliver"}</span>
+          </div>
+          {(s.area || s.address) && <p className="small">📍 {[s.area, s.address].filter(Boolean).join(", ")}</p>}
+          <p>{s.lines.map((l) => <span key={l.product} style={{ display: "block" }}><b>{l.bags}</b> × {l.product}</span>)}</p>
+          <p className="small muted">Order {s.order}</p>
+          {s.phone && (
+            <div className="row" style={{ marginBottom: 8 }}>
+              <a className="btn small secondary" href={`tel:${s.phone}`}>Call {s.phone}</a>
+              <a className="btn small wa" target="_blank" rel="noreferrer" href={waLink(s.phone, `Hello ${s.customer}, this is the Henix driver. I am on the way with your feed (order ${s.order}).`)}>WhatsApp</a>
+            </div>
+          )}
+          {s.status !== "pending" ? (
+            <p className="small muted">{s.received_by ? `Received by ${s.received_by}` : ""}{s.note ? ` · ${s.note}` : ""}{s.closed_at ? ` · ${fmtDateTime(s.closed_at)}` : ""}{s.photo ? " · photo saved" : ""}</p>
+          ) : (
+            <form action={driverCloseStop}>
+              <input type="hidden" name="token" value={token} />
+              <input type="hidden" name="stop_id" value={s.id} />
+              <div className="field"><label>Received by (name)</label><input name="received_by" maxLength={80} autoComplete="off" /></div>
+              <PhotoInput label="Photo of the bags at the customer (optional)" accept="image/jpeg,image/png" />
+              <SubmitButton name="result" value="delivered" pendingText="Saving…">✓ Delivered</SubmitButton>
+              <details style={{ marginTop: 10 }}>
+                <summary style={{ cursor: "pointer" }}>Not delivered?</summary>
+                <div className="field" style={{ marginTop: 8 }}><label>Why not?</label><input name="reason" maxLength={300} placeholder="Shop closed, customer not there…" /></div>
+                <SubmitButton className="btn secondary" name="result" value="failed" pendingText="Saving…">Not delivered</SubmitButton>
+              </details>
+            </form>
+          )}
+        </div>
+      ))}
+
+      {v.branch?.phone && <a className="btn wa block" target="_blank" rel="noreferrer" href={waLink(v.branch.phone, `Hello Henix office, this is the driver of trip ${trip.number}.`)}>Message the Henix office</a>}
+      <p className="small muted" style={{ marginTop: 12 }}>This link works until {fmtDateTime(trip.expires_at)}. Do not forward it.</p>
+    </>,
+  );
+}
