@@ -10,7 +10,7 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { shareLink } from "../../links/actions";
 import { updateCustomer } from "../../orders/actions";
 import { CustomerFields } from "../fields";
-import { ContactForm } from "@/components/ContactForm";
+import { CrmContactForm } from "@/components/CrmContactForm";
 import { callReasons, KIND_LABEL, OUTCOME_LABEL, type CrmRow } from "@/lib/crm";
 import { finishFollowUp } from "../../crm/actions";
 import { todayLocal } from "@/lib/format";
@@ -70,7 +70,7 @@ export default async function CustomerPage({ params, searchParams }: { params: P
           <div className="row" style={{ gap: 6, flexWrap: "wrap", marginBottom: 8 }}>
             {callReasons(crm, todayLocal()).map((x) => <span key={x.kind} className="badge warn">{x.text}</span>)}
           </div>
-          <ContactForm customerId={cust.id} backTo={`/customers/${cust.id}`} />
+          <CrmContactForm customerId={cust.id} backTo={`/customers/${cust.id}`} />
           {(contacts ?? []).length > 0 && (
             <table className="small" style={{ marginTop: 12 }}><tbody>
               {(contacts ?? []).map((n) => (

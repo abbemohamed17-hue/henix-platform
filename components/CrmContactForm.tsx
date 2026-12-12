@@ -3,7 +3,7 @@ import { KIND_LABEL, OUTCOME_LABEL } from "@/lib/crm";
 import { SubmitButton } from "./SubmitButton";
 
 /** Log a call / WhatsApp / visit / note with a quick follow-up choice. Works without JavaScript. */
-export function ContactForm({ customerId, backTo, compact }: { customerId: string; backTo: string; compact?: boolean }) {
+export function CrmContactForm({ customerId, backTo, compact }: { customerId: string; backTo: string; compact?: boolean }) {
   return (
     <form action={logContact} className="contact-form">
       <input type="hidden" name="customer_id" value={customerId} />

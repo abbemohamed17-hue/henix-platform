@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ContactForm } from "@/components/ContactForm";
+import { CrmContactForm } from "@/components/CrmContactForm";
 import { Flash, Money, Shell } from "@/components/Shell";
 import { callList, callReasons, waText, type CrmRow } from "@/lib/crm";
 import { one, type SP } from "@/lib/flash";
@@ -111,7 +111,7 @@ export default async function CrmPage({ searchParams }: { searchParams: SP }) {
           </div>
           <details style={{ marginTop: 8 }}>
             <summary className="small">Log call / note</summary>
-            <div style={{ marginTop: 8 }}><ContactForm customerId={r.customer_id} backTo={backTo} compact /></div>
+            <div style={{ marginTop: 8 }}><CrmContactForm customerId={r.customer_id} backTo={backTo} compact /></div>
           </details>
         </div>
       ))}
