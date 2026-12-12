@@ -312,6 +312,7 @@ export const en = {
   "money.reference_hint": "Transaction code from the SMS (needed for EVC Plus, Zaad, eDahab and M-Pesa)",
   "money.search_payments": "Search by payment number or transaction code",
   "money.forecast": "Cash forecast",
+  "money.mpesa": "M-Pesa Paybill",
   "money.statement": "Statement",
 
   "links.title": "Order links",
@@ -742,6 +743,7 @@ export const so: Record<DictKey, string> = {
   "money.reference_hint": "Koodhka lacag dirista ee SMS-ka (waa loo baahan yahay EVC Plus, Zaad, eDahab iyo M-Pesa)",
   "money.search_payments": "Ka raadi lambarka lacag bixinta ama koodhka",
   "money.forecast": "Saadaasha lacagta",
+  "money.mpesa": "M-Pesa Paybill",
   "money.statement": "Bayaan xisaabeed",
 
   "links.title": "Xiriirada dalabka",
