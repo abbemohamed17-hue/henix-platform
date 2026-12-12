@@ -8,12 +8,14 @@ import { placeShopOrder, type ShopState } from "./actions";
 export type ShopProduct = { id: string; name: string; bag_size_kg: number; price_minor: number; currency: string; stock: "in" | "low" | "out" };
 
 const money = (minor: number, cur: string) => `${cur === "USD" ? "$" : cur + " "}${(minor / 100).toFixed(2)}`;
-const group = (name: string) => /dairy/i.test(name) ? "Dairy" : /kienyeji/i.test(name) ? "Kienyeji" : /broiler/i.test(name) ? "Broiler" : /layer/i.test(name) ? "Layers" : "Other";
+const group = (name: string) => /dairy/i.test(name) ? "Dairy" : /kienyeji/i.test(name) ? "Kienyeji" : /broiler/i.test(name) ? "Broiler" : /layer/i.test(name) ? "Layers" : /camel/i.test(name) ? "Camel" : /goat|sheep/i.test(name) ? "Goats & sheep" : "Other";
 
 export type ShopTexts = { title?: string | null; text?: string | null; promises?: string | null };
 
-export function Shop({ code, branch, products, refCode, whatsapp, texts = {} }: {
+export function Shop({ code, branch, products, refCode, whatsapp, texts = {}, add = "" }: {
   code: string; branch: string; products: ShopProduct[]; refCode: string; whatsapp: string | null; texts?: ShopTexts;
+  /** a product picked on the landing page: put one bag in the basket on arrival */
+  add?: string;
 }) {
   const promises = (texts.promises?.trim() ? texts.promises.split(/\s*[;\n]\s*/) : ["Fresh from our mill", "Delivery or pickup", "Confirmed by phone or WhatsApp"]).filter(Boolean);
   const key = `henix-basket-${code}`;
@@ -25,8 +27,14 @@ export function Shop({ code, branch, products, refCode, whatsapp, texts = {} }: 
   const router = useRouter();
   const done = state.redirectTo;
 
-  // oxlint-disable-next-line react/set-state-in-effect -- localStorage exists only after hydration
-  useEffect(() => { try { setBasket(JSON.parse(localStorage.getItem(key) ?? "{}")); } catch { /* new basket */ } }, [key]);
+  useEffect(() => {
+    let saved: Record<string, number> = {};
+    try { saved = JSON.parse(localStorage.getItem(key) ?? "{}"); } catch { /* new basket */ }
+    const pick = products.find((p) => p.id === add && p.stock !== "out");
+    if (pick && !(saved[pick.id] > 0)) saved = { ...saved, [pick.id]: 1 };
+    // oxlint-disable-next-line react/set-state-in-effect -- localStorage exists only after hydration
+    setBasket(saved);
+  }, [key, add, products]);
   useEffect(() => { localStorage.setItem(key, JSON.stringify(basket)); }, [key, basket]);
   // the order is placed: empty the saved basket so a new visit starts clean
   useEffect(() => {
@@ -49,7 +57,7 @@ export function Shop({ code, branch, products, refCode, whatsapp, texts = {} }: 
     <>
       <section className="shop-hero">
         <h1>{texts.title?.trim() || `Quality animal feed, delivered in ${branch}`}</h1>
-        <p>{texts.text?.trim() || "Poultry, layers, kienyeji and dairy feed from the Henix mill in Kenya. Choose your bags, send the order, and we call you to confirm."}</p>
+        <p>{texts.text?.trim() || "Poultry, layers, kienyeji and camel feed from the Henix mill in Kenya. Choose your bags, send the order, and we call you to confirm."}</p>
         <div className="shop-promises">{promises.map((x) => <span key={x}>✓ {x}</span>)}</div>
       </section>
 

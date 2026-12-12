@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Logo } from "@/components/Shell";
 import { one, type SP } from "@/lib/flash";
@@ -15,7 +16,7 @@ export async function generateMetadata({ params }: { params: Promise<{ code: str
   const { data } = await supabaseAdmin().rpc("public_shop", { p_code: code });
   const name = (data as ShopData | null)?.name ?? "Henix";
   const title = `Henix Feeds ${name}: order animal feed online`;
-  const description = `Poultry, layers, kienyeji and dairy feed in ${name}. Order online, delivery or pickup.`;
+  const description = `Poultry, layers, kienyeji and camel feed in ${name}. Order online, delivery or pickup.`;
   const url = `${appUrl()}/shop/${code.toLowerCase()}`;
   return { title, description, robots: { index: true, follow: true }, alternates: { canonical: url }, openGraph: { title, description, url, siteName: "Henix Feeds", type: "website" },
     twitter: { card: "summary_large_image", title, description } };
@@ -39,13 +40,13 @@ export default async function ShopPage({ params, searchParams }: { params: Promi
     <div className="shop">
       <header className="shop-top"><div className="shop-top-row"><Logo /><span className="shop-loc">📍 {shop.name}</span></div></header>
       <main>
-        <Shop code={shop.code} branch={shop.name} products={shop.products} refCode={one(sp.ref).slice(0, 20)} whatsapp={contact ? contact.whatsapp : shop.whatsapp}
+        <Shop code={shop.code} branch={shop.name} products={shop.products} refCode={one(sp.ref).slice(0, 20)} add={one(sp.add).slice(0, 40)} whatsapp={contact ? contact.whatsapp : shop.whatsapp}
           texts={{ title: shop.title, text: shop.text, promises: shop.promises }} />
         <div className="card" style={{ marginTop: 16, textAlign: "center" }}>
           <b>Buy from us often?</b> <a href={`/shop/${shop.code.toLowerCase()}/join`}>Create your own Henix page</a> with your WhatsApp number: order in a few taps and follow all your orders.
         </div>
         <footer className="shop-foot">
-          Henix Feeds · Quality animal feed from our mill in Nairobi, Kenya
+          <Link href="/feeds">Henix Feeds</Link> · Quality animal feed from our mill in Nairobi, Kenya
           {contact && (contact.address || contact.phone || contact.email) && (
             <div>{[contact.address, contact.phone, contact.email].filter(Boolean).join(" · ")}</div>
           )}

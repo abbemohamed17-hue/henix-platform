@@ -1,10 +1,18 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { publicSiteRewrite } from "@/lib/site";
 
-const PUBLIC = [/^\/shop(\/|$)/, /^\/supplier\//, /^\/login/, /^\/auth\/callback/, /^\/invite\//, /^\/o\//, /^\/c\//, /^\/api\/o\//, /^\/api\/pdf\//, /^\/manifest/, /^\/icon/, /^\/install$/];
+const PUBLIC = [/^\/feeds$/, /^\/robots\.txt$/, /^\/sitemap\.xml$/, /^\/shop(\/|$)/, /^\/supplier\//, /^\/login/, /^\/auth\/callback/, /^\/invite\//, /^\/o\//, /^\/c\//, /^\/api\/o\//, /^\/api\/pdf\//, /^\/manifest/, /^\/icon/, /^\/install$/];
 
 // Refreshes the Supabase session cookie and sends visitors without a session to /login.
 export async function proxy(request: NextRequest) {
+  // On the public website domain (PUBLIC_SITE_HOSTS), the front page is the landing page.
+  const landing = publicSiteRewrite(request.headers.get("host"), request.nextUrl.pathname, process.env.PUBLIC_SITE_HOSTS);
+  if (landing) {
+    const url = request.nextUrl.clone();
+    url.pathname = landing;
+    return NextResponse.rewrite(url);
+  }
   let response = NextResponse.next({ request });
   const supabase = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
     cookies: {
