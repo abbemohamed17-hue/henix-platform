@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Flash, Money, Shell } from "@/components/Shell";
 import type { SP } from "@/lib/flash";
 import { fmtDate } from "@/lib/format";
@@ -10,11 +11,13 @@ export default async function RawStorePage({ searchParams }: { searchParams: SP 
   const { me } = c;
   const sp = await searchParams;
   const sb = await supabaseServer();
-  const [{ data: stock }, { data: lots }, { data: negLots }] = await Promise.all([
+  const [{ data: stock }, { data: lots }, { data: negLots }, { data: holds }] = await Promise.all([
     sb.from("raw_stock").select("*").eq("branch_id", me.branch.id).order("name"),
     sb.from("raw_by_delivery").select("*").eq("branch_id", me.branch.id).gt("kg_left", 0).order("received_on"),
     sb.from("raw_by_delivery").select("*").eq("branch_id", me.branch.id).lt("kg_left", 0).order("received_on"),
+    sb.from("qc_holds").select("delivery_id, status, reason").eq("branch_id", me.branch.id).not("delivery_id", "is", null).in("status", ["on_hold", "rejected"]),
   ]);
+  const held = new Map((holds ?? []).map((h) => [h.delivery_id as string, h]));
   const seeMoney = me.role === "owner" || me.role === "accountant";
   const total = (stock ?? []).reduce((a, x) => a + Number(x.kg), 0);
   const value = (lots ?? []).reduce((a, l) => a + Number(l.kg_left) * Number(l.price_per_kg_minor ?? 0), 0);
@@ -53,13 +56,14 @@ export default async function RawStorePage({ searchParams }: { searchParams: SP 
         {!stock?.length && <p className="muted">No raw materials yet.</p>}
       </div>
 
+      {held.size > 0 && <div className="notice warn">⚠ {held.size} deliver{held.size === 1 ? "y is" : "ies are"} on hold after a lab test. Do not use them until the owner or storekeeper releases them (see <Link href="/quality">Lab and on hold</Link>).</div>}
       <h2>Raw lots (one per accepted delivery, used oldest first)</h2>
       <div className="card table-wrap">
         <table>
           <thead><tr><th>GRN</th><th>Received</th><th>Material</th><th>Supplier</th><th className="right">Delivered</th><th className="right">Left</th>{seeMoney && <th className="right">Price / kg</th>}</tr></thead>
           <tbody>
             {(lots ?? []).map((l) => (
-              <tr key={l.delivery_id}><td>{l.number}</td><td>{fmtDate(l.received_on)}</td><td>{l.material}</td><td>{l.supplier}</td>
+              <tr key={l.delivery_id}><td><Link href={`/lots/intake/${l.delivery_id}`}>{l.number}</Link>{held.has(l.delivery_id) && <> <span className="badge warn" title={held.get(l.delivery_id)?.reason}>{held.get(l.delivery_id)?.status === "rejected" ? "Rejected" : "On hold"}</span></>}</td><td>{fmtDate(l.received_on)}</td><td>{l.material}</td><td>{l.supplier}</td>
                 <td className="right">{kg(l.net_kg)}</td><td className="right"><b>{kg(l.kg_left)}</b></td>
                 {seeMoney && <td className="right"><Money minor={l.price_per_kg_minor} currency={l.currency ?? me.branch.currency} /></td>}</tr>
             ))}

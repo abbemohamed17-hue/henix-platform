@@ -14,6 +14,8 @@ export default async function StockPage({ searchParams }: { searchParams: SP }) 
     sb.from("stock_by_lot").select("*").eq("branch_id", me.branch.id).gt("bags", 0).order("received_on").order("lot_no"),
   ]);
   const low = (stock ?? []).filter((s) => s.is_low);
+  const { data: heldRows } = await sb.rpc("blocked_lots", { p_branch: me.branch.id });
+  const held = new Set(((heldRows ?? []) as unknown as (string | { blocked_lots: string })[]).map((x) => (typeof x === "string" ? x : x.blocked_lots)));
   return (
     <Shell ctx={c} title={t("stock.title")} back="/">
       <Flash sp={await searchParams} />
@@ -38,14 +40,14 @@ export default async function StockPage({ searchParams }: { searchParams: SP }) 
               </div>
             </div>
             <div className="small muted">
-              {t("stock.reserved")}: {s.reserved_bags} · {t("stock.available")}: <b>{s.available_bags}</b> · {t("products.reorder")}: {s.reorder_level_bags}
+              {t("stock.reserved")}: {s.reserved_bags} · {t("stock.available")}: <b>{s.available_bags}</b>{s.held_bags > 0 && <> · <span className="badge warn">On hold: {s.held_bags}</span></>} · {t("products.reorder")}: {s.reorder_level_bags}
             </div>
             {mine.length > 0 && (
               <table className="small" style={{ marginTop: 8 }}>
                 <thead><tr><th>{t("stock.lot")}</th><th>{t("receipt.batch")}</th><th>{t("receipt.received_on")}</th><th className="right">{t("common.bags")}</th></tr></thead>
                 <tbody>
                   {mine.map((l) => (
-                    <tr key={l.lot_id}><td>{l.lot_no}</td><td>{l.batch_no}</td><td>{fmtDate(l.received_on)}</td><td className="right">{l.bags}</td></tr>
+                    <tr key={l.lot_id}><td><Link href={`/lots/${l.lot_id}`}>{l.lot_no}</Link>{held.has(l.lot_id) && <> <span className="badge warn">On hold</span></>}</td><td>{l.batch_no}</td><td>{fmtDate(l.received_on)}</td><td className="right">{l.bags}</td></tr>
                   ))}
                 </tbody>
               </table>
