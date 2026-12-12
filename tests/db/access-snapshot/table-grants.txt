@@ -65,6 +65,7 @@ sales_by_day: DELETE,INSERT,SELECT,UPDATE
 sales_by_product: DELETE,INSERT,SELECT,UPDATE
 sales_by_staff: DELETE,INSERT,SELECT,UPDATE
 sales_lines: DELETE,INSERT,SELECT,UPDATE
+sales_targets: SELECT
 shifts: DELETE,INSERT,SELECT,UPDATE
 shipment_lines: SELECT
 shipments: SELECT

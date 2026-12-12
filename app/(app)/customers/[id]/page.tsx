@@ -11,9 +11,9 @@ import { shareLink } from "../../links/actions";
 import { updateCustomer } from "../../orders/actions";
 import { CustomerFields } from "../fields";
 import { CrmContactForm } from "@/components/CrmContactForm";
-import { callReasons, KIND_LABEL, messagesFor, OUTCOME_LABEL, type CrmRow } from "@/lib/crm";
+import { callReasons, KIND_LABEL, messagesFor, OUTCOME_LABEL, SOURCES, STAGES, type CrmRow } from "@/lib/crm";
 import { CrmMessage } from "@/components/CrmMessage";
-import { finishFollowUp } from "../../crm/actions";
+import { finishFollowUp, setStage, updateCrmDetails } from "../../crm/actions";
 import { todayLocal } from "@/lib/format";
 import { closePageRequest, confirmWhatsapp, makeCustomerPage } from "../page-actions";
 
@@ -31,10 +31,11 @@ export default async function CustomerPage({ params, searchParams }: { params: P
     sb.from("customer_payments").select("*").eq("customer_id", id).order("paid_on", { ascending: false }).limit(30),
   ]);
   const crmOn = c.me.role !== "accountant";
-  const [{ data: crmRow }, { data: contacts }] = crmOn ? await Promise.all([
+  const [{ data: crmRow }, { data: contacts }, { data: staffList }] = crmOn ? await Promise.all([
     sb.from("customer_crm").select("*").eq("customer_id", id).maybeSingle(),
     sb.from("customer_contacts").select("id, kind, outcome, body, follow_up_on, follow_up_done_at, created_at").eq("customer_id", id).order("created_at", { ascending: false }).limit(30),
-  ]) : [{ data: null }, { data: null }];
+    sb.from("staff_names").select("id, full_name").eq("branch_id", me.branch.id).order("full_name"),
+  ]) : [{ data: null }, { data: null }, { data: null }];
   const crm = crmRow as CrmRow | null;
   if (!cust) notFound();
   const write = me.role !== "accountant";
@@ -73,7 +74,30 @@ export default async function CustomerPage({ params, searchParams }: { params: P
           </div>
           <details open style={{ marginBottom: 10 }}>
             <summary><b>✍️ Write message</b></summary>
-            <div style={{ marginTop: 8 }}><CrmMessage customerId={cust.id} phone={cust.phone} messages={messagesFor(crm, me.branch.name)} /></div>
+            <div style={{ marginTop: 8 }}><CrmMessage customerId={cust.id} phone={cust.phone} email={crm.email} messages={messagesFor(crm, me.branch.name)} /></div>
+          </details>
+          <details style={{ marginBottom: 10 }}>
+            <summary><b>🏷️ Stage, company, email, salesperson</b>
+              <span className="muted small"> · {STAGES.find((x) => x.key === crm.stage)?.label}{crm.company && <> · {crm.company}</>}{crm.assigned_name && <> · 👤 {crm.assigned_name}</>}</span></summary>
+            <form action={setStage} className="row" style={{ gap: 6, flexWrap: "wrap", margin: "8px 0" }}>
+              <input type="hidden" name="customer_id" value={cust.id} />
+              <input type="hidden" name="back" value={`/customers/${cust.id}`} />
+              <select name="stage" defaultValue={crm.stage}>{STAGES.map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}</select>
+              <input name="lost_reason" defaultValue={crm.lost_reason ?? ""} placeholder="If lost: why?" maxLength={300} />
+              <button className="btn small secondary" type="submit">Save stage</button>
+            </form>
+            <form action={updateCrmDetails} className="form-grid">
+              <input type="hidden" name="customer_id" value={cust.id} />
+              <div className="field"><label>Company / farm</label><input name="company" defaultValue={crm.company ?? ""} maxLength={120} /></div>
+              <div className="field"><label>Contact person</label><input name="contact_person" defaultValue={crm.contact_person ?? ""} maxLength={120} /></div>
+              <div className="field"><label>Email</label><input name="email" type="email" defaultValue={crm.email ?? ""} /></div>
+              <div className="field"><label>Where from</label>
+                <select name="source" defaultValue={crm.source ?? ""}><option value="">—</option>{Object.entries(SOURCES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
+              <div className="field"><label>Salesperson</label>
+                <select name="assigned_staff_id" defaultValue={crm.assigned_staff_id ?? ""}><option value="">—</option>
+                  {(staffList ?? []).map((s) => <option key={s.id} value={s.id}>{s.full_name}</option>)}</select></div>
+              <button className="btn small" type="submit">Save details</button>
+            </form>
           </details>
           <h3 className="small">Log call / note</h3>
           <CrmContactForm customerId={cust.id} backTo={`/customers/${cust.id}`} />
