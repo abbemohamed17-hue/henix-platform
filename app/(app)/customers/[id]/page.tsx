@@ -10,6 +10,10 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { shareLink } from "../../links/actions";
 import { updateCustomer } from "../../orders/actions";
 import { CustomerFields } from "../fields";
+import { ContactForm } from "@/components/ContactForm";
+import { callReasons, KIND_LABEL, OUTCOME_LABEL, type CrmRow } from "@/lib/crm";
+import { finishFollowUp } from "../../crm/actions";
+import { todayLocal } from "@/lib/format";
 import { closePageRequest, confirmWhatsapp, makeCustomerPage } from "../page-actions";
 
 export default async function CustomerPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SP }) {
@@ -25,6 +29,12 @@ export default async function CustomerPage({ params, searchParams }: { params: P
     sb.from("invoice_status").select("*").eq("customer_id", id).order("issued_on", { ascending: false }),
     sb.from("customer_payments").select("*").eq("customer_id", id).order("paid_on", { ascending: false }).limit(30),
   ]);
+  const crmOn = c.me.role !== "accountant";
+  const [{ data: crmRow }, { data: contacts }] = crmOn ? await Promise.all([
+    sb.from("customer_crm").select("*").eq("customer_id", id).maybeSingle(),
+    sb.from("customer_contacts").select("id, kind, outcome, body, follow_up_on, follow_up_done_at, created_at").eq("customer_id", id).order("created_at", { ascending: false }).limit(30),
+  ]) : [{ data: null }, { data: null }];
+  const crm = crmRow as CrmRow | null;
   if (!cust) notFound();
   const write = me.role !== "accountant";
   const cur = bal?.currency ?? me.branch.currency;
@@ -45,6 +55,42 @@ export default async function CustomerPage({ params, searchParams }: { params: P
           </div>
         )}
       </div>
+      {crmOn && crm && !cust.is_walk_in && (
+        <div className="card" id="crm">
+          <div className="row between"><h2>Follow-up</h2>
+            <Link className="btn small secondary" href={`/quotes?new=1&customer=${cust.id}`}>Send a quote</Link></div>
+          <div className="small muted" style={{ marginBottom: 6 }}>
+            {crm.orders_count} order{crm.orders_count === 1 ? "" : "s"}
+            {crm.last_order_at && <> · last {fmtDate(crm.last_order_at)} ({crm.days_since_last_order} days ago)</>}
+            {crm.orders_count >= 2 && <> · orders every ~{crm.usual_gap_days} days</>}
+            {crm.usual_bags ? <> · usually {crm.usual_bags} bags</> : null}
+            {crm.next_order_due_on && <> · next order due {fmtDate(crm.next_order_due_on)}</>}
+            {crm.bags_90d > 0 && <> · {crm.bags_90d} bags in 90 days</>}
+          </div>
+          <div className="row" style={{ gap: 6, flexWrap: "wrap", marginBottom: 8 }}>
+            {callReasons(crm, todayLocal()).map((x) => <span key={x.kind} className="badge warn">{x.text}</span>)}
+          </div>
+          <ContactForm customerId={cust.id} backTo={`/customers/${cust.id}`} />
+          {(contacts ?? []).length > 0 && (
+            <table className="small" style={{ marginTop: 12 }}><tbody>
+              {(contacts ?? []).map((n) => (
+                <tr key={n.id}>
+                  <td className="nowrap">{fmtDate(n.created_at)}</td>
+                  <td className="nowrap">{KIND_LABEL[n.kind] ?? n.kind}{n.outcome && <> · {OUTCOME_LABEL[n.outcome] ?? n.outcome}</>}</td>
+                  <td>{n.body}</td>
+                  <td className="nowrap">{n.follow_up_on && (n.follow_up_done_at
+                    ? <span className="badge ok">✓ {fmtDate(n.follow_up_on)}</span>
+                    : <form action={finishFollowUp} className="row" style={{ gap: 4 }}>
+                        <input type="hidden" name="contact_id" value={n.id} /><input type="hidden" name="customer_id" value={cust.id} />
+                        <input type="hidden" name="back" value={`/customers/${cust.id}`} />
+                        <span className="badge warn">⏰ {fmtDate(n.follow_up_on)}</span>
+                        <button className="btn small secondary" type="submit">Done</button></form>)}</td>
+                </tr>
+              ))}
+            </tbody></table>
+          )}
+        </div>
+      )}
       <div className="two">
         <div className="card table-wrap">
           <h2>{t("menu.orders")}</h2>

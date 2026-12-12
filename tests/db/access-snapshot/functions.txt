@@ -53,12 +53,14 @@ edit_expense(uuid,date,text,text,bigint) [definer]
 edit_order_details(uuid,uuid,text) [definer]
 edit_order_line(uuid,integer,bigint) [definer]
 end_lockout(uuid,text) [definer]
+finish_follow_up(uuid) [definer]
 import_duplicate_of(uuid,text) [definer]
 invoice_is_void(uuid) [definer]
 invoice_total(uuid) [definer]
 leave_days(date,date)
 local_today()
 log_activity(text,uuid,jsonb) [definer]
+log_customer_contact(uuid,text,text,text,date) [definer]
 make_customer_page(uuid,boolean) [definer]
 mark_delivered(uuid) [definer]
 normalize_phone(text)

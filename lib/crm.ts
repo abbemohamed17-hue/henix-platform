@@ -1,0 +1,71 @@
+import { formatMinor } from "./money";
+
+/** One row of the customer_crm view. */
+export type CrmRow = {
+  customer_id: string; branch_id: string; name: string; phone: string | null; location: string | null;
+  currency: string; credit_limit_minor: number | null; whatsapp_confirmed_at: string | null;
+  orders_count: number; first_order_at: string | null; last_order_at: string | null; open_orders: number;
+  bags_total: number; bags_90d: number; usual_bags: number | null; usual_gap_days: number | null;
+  next_order_due_on: string | null; days_since_last_order: number | null;
+  open_minor: number; overdue_minor: number; oldest_due_on: string | null;
+  last_contact_at: string | null; next_follow_up_on: string | null; created_at: string;
+};
+
+export type CallReason = { kind: "follow_up" | "reorder" | "overdue" | "first_order"; text: string; score: number };
+
+const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
+
+/**
+ * Why this customer should be called today, most urgent first; empty when nobody needs to call.
+ * - a follow-up date that has come
+ * - the next order is due (usual gap passed) and nothing is on order, unless a later follow-up is planned
+ * - money past its due date
+ * - a customer added 7+ days ago who has never ordered
+ */
+export function callReasons(r: CrmRow, today: string): CallReason[] {
+  const out: CallReason[] = [];
+  const laterFollowUp = r.next_follow_up_on != null && r.next_follow_up_on > today;
+  if (r.next_follow_up_on && r.next_follow_up_on <= today) {
+    const late = daysBetween(r.next_follow_up_on, today);
+    out.push({ kind: "follow_up", score: 1000 + late, text: late > 0 ? `Follow-up was due ${late} day${late === 1 ? "" : "s"} ago` : "Follow-up today" });
+  }
+  if (r.next_order_due_on && r.next_order_due_on <= today && r.open_orders === 0 && !laterFollowUp) {
+    const late = daysBetween(r.next_order_due_on, today);
+    out.push({ kind: "reorder", score: 500 + late,
+      text: `Usually orders every ${r.usual_gap_days} days${r.orders_count < 2 ? " (one order so far)" : ""}; last order ${r.days_since_last_order} days ago` });
+  }
+  if (Number(r.overdue_minor) > 0 && !laterFollowUp) {
+    out.push({ kind: "overdue", score: 300 + (r.oldest_due_on ? daysBetween(r.oldest_due_on, today) : 0),
+      text: `Owes ${formatMinor(r.overdue_minor, r.currency)} past the due date` });
+  }
+  if (r.orders_count === 0 && !laterFollowUp && daysBetween(r.created_at.slice(0, 10), today) >= 7) {
+    out.push({ kind: "first_order", score: 100, text: "Added but never ordered" });
+  }
+  return out.sort((a, b) => b.score - a.score);
+}
+
+/** Customers to call today, most urgent first. */
+export function callList(rows: CrmRow[], today: string) {
+  return rows
+    .map((r) => ({ r, reasons: callReasons(r, today) }))
+    .filter((x) => x.reasons.length > 0)
+    .sort((a, b) => b.reasons[0].score - a.reasons[0].score);
+}
+
+/** Prefilled WhatsApp texts. Plain and short; staff can edit them in WhatsApp before sending. */
+export const waText = {
+  reorder: (r: CrmRow, branch: string) =>
+    `Hello ${r.name}, this is Henix ${branch}. It is time to restock your feed${r.usual_bags ? ` (last time about ${r.usual_bags} bags)` : ""}. Shall we prepare your order? Reply with the bags you need.`,
+  payment: (r: CrmRow, branch: string) =>
+    `Hello ${r.name}, this is Henix ${branch}. A friendly reminder: ${formatMinor(r.overdue_minor || r.open_minor, r.currency)} is open on your account. Please tell us when you can pay. Thank you.`,
+  quiet: (r: CrmRow, branch: string) =>
+    `Hello ${r.name}, this is Henix ${branch}. We have not seen you for a while. Fresh feed is in stock. Can we help you with an order this week?`,
+  welcome: (r: CrmRow, branch: string) =>
+    `Hello ${r.name}, this is Henix ${branch}. Thank you for registering with us. Tell us which feed and how many bags you need and we will prepare it.`,
+};
+
+export const OUTCOME_LABEL: Record<string, string> = {
+  ordered: "Ordered", will_order: "Will order", no_answer: "No answer", not_now: "Not now",
+  complaint: "Complaint", paid: "Paid", promised_to_pay: "Promised to pay",
+};
+export const KIND_LABEL: Record<string, string> = { call: "📞 Call", whatsapp: "💬 WhatsApp", visit: "🚶 Visit", note: "📝 Note" };
