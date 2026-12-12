@@ -38,3 +38,15 @@ export async function closePageRequest(f: FormData) {
   revalidatePath("/customers");
   back(`/customers/${id}#page`, "ok", t("common.saved"));
 }
+
+// Reseller (agrovet): their own page also shows balance, credit limit, open invoices and payments.
+export async function setReseller(f: FormData) {
+  const { t } = await ctx({ roles: ["owner", "sales_clerk"] });
+  const id = String(f.get("customer_id"));
+  const on = f.get("on") === "1";
+  const sb = await supabaseServer();
+  const { error } = await sb.from("customers").update({ is_reseller: on }).eq("id", id);
+  if (error) back(`/customers/${id}`, "err", dbError(t, error.message));
+  revalidatePath(`/customers/${id}`);
+  back(`/customers/${id}#page`, "ok", on ? "Marked as reseller. Their page now shows their account." : "No longer a reseller. Their page hides the account.");
+}

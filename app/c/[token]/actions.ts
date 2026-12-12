@@ -10,8 +10,13 @@ export async function customerOrder(f: FormData) {
   const token = String(f.get("token") ?? "");
   const back = (msg: string): never => redirect(`/c/${token}?err=${encodeURIComponent(msg)}#order`);
   const admin = supabaseAdmin();
-  const { data: ok } = await admin.rpc("rate_limit_hit", { p_key: `cust-order:${await clientIp()}`, p_max: 8, p_window_seconds: 600 });
-  if (!ok) back("Too many orders from this phone. Please wait a few minutes or message us on WhatsApp.");
+  const ip = await clientIp();
+  const [{ data: okIp }, { data: okToken }] = await Promise.all([
+    admin.rpc("rate_limit_hit", { p_key: `cust-order:${ip}`, p_max: 8, p_window_seconds: 600 }),
+    // per page link too, so "Order again" cannot be tapped into many orders from many phones
+    admin.rpc("rate_limit_hit", { p_key: `cust-order-token:${token.slice(0, 64)}`, p_max: 8, p_window_seconds: 600 }),
+  ]);
+  if (!okIp || !okToken) back("Too many orders from this phone. Please wait a few minutes or message us on WhatsApp.");
   const lines = f.getAll("product_id").map(String)
     .map((p) => ({ product_id: p, bags: Math.floor(Number(f.get(`bags_${p}`) ?? 0)) }))
     .filter((l) => Number.isFinite(l.bags) && l.bags > 0 && l.bags <= 5000);
