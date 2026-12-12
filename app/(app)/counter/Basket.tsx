@@ -8,6 +8,7 @@ import { CreditNotice } from "@/components/CreditNotice";
 import { customerPrice } from "@/lib/pricing";
 import type { CreditNumbers } from "@/lib/credit";
 import type { CustomerList } from "@/lib/pricing";
+import { methodLabel, needsReference } from "@/lib/payments";
 
 type P = { id: string; name: string; kg: number; price_minor: number; currency: string; available: number; stockWord: string; low: boolean };
 type L = Record<string, string>;
@@ -16,10 +17,10 @@ const fmt = (minor: number, cur: string) =>
   `${cur === "USD" ? "$" : cur + " "}${Math.floor(minor / 100).toLocaleString("en-US")}.${String(minor % 100).padStart(2, "0")}`;
 
 /** Product tiles + basket. A typed price can only lower the list price (discount); the database checks it again. */
-export function Basket({ products, customers, labels, action, terms = {}, isOwner = false, creditLabels }: {
+export function Basket({ products, customers, labels, action, terms = {}, isOwner = false, creditLabels, methods }: {
   products: P[]; customers: { id: string; name: string }[]; labels: L; action: (f: FormData) => void;
   terms?: Record<string, { credit: CreditNumbers; list: CustomerList; listName: string | null }>; isOwner?: boolean;
-  creditLabels: { warn: string; block: string; ownerOnly: string; letThrough: string; reason: string };
+  creditLabels: { warn: string; block: string; ownerOnly: string; letThrough: string; reason: string }; methods: string[];
 }) {
   const [bags, setBags] = useState<Record<string, number>>({});
   const [price, setPrice] = useState<Record<string, string>>({}); // typed price per bag (discount), as text
@@ -85,9 +86,7 @@ export function Basket({ products, customers, labels, action, terms = {}, isOwne
             </select></div>
           <div className="field"><label>{labels.method}</label>
             <select name="method" value={method} onChange={(e) => setMethod(e.target.value)}>
-              <option value="cash">{labels.cash}</option>
-              <option value="mobile_money">{labels.mobile_money}</option>
-              <option value="bank">{labels.bank}</option>
+              {methods.map((m) => <option key={m} value={m}>{labels[m] ?? methodLabel(m)}</option>)}
               {customer && <option value="credit">{labels.credit}</option>}
             </select></div>
           {customer && method !== "credit" && (
@@ -106,8 +105,10 @@ export function Basket({ products, customers, labels, action, terms = {}, isOwne
                 <option value="30">30 days</option>
               </select></div>
           )}
-          {(method === "mobile_money" || method === "bank") && (
-            <div className="field"><label>{labels.reference}</label><input name="reference" /></div>
+          {method !== "cash" && method !== "credit" && (
+            <div className="field"><label>{labels.reference}</label>
+              <input name="reference" maxLength={60} autoCapitalize="characters" required={needsReference(method)}
+                placeholder={needsReference(method) ? "Code from the SMS" : ""} /></div>
           )}
         </div>
         {term && <CreditNotice n={term.credit} extra={onCredit} currency={cur} isOwner={isOwner} labels={creditLabels} />}

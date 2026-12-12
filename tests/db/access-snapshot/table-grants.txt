@@ -52,6 +52,7 @@ pay_by_month: DELETE,INSERT,SELECT,UPDATE
 price_list_items: SELECT
 price_list_tiers: SELECT
 price_lists: SELECT
+planned_expenses: SELECT
 product_branch_settings: DELETE,INSERT,SELECT,UPDATE
 product_prices: DELETE,INSERT,SELECT,UPDATE
 products: DELETE,INSERT,SELECT,UPDATE

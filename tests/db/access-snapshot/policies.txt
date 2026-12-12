@@ -57,6 +57,7 @@ orders | orders_read | SELECT | authenticated | using: (((( SELECT auth_all_bran
 price_list_items | price_list_items_read | SELECT | authenticated | using: auth_can(ARRAY['owner'::app_role, 'sales_clerk'::app_role], branch_id) | check: -
 price_list_tiers | price_list_tiers_read | SELECT | authenticated | using: auth_can(ARRAY['owner'::app_role, 'sales_clerk'::app_role], branch_id) | check: -
 price_lists | price_lists_read | SELECT | authenticated | using: auth_can(ARRAY['owner'::app_role, 'sales_clerk'::app_role], branch_id) | check: -
+planned_expenses | planned_expenses_read | SELECT | authenticated | using: ( SELECT can_report(planned_expenses.branch_id) AS can_report) | check: -
 product_branch_settings | pbs_owner | ALL | authenticated | using: ( SELECT auth_is_owner() AS auth_is_owner) | check: ( SELECT auth_is_owner() AS auth_is_owner)
 product_branch_settings | pbs_read | SELECT | authenticated | using: ( SELECT auth_is_active() AS auth_is_active) | check: -
 product_prices | prices_owner | ALL | authenticated | using: ( SELECT auth_is_owner() AS auth_is_owner) | check: ( SELECT auth_is_owner() AS auth_is_owner)
