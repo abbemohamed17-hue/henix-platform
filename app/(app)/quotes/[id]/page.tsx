@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PrintButton } from "@/components/PrintButton";
-import { Flash, HENIX_LOGO, Shell } from "@/components/Shell";
+import { Flash, Shell } from "@/components/Shell";
 import { SharePdf } from "@/components/SharePdf";
 import { SubmitButton } from "@/components/SubmitButton";
 import { WaSend } from "@/components/WaSend";
@@ -44,7 +44,7 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
   const open = x.status === "open";
   const term = open ? (await loadTerms(sb, x.branch_id, x.customer_id))[x.customer_id] : undefined;
   const expired = open && x.valid_until < todayLocal();
-  const text = `Henix ${x.branches?.name ?? ""}: quote ${x.number}. ${((lines ?? []) as any[]).map((l) => `${l.bags} x ${l.products?.name} at ${m(l.unit_price_minor)}`).join(", ")}. Total ${m(total)}. Valid until ${fmtDate(x.valid_until)}. Reply here to order. ${viewUrl ? `See the quote: ${viewUrl}` : `PDF: ${signDoc("quote", id, 30)}`}`;
+  const text = `${c.me.company.short_name} ${x.branches?.name ?? ""}: quote ${x.number}. ${((lines ?? []) as any[]).map((l) => `${l.bags} x ${l.products?.name} at ${m(l.unit_price_minor)}`).join(", ")}. Total ${m(total)}. Valid until ${fmtDate(x.valid_until)}. Reply here to order. ${viewUrl ? `See the quote: ${viewUrl}` : `PDF: ${signDoc("quote", id, 30)}`}`;
 
   return (
     <Shell ctx={c} title={`Quote ${x.number}`} back="/quotes">
@@ -67,7 +67,7 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
       <article className="paper">
         {x.status === "cancelled" && <div className="stamp">CANCELLED</div>}
         <header className="paper-head">
-          <img src={HENIX_LOGO} alt="Henix" />
+          {c.me.company.logo_url && <img src={c.me.company.logo_url} alt={c.me.company.short_name} />}
           <div><b>HENIX FEEDS</b><div>{x.branches?.name}</div></div>
         </header>
         <div className="paper-title"><h1>Quote</h1><b>{x.number}</b></div>

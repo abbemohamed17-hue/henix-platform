@@ -22,6 +22,7 @@ h3 { font-size: 1rem; }
 .logo { display: inline-flex; align-items: center; gap: 8px; font-weight: 800; letter-spacing: .02em; }
 .logo-mark { width: 30px; height: 30px; border-radius: 8px; background: var(--accent); color: var(--green); display: grid; place-items: center; font-weight: 900; }
 .logo img { display: block; height: 30px; width: auto; background: #fff; padding: 3px 8px; border-radius: 8px; }
+.logo-text { color: var(--green); background: #fff; padding: 3px 8px; border-radius: 8px; font-size: 1rem; }
 
 main { max-width: 1100px; margin: 0 auto; padding: 14px; }
 .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 14px; }

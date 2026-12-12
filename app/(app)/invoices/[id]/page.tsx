@@ -3,7 +3,7 @@ import { SubmitButton } from "@/components/SubmitButton";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PrintButton } from "@/components/PrintButton";
-import { Flash, HENIX_LOGO, Shell } from "@/components/Shell";
+import { Flash, Shell } from "@/components/Shell";
 import { SharePdf } from "@/components/SharePdf";
 import { WaSend } from "@/components/WaSend";
 import { one, type SP } from "@/lib/flash";
@@ -66,7 +66,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
       <article className="paper">
         {isVoid && <div className="stamp">CANCELLED</div>}
         <header className="paper-head">
-          <img src={HENIX_LOGO} alt="Henix" />
+          {c.me.company.logo_url && <img src={c.me.company.logo_url} alt={c.me.company.short_name} />}
           <div><b>HENIX FEEDS</b><div>{i?.branches?.name}</div></div>
         </header>
         <div className="paper-title">
@@ -96,7 +96,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
             <div key={p.number}><span>{p.reverses_payment_id ? "Payment undone" : Number(p.amount_minor) < 0 ? "Refunded" : "Paid"} {fmtDate(p.paid_on)} {p.method}{p.reference ? ` ${p.reference}` : ""}</span><b>{m(p.amount_minor)}</b></div>))}
           <div><span>{open > 0 ? "Left to pay" : "Open"}</span><b>{m(st.open_minor)}</b></div>
         </div>
-        <footer className="paper-foot">Henix Feeds · internal document, not a tax invoice</footer>
+        <footer className="paper-foot">{c.me.company.name} · internal document, not a tax invoice</footer>
       </article>
 
       {write && !isVoid && open > 0 && (

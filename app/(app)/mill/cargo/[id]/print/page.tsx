@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { PrintButton } from "@/components/PrintButton";
-import { HENIX_LOGO, Shell } from "@/components/Shell";
+import { Shell } from "@/components/Shell";
 import { appUrl, fmtDate } from "@/lib/format";
 import { millCtx } from "@/lib/mill";
 import { qrSvg } from "@/lib/qr";
@@ -34,7 +34,7 @@ export default async function PrintShipment({ params }: { params: Promise<{ id: 
       <div className="paper">
         <div className="paper-head">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={HENIX_LOGO} alt="Henix" /><b>PACKING LIST</b>
+          {c.me.company.logo_url && <img src={c.me.company.logo_url} alt={c.me.company.short_name} />}<b>PACKING LIST</b>
         </div>
         <div className="paper-title"><h1>{s.number}</h1><span>{fmtDate(s.date_loaded)}</span></div>
         <dl className="paper-meta">

@@ -13,7 +13,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
   if (!r) return new Response("Not found", { status: 404 });
   const { data: lines } = await sb.from("receipt_lines").select("*, products(name), finished_lots!receipt_lines_finished_lot_id_fkey(lot_no)").eq("receipt_id", id).order("created_at");
   const bytes = await renderDoc({
-    title: "Receipt note", number: r.number, branch: r.branches?.name ?? "",
+    brand: me.company, title: "Receipt note", number: r.number, branch: r.branches?.name ?? "",
     meta: [["Received on", fmtDate(r.received_on)], ["From", r.from_location ?? ""], ["Truck", r.truck_plate ?? ""],
       ["Driver", r.driver_name ?? ""], ["Waybill", r.waybill_ref ?? ""], ["Status", r.status]],
     columns: [{ label: "Product", width: 170 }, { label: "Lot", width: 95 }, { label: "Expected", width: 60, align: "right" },
@@ -21,7 +21,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
     rows: (lines ?? []).map((l) => [l.products?.name ?? "", l.finished_lots?.lot_no ?? "", String(l.bags_expected),
       String(l.bags_received ?? ""), formatMinor(l.cost_per_bag_minor, l.currency), l.batch_no ?? ""]),
     totals: [["Bags counted", String((lines ?? []).reduce((a, l) => a + (l.bags_received ?? 0), 0))]],
-    footer: "Henix Feeds · internal document",
+    footer: `${me.company.name} · internal document`,
   });
   return pdfResponse(bytes, r.number);
 }

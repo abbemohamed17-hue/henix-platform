@@ -81,7 +81,7 @@ export function verdict(c: Certificate) {
 }
 
 /** The certificate of analysis as a PDF spec (one A4 page). */
-export function certificateSpec(c: Certificate, fmtDate: (d: string) => string): DocSpec {
+export function certificateSpec(c: Certificate, fmtDate: (d: string) => string, company = "Henix Feeds"): DocSpec {
   return {
     title: "Certificate of analysis", number: c.lot_no, branch: c.branch,
     meta: [
@@ -94,6 +94,6 @@ export function certificateSpec(c: Certificate, fmtDate: (d: string) => string):
     columns: [{ label: "Parameter", width: 180 }, { label: "Value", width: 110, align: "right" }, { label: "Limit", width: 130, align: "right" }, { label: "", width: 95, align: "right" }],
     rows: certificateRows(c),
     totals: [["Result", verdict(c)]],
-    footer: "Henix Feeds · values from the laboratory test recorded for this lot",
+    footer: `${company} · values from the laboratory test recorded for this lot`,
   };
 }

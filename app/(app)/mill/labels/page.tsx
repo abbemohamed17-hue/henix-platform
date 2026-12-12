@@ -1,5 +1,6 @@
 import { PrintButton } from "@/components/PrintButton";
-import { HENIX_LOGO, Shell } from "@/components/Shell";
+import { Shell } from "@/components/Shell";
+import { HENIX_BRAND, type Brand } from "@/lib/company";
 import { one, type SP } from "@/lib/flash";
 import { appUrl, fmtDate } from "@/lib/format";
 import { expandLabels, LABEL_FORMATS, labelCss, MAX_COPIES, MAX_LABELS, parseCopies, parseFormat, verifyUrl, type LabelFormat } from "@/lib/labels";
@@ -76,7 +77,7 @@ export default async function LabelsPage({ searchParams }: { searchParams: SP })
           </div>
           <p className="small muted" style={{ marginTop: 8 }}>
             In the print window pick the label printer (or A4 paper for the sheet), paper size as above, margins none, scale 100%.
-            The QR code opens a public page that tells a buyer the bag is genuine Henix feed.
+            The QR code opens a public page that tells a buyer the bag is genuine {c.me.company.short_name} feed.
           </p>
         </form>
         {!base && <div className="notice warn">The app address (NEXT_PUBLIC_APP_URL) is not set, so the QR codes cannot be scanned from a phone.</div>}
@@ -86,13 +87,13 @@ export default async function LabelsPage({ searchParams }: { searchParams: SP })
       </div>
 
       <div className="blabels">
-        {labels.map((l, i) => <Label key={i} l={l} format={format} qr={qr.get(l.lot_id) ?? ""} />)}
+        {labels.map((l, i) => <Label key={i} l={l} format={format} qr={qr.get(l.lot_id) ?? ""} brand={c.me.company} />)}
       </div>
     </Shell>
   );
 }
 
-function Label({ l, format, qr }: { l: Lbl; format: LabelFormat; qr: string }) {
+function Label({ l, format, qr, brand }: { l: Lbl; format: LabelFormat; qr: string; brand: Brand }) {
   const net = `${Number(l.bag_size_kg)} kg`;
   if (format === "50x30") {
     return (
@@ -113,7 +114,7 @@ function Label({ l, format, qr }: { l: Lbl; format: LabelFormat; qr: string }) {
     <div className="blabel" style={{ fontSize: big ? "11pt" : "8.5pt", lineHeight: 1.25, gap: big ? "2mm" : "1mm" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "0.6mm solid #1F5132", paddingBottom: "1mm" }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={HENIX_LOGO} alt="Henix" style={{ height: big ? "9mm" : "6mm" }} />
+        {brand.logo_url && <img src={brand.logo_url} alt="" style={{ height: big ? "9mm" : "6mm" }} />}
         <b style={{ color: "#1F5132" }}>HENIX FEEDS</b>
       </div>
       <div style={{ fontSize: big ? "18pt" : "12pt", fontWeight: 800, lineHeight: 1.1 }}>{l.product}</div>
@@ -129,10 +130,10 @@ function Label({ l, format, qr }: { l: Lbl; format: LabelFormat; qr: string }) {
       {big && (
         <div style={{ textAlign: "center" }}>
           <div style={{ width: "60mm", height: "60mm", margin: "0 auto" }} dangerouslySetInnerHTML={{ __html: qr }} />
-          <div style={{ fontSize: "9pt" }}>Scan to check this is genuine Henix feed</div>
+          <div style={{ fontSize: "9pt" }}>Scan to check this is genuine {brand.short_name} feed</div>
         </div>
       )}
-      <div style={{ fontSize: big ? "8pt" : "6.5pt", color: "#555" }}>Henix Group · Nairobi, Kenya · +254 746 818 815</div>
+      <div style={{ fontSize: big ? "8pt" : "6.5pt", color: "#555" }}>{brand.name === HENIX_BRAND.name ? "Henix Group · Nairobi, Kenya · +254 746 818 815" : [brand.name, brand.phone].filter(Boolean).join(" · ")}</div>
     </div>
   );
 }

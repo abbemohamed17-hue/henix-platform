@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Icon } from "@/components/Icon";
-import { Suspense, type ReactNode } from "react";
+import { Suspense, type CSSProperties, type ReactNode } from "react";
 import { SideNav, type NavItem } from "./SideNav";
 import { META, menuFor } from "@/lib/menu";
 import { logout, setLocale } from "@/app/actions/common";
@@ -11,17 +11,27 @@ import type { Me } from "@/lib/session";
 import { SOMALI_ENABLED, type Locale, type T } from "@/lib/i18n";
 import { formatMinor } from "@/lib/money";
 import { supabaseServer } from "@/lib/supabase/server";
+import { brandStyle, HENIX_BRAND, type Brand } from "@/lib/company";
 
-export const HENIX_LOGO = "https://henixgroup.co.ke/wp-content/uploads/2024/01/henix-green.png";
+export const HENIX_LOGO = HENIX_BRAND.logo_url!;
 
-export function Logo() {
+/** The company's logo (Henix by default). A company without a logo shows its short name. */
+export function Logo({ brand = HENIX_BRAND }: { brand?: Brand }) {
   return (
     <span className="logo">
-      {/* Henix's own logo, served from their website (henixgroup.co.ke) */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={HENIX_LOGO} alt="Henix" height={26} />
+      {brand.logo_url
+        // eslint-disable-next-line @next/next/no-img-element
+        ? <img src={brand.logo_url} alt={brand.short_name} height={26} />
+        : <b className="logo-text">{brand.short_name}</b>}
     </span>
   );
+}
+
+/** Public pages: the company's colours for the whole page (renders nothing for Henix). Colours are checked hex values. */
+export function BrandColors({ brand }: { brand: Brand }) {
+  const style = brandStyle(brand);
+  if (!style) return null;
+  return <style>{`:root{${Object.entries(style).map(([k, v]) => `${k}:${v}`).join(";")}}`}</style>;
 }
 
 export function LangSwitch({ locale, t }: { locale: "so" | "en"; t: T }) {
@@ -52,8 +62,8 @@ export async function Shell({ ctx, title, children, back, hideTitle }: {
     href: m.href, label: t(m.key), icon: META[m.href]?.icon ?? "grid", group: META[m.href]?.group ?? "Admin",
   }));
   const tabs = TAB_ORDER.filter((h) => items.some((m) => m.href === h)).slice(0, 4);
-  const brand = <Link href="/" className="side-logo"><span className="side-mark"><Logo /></span><span><b>Henix</b><small className="side-branch-name">{branchShort(me.branch)}</small><small>{branchRole(me.branch)}</small></span></Link>;
-  const switchList = me.branches.map((b) => ({ id: b.id, title: branchTitle(b), short: branchShort(b), kind: b.kind }));
+  const brand = <Link href="/" className="side-logo"><span className="side-mark"><Logo brand={me.company} /></span><span><b>{me.company.short_name}</b><small className="side-branch-name">{branchShort(me.branch)}</small><small>{branchRole(me.branch)}</small></span></Link>;
+  const switchList = me.branches.map((b) => ({ id: b.id, title: branchTitle(b, me.company.short_name), short: branchShort(b), kind: b.kind }));
   const newItems = [
     ["/counter", "🧾", "New sale"], ["/orders/new", "📦", "New order"], ["/quotes?new=1", "📝", "New quote"], ["/service", "🚨", "Report a problem"],
     ["/log#write", "📓", "Write in the logbook"], ["/mill/intake", "⚖️", "Record a delivery"], ["/waste", "🗑️", "Register waste"],
@@ -68,11 +78,11 @@ export async function Shell({ ctx, title, children, back, hideTitle }: {
     </>
   );
   return (
-    <div className={`app kind-${me.branch.kind}`}>
+    <div className={`app kind-${me.branch.kind}`} style={brandStyle(me.company) as CSSProperties | undefined}>
       <Suspense fallback={null}><SideNav items={items} groups={GROUP_TITLES} tabs={tabs} brand={brand} footer={footer} /></Suspense>
       <div className="app-main">
         <header className="topbar no-print">
-          <span className="topbar-logo"><Link href="/" className="topbar-brand" aria-label={branchTitle(me.branch)}><Logo /><b>{branchShort(me.branch)}</b></Link></span>
+          <span className="topbar-logo"><Link href="/" className="topbar-brand" aria-label={branchTitle(me.branch, me.company.short_name)}><Logo brand={me.company} /><b>{branchShort(me.branch)}</b></Link></span>
           {newItems.length > 0 && (
             <details className="new-menu">
               <summary className="btn small">＋<span className="new-label"> New</span></summary>
@@ -84,7 +94,7 @@ export async function Shell({ ctx, title, children, back, hideTitle }: {
           </form>
           <Link href="/search" className="icon-btn search-mobile" aria-label="Search"><Icon name="search" size={18} /></Link>
           <Link href={me.role === "owner" || me.role === "sales_clerk" ? "/inbox" : "/#attention"} className="icon-btn bell" aria-label={`Inbox${alerts ? `: ${alerts} new` : ""}`}><Icon name="bell" size={18} />{alerts > 0 && <span className="bell-count">{alerts > 99 ? "99+" : alerts}</span>}</Link>
-          {me.branches.length > 1 ? <BranchSwitch branches={switchList} current={me.branch.id} className="branch-switch" /> : <span className="branch-pill">{branchTitle(me.branch)}</span>}
+          {me.branches.length > 1 ? <BranchSwitch branches={switchList} current={me.branch.id} className="branch-switch" /> : <span className="branch-pill">{branchTitle(me.branch, me.company.short_name)}</span>}
           <LangSwitch locale={locale} t={t} />
           <Link href="/account" className="top-user" title="My account"><span className="avatar">{me.full_name.slice(0, 1).toUpperCase()}</span>
             <span className="top-user-text"><b>{me.full_name}</b><small>{t(`role.${me.role}` as never)}</small></span></Link>

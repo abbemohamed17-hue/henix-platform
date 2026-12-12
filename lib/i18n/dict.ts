@@ -3,6 +3,9 @@
 
 export const en = {
   "app.name": "Henix",
+  "company.title": "Company",
+  "company.help": "Your company's name, logo and colours. They show in the app, on invoices and other PDFs, and on the pages customers open (web shop, order links, quotes).",
+  "company.saved": "Company details saved.",
   "lang.so": "Soomaali",
   "lang.en": "English",
   "common.save": "Save",
@@ -433,6 +436,9 @@ export type DictKey = keyof typeof en;
 
 export const so: Record<DictKey, string> = {
   "app.name": "Henix",
+  "company.title": "Company",
+  "company.help": "Your company's name, logo and colours. They show in the app, on invoices and other PDFs, and on the pages customers open (web shop, order links, quotes).",
+  "company.saved": "Company details saved.",
   "lang.so": "Soomaali",
   "lang.en": "English",
   "common.save": "Kaydi",
