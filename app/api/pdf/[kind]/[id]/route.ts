@@ -1,6 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { fmtDate, fmtDateTime } from "@/lib/format";
 import { formatMinor, termsLabel } from "@/lib/money";
+import { methodLabel } from "@/lib/payments";
+import { debitCredit, KIND_LABEL, rowDetail, type StatementRow } from "@/lib/statement";
 import { pdfResponse, renderDoc, type DocSpec } from "@/lib/pdf/doc";
 import { getMe } from "@/lib/session";
 import { verifyDoc } from "@/lib/sign";
@@ -13,8 +15,9 @@ export const dynamic = "force-dynamic";
 // customer opening a signed WhatsApp link gets exactly the one document named in the link.
 export async function GET(req: Request, { params }: { params: Promise<{ kind: string; id: string }> }) {
   const { kind, id } = await params;
-  if (!["invoice", "receipt", "delivery-note", "quote"].includes(kind)) return new Response("Not found", { status: 404 });
+  if (!["invoice", "receipt", "delivery-note", "quote", "statement"].includes(kind)) return new Response("Not found", { status: 404 });
   const u = new URL(req.url);
+  if (kind === "statement") return statementPdf(id, u);
   const signed = verifyDoc(kind, id, u.searchParams.get("exp"), u.searchParams.get("sig"));
   if (!signed && !(await getMe())) return new Response("Unauthorized", { status: 401 });
   const sb = signed ? supabaseAdmin() : await supabaseServer();
@@ -77,10 +80,46 @@ export async function GET(req: Request, { params }: { params: Promise<{ kind: st
       ...(adj.length ? [["Original total", formatMinor(inv.total_minor, inv.currency)] as [string, string]] : []),
       ...adj.map((x) => [`${x.kind === "void" ? "Cancelled" : "Correction"} ${x.number}`, formatMinor(x.amount_minor, inv.currency)] as [string, string]),
       ["Total", formatMinor(total, inv.currency)],
-      ...(pays ?? []).map((p) => [`${Number(p.amount_minor) < 0 ? "Refunded" : "Paid"} ${fmtDate(p.paid_on)} ${p.method}${p.reference ? " " + p.reference : ""}`, formatMinor(p.amount_minor, inv.currency)] as [string, string]),
+      ...(pays ?? []).map((p) => [`${Number(p.amount_minor) < 0 ? "Refunded" : "Paid"} ${fmtDate(p.paid_on)} ${methodLabel(p.method)}${p.reference ? " " + p.reference : ""}`, formatMinor(p.amount_minor, inv.currency)] as [string, string]),
       [total - paid > 0 ? "Left to pay" : "Open", formatMinor(total - paid, inv.currency)],
     ],
     footer: "Henix Feeds · internal document, not a tax invoice",
   };
   return pdfResponse(await renderDoc(spec), inv.number, u.searchParams.get("download") === "1");
+}
+
+const cut = (s: string, n: number) => (s.length > n ? s.slice(0, n - 3) + "..." : s);
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+// Customer statement: staff only (owner, sales clerk, accountant with customer balances), through
+// customer_statement() which checks the branch and role. Never opened with a signed link.
+async function statementPdf(customerId: string, u: URL) {
+  if (!(await getMe())) return new Response("Unauthorized", { status: 401 });
+  const from = u.searchParams.get("from"), to = u.searchParams.get("to");
+  const sb = await supabaseServer();
+  const [{ data: cust }, { data, error }] = await Promise.all([
+    sb.from("customers").select("name, phone, location, branches(name)").eq("id", customerId).maybeSingle(),
+    sb.rpc("customer_statement", { p_customer: customerId, p_from: from && DAY.test(from) ? from : null, p_to: to && DAY.test(to) ? to : null }),
+  ]);
+  if (error || !cust || !data?.length) return new Response(error?.message.includes("not allowed") ? "Forbidden" : "Not found", { status: error?.message.includes("not allowed") ? 403 : 404 });
+  const rows = data as StatementRow[];
+  const open = rows[0], close = rows[rows.length - 1], cur = open.currency;
+  const spec: DocSpec = {
+    title: "Statement", number: `${fmtDate(open.entry_date)} to ${fmtDate(close.entry_date)}`, branch: (cust.branches as any)?.name ?? "",
+    meta: [["Customer", cust.name], ["Phone", cust.phone ?? ""], ["Location", cust.location ?? ""],
+      ["Opening balance", formatMinor(open.balance_minor, cur)], ["Closing balance", formatMinor(close.balance_minor, cur)]],
+    columns: [{ label: "Date", width: 62 }, { label: "Document", width: 118 }, { label: "Details", width: 125 },
+      { label: "Debit", width: 70, align: "right" }, { label: "Credit", width: 70, align: "right" }, { label: "Balance", width: 70, align: "right" }],
+    rows: [
+      [fmtDate(open.entry_date), "", KIND_LABEL.opening, "", "", formatMinor(open.balance_minor, cur)],
+      ...rows.slice(1, -1).map((r) => {
+        const { debit, credit } = debitCredit(r);
+        return [fmtDate(r.entry_date), cut(r.number ?? "", 21), cut([KIND_LABEL[r.kind] ?? r.kind, rowDetail(r)].filter(Boolean).join(": "), 25),
+          debit ? formatMinor(debit, cur) : "", credit ? formatMinor(credit, cur) : "", formatMinor(r.balance_minor, cur)];
+      }),
+    ],
+    totals: [["Closing balance", formatMinor(close.balance_minor, cur)]],
+    footer: "Debit raises what you owe, credit lowers it. Questions? Contact Henix Feeds.",
+  };
+  return pdfResponse(await renderDoc(spec), `Statement-${cust.name}-${close.entry_date}`.replace(/[^\w.-]+/g, "-"), u.searchParams.get("download") === "1");
 }

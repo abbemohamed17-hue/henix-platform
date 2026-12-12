@@ -143,6 +143,15 @@ export default async function CustomerPage({ params, searchParams }: { params: P
           </tbody></table>
         </div>
       </div>
+      {!cust.is_walk_in && (
+        <form className="card row" action={`/customers/${cust.id}/statement`} style={{ gap: 8, flexWrap: "wrap", alignItems: "end" }}>
+          <h2 style={{ width: "100%", margin: 0 }}>{t("money.statement")}</h2>
+          <div className="field" style={{ marginBottom: 0 }}><label>From</label><input type="date" name="from" /></div>
+          <div className="field" style={{ marginBottom: 0 }}><label>To</label><input type="date" name="to" /></div>
+          <button className="btn small secondary" type="submit">Open statement</button>
+          <span className="small muted">Empty dates: the last 90 days. PDF and WhatsApp on the next screen.</span>
+        </form>
+      )}
       <div className="card table-wrap">
         <h2>{t("money.payments")}</h2>
         <table className="small"><tbody>

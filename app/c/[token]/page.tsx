@@ -5,12 +5,20 @@ import type { Metadata } from "next";
 import { ProductArt } from "@/components/ProductArt";
 import { Logo } from "@/components/Shell";
 import { one, type SP } from "@/lib/flash";
-import { fmtDate } from "@/lib/format";
+import { fmtDate, todayLocal } from "@/lib/format";
 import { clientIp } from "@/lib/ip";
 import { formatMinor } from "@/lib/money";
 import { waLink } from "@/lib/phone";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { customerOrder } from "./actions";
+import { debitCredit, KIND_LABEL, rowDetail, type StatementRow } from "@/lib/statement";
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const daysBefore = (ymd: string, n: number) => {
+  const d = new Date(`${ymd}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - n);
+  return d.toISOString().slice(0, 10);
+};
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "My Henix page", robots: { index: false, follow: false } };
@@ -31,6 +39,11 @@ export default async function CustomerHome({ params, searchParams }: { params: P
   const { data: allowed } = await admin.rpc("rate_limit_hit", { p_key: `cust-view:${await clientIp()}`, p_max: 120, p_window_seconds: 600 });
   const { data } = allowed ? await admin.rpc("public_customer_page", { p_token: token }) : { data: null };
   const v = data as View | null;
+  // the customer's own statement: only on a staff-made page (the database returns nothing otherwise)
+  const sTo = DAY.test(one(sp.to) ?? "") ? one(sp.to)! : todayLocal();
+  const sFrom = DAY.test(one(sp.from) ?? "") ? one(sp.from)! : daysBefore(sTo, 90);
+  const { data: stData } = v ? await admin.rpc("public_customer_statement", { p_token: token, p_from: sFrom, p_to: sTo }) : { data: null };
+  const st = (stData ?? []) as StatementRow[];
   const header = (name?: string) => (
     <header className="shop-top"><div className="shop-top-row"><Logo />{name && <span className="shop-loc">📍 {name}</span>}</div></header>
   );
@@ -99,6 +112,33 @@ export default async function CustomerHome({ params, searchParams }: { params: P
             </tbody></table>
           )}
         </div>
+        {st.length >= 2 && (
+          <div className="card" id="statement">
+            <h2>My statement</h2>
+            <form className="row" style={{ gap: 8, flexWrap: "wrap", alignItems: "end", marginBottom: 8 }} action={`/c/${token}#statement`}>
+              <div className="field" style={{ marginBottom: 0 }}><label>From</label><input type="date" name="from" defaultValue={sFrom} /></div>
+              <div className="field" style={{ marginBottom: 0 }}><label>To</label><input type="date" name="to" defaultValue={sTo} /></div>
+              <button className="btn small secondary" type="submit">Show</button>
+            </form>
+            <table className="small"><tbody>
+              <tr><td>{fmtDate(st[0].entry_date)}</td><td><b>{KIND_LABEL.opening}</b></td><td></td><td className="right"><b>{formatMinor(st[0].balance_minor, st[0].currency)}</b></td></tr>
+              {st.slice(1, -1).map((r) => {
+                const { debit, credit } = debitCredit(r);
+                return (
+                  <tr key={`${r.line}-${r.number}`}>
+                    <td className="nowrap">{fmtDate(r.entry_date)}</td>
+                    <td>{KIND_LABEL[r.kind] ?? r.kind} {r.number}<div className="muted">{rowDetail(r)}</div></td>
+                    <td className="right">{debit ? `+${formatMinor(debit, r.currency)}` : `-${formatMinor(credit, r.currency)}`}</td>
+                    <td className="right">{formatMinor(r.balance_minor, r.currency)}</td>
+                  </tr>
+                );
+              })}
+              <tr><td>{fmtDate(st[st.length - 1].entry_date)}</td><td><b>{KIND_LABEL.closing}</b></td><td></td>
+                <td className="right"><b>{formatMinor(st[st.length - 1].balance_minor, st[st.length - 1].currency)}</b></td></tr>
+            </tbody></table>
+            <p className="small muted" style={{ marginTop: 6 }}>+ raises what you owe, - lowers it. A question about a line? WhatsApp us.</p>
+          </div>
+        )}
         <footer className="shop-foot">
           Henix Feeds {b.name}{b.address ? ` · ${b.address}` : ""}{b.phone ? ` · ${b.phone}` : ""}
           {b.whatsapp && <> · <a target="_blank" rel="noreferrer" href={waLink(b.whatsapp, `Hello Henix ${b.name}, this is ${me.name}.`)}>WhatsApp us</a></>}
