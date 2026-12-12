@@ -10,6 +10,8 @@
     "test": "vitest run",
     "db:local": "bash scripts/local-db.sh",
     "seed:users": "node --experimental-strip-types scripts/seed-users.ts",
+    "demo:seed": "node scripts/demo/seed-demo.mjs",
+    "demo:reset": "node scripts/demo/reset-demo.mjs",
     "lint": "oxlint --deny-warnings",
     "e2e": "playwright test --trace off"
   },
