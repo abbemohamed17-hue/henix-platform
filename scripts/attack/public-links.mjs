@@ -7,7 +7,8 @@ if (!/127\.0\.0\.1|localhost/.test(BASE + DB)) throw new Error("local only");
 const db = new pg.Client({ connectionString: DB }); await db.connect();
 const q = async (s, p = []) => (await db.query(s, p)).rows;
 const results = []; const rec = (attack, blocked, detail) => { results.push({ attack, blocked, detail }); console.log(blocked ? "BLOCKED" : "OPEN   ", attack, "-", detail); };
-const ip = () => `198.51.100.${crypto.randomInt(1, 254)}`; // a fresh client per check, so one limit does not hide another
+let ipSeq = 0; // a fresh client per check, so one limit does not hide another; never reused (a random pick could land on the flooded client)
+const ip = () => { ipSeq++; return `198.51.${100 + Math.floor(ipSeq / 250)}.${(ipSeq % 250) + 1}`; };
 const get = async (path, xff = ip()) => { const r = await fetch(BASE + path, { headers: { "x-forwarded-for": xff } }); return { status: r.status, body: await r.text() }; };
 await q("delete from rate_limit_hits");
 
@@ -53,6 +54,7 @@ async function submit(token, bags, name, phone, xff = ip()) {
   const p = await ctx.newPage(); let alerted = false; p.on("dialog", (d) => { alerted = true; d.dismiss(); });
   await p.goto(`${BASE}/o/${token}`);
   const n = (await p.$$eval('input[name^="bags_"]', (a) => a.filter((x) => !x.disabled).map((x) => x.name)))[0];
+  if (!n) throw new Error(`no bag input on /o/ page for client ${xff}: ${(await p.locator("body").innerText()).slice(0, 200)}`);
   await p.evaluate(({ n, v }) => { for (const i of document.querySelectorAll("input")) { i.removeAttribute("maxlength"); i.removeAttribute("pattern"); i.removeAttribute("required"); } document.querySelector(`input[name="${n}"]`).value = v; }, { n, v: bags });
   await p.fill('input[name="name"]', name); await p.fill('input[name="phone"]', phone);
   await Promise.all([p.waitForURL(/err=|ok=/, { timeout: 10000 }).catch(() => {}), p.getByRole("button", { name: "Send order" }).click()]);
