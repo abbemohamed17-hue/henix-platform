@@ -94,3 +94,4 @@ public website and automatic WhatsApp messages are phase 7. Do not connect scale
 - Tests: `npm test` rebuilds a local Postgres DB (`scripts/local-db.sh`, auth stub in `supabase/local/`).
 - The app runs in English only (user request 2026-12-06); Somali texts kept in dict.ts behind `SOMALI_ENABLED` in lib/i18n.
 - Inbox (`/inbox`, migration 0059): `inbox_items` filled by triggers (public `link` orders, self sign-ups, page requests), the website contact form (`public_inbox_message`) and the email webhook `/api/inbox/email?branch=<code>` (secret `INBOX_WEBHOOK_SECRET`, header `x-inbox-key`). Owner sees email; sales clerk the rest. The top bar bell counts new inbox rows.
+- Photo import (`/import`, `lib/import/photo-sheet.ts`): a photo/PDF of a loading sheet or delivery note is read by Claude (`claude-opus-5-5`, structured output) into the same `import_batches` rows as Excel, so the preview + Post flow (rule 5) is unchanged. Off unless `ANTHROPIC_API_KEY` is set.

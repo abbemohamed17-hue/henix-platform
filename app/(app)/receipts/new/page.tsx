@@ -1,6 +1,8 @@
 import { todayLocal } from "@/lib/format";
 import { Flash, Shell } from "@/components/Shell";
 import type { SP } from "@/lib/flash";
+import Link from "next/link";
+import { photoReadingEnabled } from "@/lib/import/photo-sheet";
 import { ctx } from "@/lib/session";
 import { newReceipt } from "../actions";
 
@@ -10,6 +12,9 @@ export default async function NewReceipt({ searchParams }: { searchParams: SP })
   return (
     <Shell ctx={c} title={t("receipt.new")} back="/receipts">
       <Flash sp={await searchParams} />
+      {photoReadingEnabled() && (
+        <div className="notice">Have the paper? <Link href="/import"><b>{t("import.photo_title")}</b></Link>: every line is filled in for you.</div>
+      )}
       <div className="card">
         <form action={newReceipt}>
           <div className="form-grid">

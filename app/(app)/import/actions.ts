@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { back } from "@/lib/flash";
 import { dbError } from "@/lib/i18n";
 import { fileHash, parseLoadingSheet, validateRows, blockingRows, type ImportRow } from "@/lib/import/loading-sheet";
+import { PHOTO_TYPES, photoReadingEnabled, readSheetPhoto, sheetToRows, unsureLines, type PhotoType } from "@/lib/import/photo-sheet";
 import { ctx } from "@/lib/session";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { supabaseServer } from "@/lib/supabase/server";
@@ -50,6 +51,49 @@ export async function uploadSheet(f: FormData) {
   }).select("id").single();
   if (error) back("/import", "err", dbError(t, error.message));
   redirect(`/import/${data.id}${dup ? "?dup=1" : ""}`);
+}
+
+/** Photo or PDF of a loading sheet / delivery note: Claude reads the lines into a draft import. */
+export async function uploadPhoto(f: FormData) {
+  const { me, t } = await ctx({ roles: ["owner", "storekeeper"] });
+  if (!photoReadingEnabled()) back("/import", "err", t("import.photo_off"));
+  const file = f.get("photo");
+  if (!(file instanceof File) || file.size === 0) back("/import", "err", t("import.photo_bad"));
+  if (file.size > 5 * 1024 * 1024) back("/import", "err", t("import.bad_file", { what: "< 5 MB" }));
+  const type = file.type as PhotoType;
+  if (!PHOTO_TYPES.includes(type)) back("/import", "err", t("import.bad_file", { what: "a JPG, PNG or PDF" }));
+  const buf = Buffer.from(await file.arrayBuffer());
+  const list = await products();
+
+  let read;
+  try {
+    read = await readSheetPhoto(buf, type, list);
+  } catch (e) {
+    console.error("photo import failed", e instanceof Error ? e.message : e);
+    back("/import", "err", t("import.photo_bad"));
+  }
+  if (!read.readable) back("/import", "err", t("import.photo_bad"));
+  const rows = sheetToRows(read, list, me.branch.currency);
+  if (!rows.length) back("/import", "err", t("import.photo_none"));
+
+  const hash = fileHash(buf);
+  const sb = await supabaseServer();
+  const { data: dup } = await sb.rpc("import_duplicate_of", { p_branch: me.branch.id, p_hash: hash });
+  const ext = type === "application/pdf" ? "pdf" : type.split("/")[1];
+  const name = `photo-${todayLocal()}.${ext}`;
+  const path = `${me.branch.code}/${todayLocal()}/${hash.slice(0, 16)}-${name}`;
+  let storagePath: string | null = path;
+  const up = await supabaseAdmin().storage.from("imports").upload(path, buf, { contentType: type, upsert: true });
+  if (up.error) storagePath = null;
+
+  const { data, error } = await sb.from("import_batches").insert({
+    branch_id: me.branch.id, file_name: name, file_hash: hash, storage_path: storagePath,
+    row_count: rows.length, error_count: blockingRows(rows).length, rows,
+  }).select("id").single();
+  if (error) back("/import", "err", dbError(t, error.message));
+  const q = new URLSearchParams({ photo: unsureLines(read).join(",") || "1" });
+  if (dup) q.set("dup", "1");
+  redirect(`/import/${data.id}?${q}`);
 }
 
 async function updateRows(id: string, change: (rows: ImportRow[]) => ImportRow[]) {
